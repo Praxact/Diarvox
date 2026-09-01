@@ -1,0 +1,12 @@
+# Limit parallel rustc to avoid OOM on 8GB machine (Chrome kept running)
+# cargo default = num CPUs (4-8) → 4-7GB peak with whisper+candle+tokenizers → swap
+# jobs=2 keeps peak ~3-3.5GB, fits with 6.6GB in-use. Use -j1 manually if still high.
+
+[build]
+jobs = 1
+# Reduce memory spikes from incremental debug codegen; keep pipelining off for stability
+incremental = false
+pipelining = false
+
+[target.'cfg(target_os = "windows")']
+rustflags = ["-C", "debuginfo=0", "-C", "codegen-units=1"]

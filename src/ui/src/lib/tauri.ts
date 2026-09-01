@@ -1,0 +1,64 @@
+import { invoke } from '@tauri-apps/api/core';
+
+/** Matches the Rust `DictationSettings` (serde camelCase over invoke). */
+export type DictationSettingsPayload = {
+  hotkey: string;
+  language: string;
+  micDeviceId: string | null;
+  dtype: string;
+  launchAtStartup: boolean;
+  restoreClipboard: boolean;
+  maxTokens: number;
+  visualizerColor: string;
+  visualizerBackground: string;
+};
+
+export const DEFAULT_SETTINGS_PAYLOAD: DictationSettingsPayload = {
+  hotkey: 'Ctrl+Alt',
+  language: 'auto',
+  micDeviceId: null,
+  dtype: 'f32',
+  launchAtStartup: false,
+  restoreClipboard: true,
+  maxTokens: 256,
+  visualizerColor: '#E67E22',
+  visualizerBackground: '#050507',
+};
+
+/** True when running inside the Tauri shell (vs plain browser dev). */
+export const isTauri = (): boolean =>
+  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+const LS_KEY = 'dictation-settings:v1';
+
+/** Loads settings. In Tauri via invoke; in browser falls back to localStorage. */
+export async function getSettings(): Promise<DictationSettingsPayload> {
+  const migrate = (s: DictationSettingsPayload) =>
+    s.hotkey === 'Ctrl+Win' ? { ...s, hotkey: 'Ctrl+Alt' as string } : s;
+  if (isTauri()) {
+    const raw = await invoke<DictationSettingsPayload>('get_settings');
+    return migrate({ ...DEFAULT_SETTINGS_PAYLOAD, ...raw });
+  }
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) return migrate({ ...DEFAULT_SETTINGS_PAYLOAD, ...JSON.parse(raw) });
+  } catch {
+    // ignore corrupt localStorage
+  }
+  return DEFAULT_SETTINGS_PAYLOAD;
+}
+
+/** Saves settings. Applies hotkey + startup toggle in the daemon via invoke. */
+export async function saveSettings(settings: DictationSettingsPayload): Promise<void> {
+  if (isTauri()) {
+    await invoke('save_settings', { settings });
+  } else {
+    localStorage.setItem(LS_KEY, JSON.stringify(settings));
+  }
+}
+
+/** Lists cpal input devices (Tauri only; empty in browser). */
+export async function getDevices(): Promise<string[]> {
+  if (!isTauri()) return [];
+  return invoke<string[]>('get_devices');
+}

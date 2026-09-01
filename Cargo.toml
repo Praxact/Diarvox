@@ -1,0 +1,50 @@
+[package]
+name = "transcribe"
+version = "0.1.0"
+edition = "2021"
+description = "Local dictation daemon: whisper-base (ggml) -> Qwen2.5-0.5B (candle) with hotkey, tray, overlay (Tauri shell)"
+
+[[bin]]
+name = "transcribe"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Tauri shell (Step 6) — transparent always-on-top overlay + settings window + tray (spec §3.5)
+tauri = { version = "2", features = ["tray-icon"] }
+# Audio decoding (16kHz mono WAV) — kept for debug WAV dump mode
+hound = "3.5"
+# Regex-only transcript cleanup (LLM removed for CPU speed) — Qwen re-enabled for test
+regex = "1"
+# Qwen2.5-0.5B via candle (warm, for LLM cleanup test on sample2.wav)
+candle-core = "0.8"
+candle-nn = "0.8"
+candle-transformers = "0.8"
+tokenizers = { version = "0.22", features = ["onig"] }
+hf-hub = { version = "0.4", features = ["tokio"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
+# Subprocess timeout (scaled to clip length, not flat 15s)
+wait-timeout = "0.2"
+scopeguard = "1.2"
+# Utilities
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+# Warm daemon state (spec §3.3: Arc/Mutex for !Sync candle model)
+parking_lot = "0.12"
+# Live audio capture (Step 2) — cpal WASAPI + rubato Sinc (no FFT, saves RAM on 8GB)
+cpal = "0.15"
+rubato = { version = "0.15", default-features = false }
+# Windows low-level keyboard hook (Step 3) + single-instance mutex (Step 7) + HKCU Run (Step 7)
+windows = { version = "0.54", features = [
+  "Win32_Foundation",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+# Clipboard + simulated paste (Step 4) — spec §3.4
+arboard = "3"
+enigo = "0.6"
