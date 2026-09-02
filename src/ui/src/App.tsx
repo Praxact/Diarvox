@@ -1,7 +1,7 @@
 import { Settings } from '@/components/settings/settings';
 import { AgentAudioVisualizerWave } from '@/components/visualizer/wave-visualizer';
-import { FlickeringGrid } from '@/components/ui/flickering-grid';
-import { BackgroundGradient } from '@/components/ui/background-gradient';
+import { FlickeringGrid } from '@/components/visualizer/flickering-grid';
+import { BackgroundGradient } from '@/components/visualizer/background-gradient';
 import { useTheme } from '@/components/shared/theme-provider';
 import { useEffect, useMemo, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -66,11 +66,11 @@ function OverlayWindow({
 
   return (
     <div className="flex h-svh w-svw items-center justify-center overflow-hidden bg-transparent">
-      <div className="relative h-[calc(100%-24px)] w-[calc(100%-24px)] overflow-hidden rounded-2xl bg-transparent">
+      <div className="relative h-[calc(100%-24px)] w-[calc(100%-24px)] overflow-hidden rounded-2xl">
         <BackgroundGradient
-          containerClassName="rounded-2xl border border-white/10"
-          className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-transparent p-0"
-          style={{ backgroundColor: 'transparent' } as React.CSSProperties}
+          containerClassName="rounded-2xl"
+          className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl p-0"
+          style={{ backgroundColor: visualizerBackground } as React.CSSProperties}
           animate={status !== 'idle'}
         >
           <FlickeringGrid
@@ -231,6 +231,9 @@ export function App() {
             maxTokens: s.maxTokens,
             visualizerColor: s.visualizerColor,
             visualizerBackground: s.visualizerBackground,
+            initialPrompt: s.initialPrompt,
+            whisperModel: s.whisperModel,
+            whisperProvider: s.whisperProvider,
           });
         }}
         onHotkeyChange={(hk) => console.log('hotkey will be saved on Save:', hk)}

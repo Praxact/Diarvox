@@ -15,6 +15,14 @@ fn default_initial_prompt() -> String {
     String::new()
 }
 
+fn default_whisper_model() -> String {
+    "ggml-base.en.bin".into()
+}
+
+fn default_provider() -> String {
+    "local".into()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct DictationSettings {
@@ -39,6 +47,12 @@ pub struct DictationSettings {
     /// Initial prompt hint for whisper (domain bias). Empty = no prompt.
     #[serde(default = "default_initial_prompt")]
     pub initial_prompt: String,
+    /// Whisper model filename under `models/` (e.g. `ggml-base.en.bin`).
+    #[serde(default = "default_whisper_model")]
+    pub whisper_model: String,
+    /// Whisper provider: "local" | "groq" | "openai" | "openrouter"
+    #[serde(default = "default_provider")]
+    pub whisper_provider: String,
 }
 
 impl Default for DictationSettings {
@@ -54,6 +68,8 @@ impl Default for DictationSettings {
             visualizer_color: "#E67E22".into(),
             visualizer_background: "#050507".into(),
             initial_prompt: default_initial_prompt(),
+            whisper_model: default_whisper_model(),
+            whisper_provider: default_provider(),
         }
     }
 }

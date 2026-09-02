@@ -11,11 +11,14 @@ export type DictationSettingsPayload = {
   maxTokens: number;
   visualizerColor: string;
   visualizerBackground: string;
+  initialPrompt: string;
+  whisperModel: string;
+  whisperProvider: string;
 };
 
 export const DEFAULT_SETTINGS_PAYLOAD: DictationSettingsPayload = {
   hotkey: 'Ctrl+Alt',
-  language: 'auto',
+  language: 'en',
   micDeviceId: null,
   dtype: 'f32',
   launchAtStartup: false,
@@ -23,6 +26,9 @@ export const DEFAULT_SETTINGS_PAYLOAD: DictationSettingsPayload = {
   maxTokens: 256,
   visualizerColor: '#E67E22',
   visualizerBackground: '#050507',
+  initialPrompt: '',
+  whisperModel: 'ggml-base.en.bin',
+  whisperProvider: 'local',
 };
 
 /** True when running inside the Tauri shell (vs plain browser dev). */
@@ -33,8 +39,18 @@ const LS_KEY = 'dictation-settings:v1';
 
 /** Loads settings. In Tauri via invoke; in browser falls back to localStorage. */
 export async function getSettings(): Promise<DictationSettingsPayload> {
-  const migrate = (s: DictationSettingsPayload) =>
-    s.hotkey === 'Ctrl+Win' ? { ...s, hotkey: 'Ctrl+Alt' as string } : s;
+  const BAD_PROMPT =
+    'The user is dictating in English. Transcribe clearly with proper punctuation.';
+  const migrate = (s: DictationSettingsPayload) => {
+    let out: DictationSettingsPayload = { ...s };
+    if (out.hotkey === 'Ctrl+Win') out = { ...out, hotkey: 'Ctrl+Alt' as string };
+    if ((out as unknown as { language: string }).language === 'auto')
+      out = { ...out, language: 'en' };
+    if (out.initialPrompt === BAD_PROMPT) out = { ...out, initialPrompt: '' };
+    if (!(out as unknown as { whisperProvider: string }).whisperProvider)
+      out = { ...out, whisperProvider: 'local' };
+    return out;
+  };
   if (isTauri()) {
     const raw = await invoke<DictationSettingsPayload>('get_settings');
     return migrate({ ...DEFAULT_SETTINGS_PAYLOAD, ...raw });

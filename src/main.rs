@@ -1,10 +1,6 @@
-use anyhow::{Context, Result};
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use hound::WavReader;
-use parking_lot::Mutex;
-use rubato::{Resampler, SincFixedIn, SincInterpolationParameters, SincInterpolationType, WindowFunction};
+use anyhow::Result;
+use cpal::traits::{DeviceTrait, HostTrait};
 use std::io;
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
@@ -15,8 +11,12 @@ use windows::Win32::Foundation::{GetLastError, HWND, ERROR_ALREADY_EXISTS};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
 
-mod qwen_cleanup;
-use qwen_cleanup::clean_text_regex;
+mod llm_cleanup; // kept on disk, not called in whisper-only test
+#[allow(unused_imports)]
+use llm_cleanup::clean_text_regex;
+
+mod audio;
+use audio::capture_until_stopped;
 
 mod hotkey;
 use hotkey::{parse_combo, set_combo, start_hotkey, HotkeyEvent};
@@ -30,195 +30,12 @@ use settings::DictationSettings;
 mod startup;
 
 mod whisper;
-use whisper::{
-    find_whisper_cli_path, find_whisper_model_path, transcribe_via_cli, WHISPER_MODEL_PATH,
-};
+use whisper::find_whisper_cli_path;
 
 // Tauri event emitted to the frontend overlay/settings on daemon state changes.
 const STATUS_EVENT: &str = "dictation:status";
 
 
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Live audio capture — spec §3.2 + Step 2/3: cpal WASAPI, rubato to 16kHz mono,
-// driven by the hotkey hook (Start on Ctrl+Win down, Stop on release)
-// ─────────────────────────────────────────────────────────────────────────────
-
-/// Builds a cpal input stream for the device's native format, appending
-/// normalized f32 samples to `buffer` while recording. Handles F32/I16/U16.
-fn build_input_stream(
-    device: &cpal::Device,
-    config: &cpal::StreamConfig,
-    sample_format: cpal::SampleFormat,
-    buffer: &Arc<Mutex<Vec<f32>>>,
-) -> Result<cpal::Stream> {
-    let err_fn = |err| eprintln!("cpal stream error: {err}");
-    let buf = Arc::clone(buffer);
-    let stream = match sample_format {
-        cpal::SampleFormat::F32 => device.build_input_stream(
-            config,
-            move |data: &[f32], _: &_| buf.lock().extend_from_slice(data),
-            err_fn,
-            None,
-        ),
-        cpal::SampleFormat::I16 => device.build_input_stream(
-            config,
-            move |data: &[i16], _: &_| buf.lock().extend(data.iter().map(|&s| s as f32 / 32768.0)),
-            err_fn,
-            None,
-        ),
-        cpal::SampleFormat::U16 => device.build_input_stream(
-            config,
-            move |data: &[u16], _: &_| {
-                buf.lock().extend(data.iter().map(|&s| (s as f32 / 32768.0) - 1.0))
-            },
-            err_fn,
-            None,
-        ),
-        other => anyhow::bail!("unsupported sample format: {other:?}"),
-    }
-    .context("failed to build input stream")?;
-    Ok(stream)
-}
-
-/// Records until `stop` flips true (the hotkey hook sets it on Ctrl+Win release),
-/// then resamples the buffered interleaved samples to 16kHz mono.
-/// Runs on a dedicated blocking thread — never blocks the hook callback.
-/// `mic_device_id` selects a specific cpal device by name (None = default).
-fn capture_until_stopped(stop: Arc<AtomicBool>, mic_device_id: Option<String>) -> Result<Vec<f32>> {
-    let host = cpal::default_host();
-    let device = match mic_device_id {
-        Some(name) => host
-            .input_devices()
-            .context("failed to enumerate input devices")?
-            .find(|d| d.name().map(|n| n == name).unwrap_or(false))
-            .with_context(|| format!("mic device not found: {name}")),
-        None => host
-            .default_input_device()
-            .context("no input device available — check mic permissions and that a mic is connected"),
-    }?;
-    println!("Using input device: {}", device.name().unwrap_or_else(|_| "unknown".into()));
-
-    let supported_config = device
-        .default_input_config()
-        .context("failed to get default input config — is mic in use by another app?")?;
-    let sample_rate = supported_config.sample_rate().0;
-    let channels = supported_config.channels();
-    let sample_format = supported_config.sample_format();
-    println!(
-        "Native config: {}Hz, {} channel(s), {:?} — will resample to 16kHz mono via rubato",
-        sample_rate, channels, sample_format
-    );
-
-    let buffer: Arc<Mutex<Vec<f32>>> = Arc::new(Mutex::new(Vec::new()));
-    let stream = build_input_stream(&device, &supported_config.config(), sample_format, &buffer)?;
-    stream.play().context("failed to start input stream")?;
-
-    // Record until the hook says release.
-    while !stop.load(Ordering::Relaxed) {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    drop(stream); // stops capture
-
-    let raw = buffer.lock().clone();
-    if raw.is_empty() {
-        anyhow::bail!("captured 0 samples — is mic muted or input volume 0?");
-    }
-    println!(
-        "Captured {} raw samples ({}Hz x {}ch, {:.1}s)",
-        raw.len(),
-        sample_rate,
-        channels,
-        raw.len() as f32 / sample_rate as f32 / channels as f32
-    );
-
-    let resampled = resample_to_16k_mono(raw, sample_rate, channels)?;
-    println!(
-        "Resampled to 16kHz mono: {} samples ({:.1}s) — ready for Whisper",
-        resampled.len(),
-        resampled.len() as f32 / 16000.0
-    );
-    if resampled.len() < 1600 {
-        anyhow::bail!("utterance too short (<0.1s at 16kHz) — hold longer");
-    }
-    Ok(resampled)
-}
-
-/// Resamples interleaved raw samples at `input_rate`/`channels` to 16kHz mono f32.
-/// - First de-interleaves/mixes to mono (average channels)
-/// - Then rubato `SincFixedIn` if rate != 16000 (spec: real-time input must be converted, not rejected)
-fn resample_to_16k_mono(
-    interleaved: Vec<f32>,
-    input_rate: u32,
-    channels: u16,
-) -> Result<Vec<f32>> {
-    // 1. De-interleave / mix to mono
-    let mono: Vec<f32> = if channels == 1 {
-        interleaved
-    } else {
-        let ch = channels as usize;
-        let frames = interleaved.len() / ch;
-        let mut out = Vec::with_capacity(frames);
-        for i in 0..frames {
-            let mut sum = 0.0;
-            for c in 0..ch {
-                sum += interleaved[i * ch + c];
-            }
-            out.push(sum / ch as f32);
-        }
-        out
-    };
-
-    if input_rate == 16000 {
-        return Ok(mono);
-    }
-
-    // 2. Rubato resample mono -> 16k.
-    let ratio = 16000.0 / input_rate as f64;
-    let params = SincInterpolationParameters {
-        sinc_len: 256,
-        f_cutoff: 0.95,
-        interpolation: SincInterpolationType::Linear,
-        oversampling_factor: 256,
-        window: WindowFunction::BlackmanHarris2,
-    };
-    let mut resampler = SincFixedIn::<f32>::new(ratio, 2.0, params, 1024, 1)
-        .context("failed to create rubato resampler")?;
-
-    // SincFixedIn wants exact `input_frames_next()` per `process` call and pads
-    // short calls internally, so pad the input to a full-chunk multiple first.
-    // The filter delay (`output_delay`) is dropped from the front afterwards
-    // (spec reviewer #3) — otherwise every capture starts with warm-up slop.
-    let chunk_size = resampler.input_frames_next();
-    let delay = resampler.output_delay();
-    let padded_len = mono.len().div_ceil(chunk_size) * chunk_size;
-    let mut input = mono.clone();
-    input.resize(padded_len, 0.0);
-
-    let mut out_mono: Vec<f32> = Vec::with_capacity(padded_len * ratio as usize + 64);
-    for chunk in input.chunks_exact(chunk_size) {
-        let resampled = resampler
-            .process(&[chunk.to_vec()], None)
-            .context("rubato resample failed")?;
-        out_mono.extend_from_slice(&resampled[0]);
-    }
-
-    // Drop the filter's warm-up delay from the start.
-    if delay > 0 {
-        if delay >= out_mono.len() {
-            out_mono.clear();
-        } else {
-            out_mono.drain(0..delay);
-        }
-    }
-
-    // Trim to the true output length. For very short inputs (shorter than the
-    // filter warm-up), the resampler physically can't produce `expected_len`
-    // samples, so cap at what's actually available instead of inventing data.
-    let expected_len = (mono.len() as f64 * ratio) as usize;
-    out_mono.truncate(expected_len.min(out_mono.len()));
-    Ok(out_mono)
-}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tauri shell — spec §3.5 / Step 6
@@ -283,29 +100,47 @@ fn run_daemon(
     tray_status: MenuItem<tauri::Wry>,
     state: Arc<AppState>,
 ) {
-    // Subprocess path is primary (Vulkan via whisper-cli, see BUILD_WHISPER_CLI.md).
-    // Warm in-process Whisper is kept as fallback but not required to start — the
-    // per-utterance model reload tax is ~480ms (measured), far cheaper than the
-    // 31s cold load that the old warm path tried to avoid.
-    println!("checking whisper-cli and model (subprocess path) ...");
-    let cli_path = find_whisper_cli_path();
-    let model_path = find_whisper_model_path();
-    if !cli_path.exists() {
-        eprintln!(
-            "whisper-cli not found at {} — build it per BUILD_WHISPER_CLI.md or place whisper-cli.exe next to transcribe.exe",
+    // Provider-aware startup check — local needs whisper-cli + model file,
+    // cloud needs the model name in allow-list and a key in the OS keychain.
+    println!("checking whisper provider and model ...");
+    let initial_provider = state.settings.lock().whisper_provider.clone();
+    let initial_model = state.settings.lock().whisper_model.clone();
+    if initial_provider == "local" {
+        let cli_path = find_whisper_cli_path();
+        let model_path = whisper::find_whisper_model_path_for_file(&initial_model);
+        if !cli_path.exists() {
+            eprintln!(
+                "whisper-cli not found at {} — build it per BUILD_WHISPER_CLI.md or place whisper-cli.exe next to transcribe.exe",
+                cli_path.display()
+            );
+            std::process::exit(1);
+        }
+        if !model_path.exists() {
+            eprintln!(
+                "Whisper model not found: {} — check models/{} (download it in Settings)",
+                model_path.display(),
+                initial_model
+            );
+            std::process::exit(1);
+        }
+        println!(
+            "whisper provider: local  model: {}  cli: {}  key present: n/a (offline)",
+            initial_model,
             cli_path.display()
         );
-        std::process::exit(1);
-    }
-    if !model_path.exists() {
-        eprintln!(
-            "Whisper model not found: {} — check {}",
-            model_path.display(),
-            WHISPER_MODEL_PATH
+    } else {
+        let key_present = whisper::get_api_key(&initial_provider).is_some();
+        println!(
+            "whisper provider: {}  model: {}  key present: {}",
+            initial_provider, initial_model, key_present
         );
-        std::process::exit(1);
+        if !key_present {
+            eprintln!(
+                "No API key for {} — set it in Settings → Whisper provider",
+                initial_provider
+            );
+        }
     }
-    println!("whisper-cli: {}  model: {}", cli_path.display(), model_path.display());
 
     // Install hotkey with the persisted combo.
     let (hotkey_tx, hotkey_rx) = mpsc::channel::<HotkeyEvent>();
@@ -386,18 +221,19 @@ fn run_daemon(
                     }
                 };
 
-                // Language + initial prompt come from persisted settings.
+                // Provider + model + language + initial prompt come from persisted settings per utterance.
                 let settings = state.settings.lock().clone();
                 let language = (settings.language != "auto").then(|| settings.language.clone());
                 let initial_prompt = (!settings.initial_prompt.trim().is_empty())
                     .then_some(settings.initial_prompt.clone());
+                let model_file = settings.whisper_model.clone();
+                let provider = settings.whisper_provider.clone();
 
                 let t0 = Instant::now();
-                let raw = match transcribe_via_cli(
-                    &samples,
-                    language.as_deref(),
-                    initial_prompt.as_deref(),
-                ) {
+                let raw = match (|| -> anyhow::Result<String> {
+                    let p = whisper::provider_for(&provider, &model_file)?;
+                    p.transcribe(&samples, language.as_deref(), initial_prompt.as_deref())
+                })() {
                     Ok(t) => t,
                     Err(e) => {
                         eprintln!("transcribe failed: {e:#}");
@@ -416,7 +252,8 @@ fn run_daemon(
                     continue;
                 }
 
-                let cleaned = clean_text_regex(raw.trim());
+                // whisper-only test: bypass llm_cleanup, use raw whisper output directly
+                let cleaned = raw.trim().to_string();
 
                 println!("\n--- Cleaned Output (whisper-cli, {:.2}s) ---", t0.elapsed().as_secs_f32());
                 println!("{}", cleaned.trim());
@@ -485,6 +322,134 @@ fn get_devices() -> Vec<String> {
         .collect::<Vec<String>>()
 }
 
+/// Lists allow-listed Whisper models with download status.
+#[tauri::command]
+fn list_whisper_models() -> Vec<whisper::WhisperModelInfo> {
+    whisper::list_available_models()
+}
+
+/// Downloads a Whisper model from HF with progress events.
+/// Emits `whisper:download-progress` with `{file, downloaded, total}`.
+#[tauri::command]
+async fn download_whisper_model(
+    window: tauri::Window,
+    file: String,
+) -> Result<(), String> {
+    use futures_util::StreamExt;
+    use std::io::Write;
+
+    if !whisper::is_allowed_model(&file) {
+        return Err(format!("Model not in allow-list: {file}"));
+    }
+
+    // Resolve HF URL — distil models live in a different repo with a different filename
+    let (repo, hf_file) = if file == "ggml-distil-small.en.bin" {
+        ("distil-whisper/distil-small.en", "ggml-small-32-2.en.bin")
+    } else if file == "ggml-distil-medium.en.bin" {
+        ("distil-whisper/distil-medium.en", "ggml-medium-32-2.en.bin")
+    } else {
+        ("ggerganov/whisper.cpp", file.as_str())
+    };
+
+    // Only allow HF hosts (SEC-001)
+    let url = format!("https://huggingface.co/{repo}/resolve/main/{hf_file}");
+    if !url.starts_with("https://huggingface.co/") {
+        return Err("Invalid download URL".into());
+    }
+
+    let dest = whisper::find_whisper_model_path_for_file(&file);
+    // Ensure models/ dir exists — walk up from dest to find repo root, or use dest's parent
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let tmp = dest.with_extension("bin.tmp");
+
+    let client = reqwest::Client::new();
+    let resp = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("Download failed: HTTP {}", resp.status()));
+    }
+    let total = resp.content_length().unwrap_or(0);
+
+    let mut file_out =
+        std::fs::File::create(&tmp).map_err(|e| format!("Failed to create tmp file: {e}"))?;
+    let mut downloaded: u64 = 0;
+    let mut stream = resp.bytes_stream();
+
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| e.to_string())?;
+        file_out.write_all(&chunk).map_err(|e| e.to_string())?;
+        downloaded += chunk.len() as u64;
+        let _ = window.emit(
+            "whisper:download-progress",
+            serde_json::json!({ "file": file, "downloaded": downloaded, "total": total }),
+        );
+    }
+    drop(file_out);
+    let _ = std::fs::remove_file(&dest);
+    std::fs::rename(&tmp, &dest)
+        .map_err(|e| format!("Failed to move file into place: {e}"))?;
+    let _ = window.emit(
+        "whisper:download-progress",
+        serde_json::json!({ "file": file, "downloaded": downloaded, "total": total }),
+    );
+    Ok(())
+}
+
+/// Returns whether a key is stored for the provider (never returns the key itself).
+#[tauri::command]
+fn get_api_key_status(provider: String) -> bool {
+    whisper::get_api_key(&provider).is_some()
+}
+
+/// Stores or deletes an API key in the OS keychain. Empty `key` deletes.
+#[tauri::command]
+fn set_api_key(provider: String, key: String) -> Result<(), String> {
+    whisper::set_api_key(&provider, &key).map_err(|e| e.to_string())
+}
+
+/// Probes the provider with a tiny silent WAV to validate the key. Emits `whisper:key-test-result`.
+#[tauri::command]
+async fn test_whisper_key(window: tauri::Window, provider: String) -> Result<(), String> {
+    let key = whisper::get_api_key(&provider).ok_or_else(|| format!("No API key for {provider} — set it first"))?;
+    let samples = vec![0.0f32; 8000];
+    let model = match provider.as_str() {
+        "groq" => "whisper-large-v3",
+        "openai" => "whisper-1",
+        "openrouter" => "openai/whisper-large-v3",
+        _ => return Err(format!("Unknown provider: {provider}")),
+    };
+    let provider_for_task = provider.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let p: Box<dyn whisper::WhisperProvider> = match provider_for_task.as_str() {
+            "groq" => Box::new(whisper::GroqProvider { model: model.to_string(), api_key: key }),
+            "openai" => Box::new(whisper::OpenAIProvider { model: model.to_string(), api_key: key }),
+            "openrouter" => Box::new(whisper::OpenRouterProvider { model: model.to_string(), api_key: key }),
+            _ => return Err(anyhow::anyhow!("Unknown provider")),
+        };
+        p.transcribe(&samples, None, None)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string());
+
+    match result {
+        Ok(_) => {
+            let _ = window.emit("whisper:key-test-result", serde_json::json!({ "provider": provider, "ok": true }));
+            Ok(())
+        }
+        Err(e) => {
+            let msg = e.to_string();
+            let _ = window.emit("whisper:key-test-result", serde_json::json!({ "provider": provider, "ok": false, "error": msg }));
+            Err(msg)
+        }
+    }
+}
+
 /// Quits the daemon from the Settings window.
 #[tauri::command]
 fn quit_app(app: AppHandle) {
@@ -528,9 +493,9 @@ fn main() {
         };
         for raw in &inputs {
             println!("=== input  : {raw:?}");
-            match qwen_cleanup::clean_text_qwen(raw) {
-                Ok(cleaned) => println!("   Qwen   : {cleaned:?}"),
-                Err(e) => println!("   Qwen err: {e:#}"),
+            match llm_cleanup::clean_text_llm(raw) {
+                Ok(cleaned) => println!("   LLM   : {cleaned:?}"),
+                Err(e) => println!("   LLM err: {e:#}"),
             }
             println!();
         }
@@ -561,6 +526,11 @@ fn main() {
             get_settings,
             save_settings,
             get_devices,
+            list_whisper_models,
+            download_whisper_model,
+            get_api_key_status,
+            set_api_key,
+            test_whisper_key,
             quit_app
         ])
         .setup(move |app| {
@@ -589,85 +559,3 @@ fn main() {
         .expect("error while running tauri application");
 }
 
-/// Loads 16kHz mono WAV and converts i16 -> f32 in [-1.0, 1.0].
-/// Kept for tests/debug dumps — live path uses cpal+rubato, not hound (spec).
-#[allow(dead_code)]
-fn load_audio_samples(path: &Path) -> Result<Vec<f32>> {
-    let mut reader = WavReader::open(path)
-        .with_context(|| format!("failed to open WAV: {}", path.display()))?;
-
-    let spec = reader.spec();
-    if spec.sample_rate != 16000 {
-        anyhow::bail!(
-            "unsupported sample rate {}Hz (expected 16kHz) for {} — resample to 16kHz mono: ffmpeg -i in.mp3 -ar 16000 -ac 1 {}",
-            spec.sample_rate,
-            path.display(),
-            path.display()
-        );
-    }
-    if spec.channels != 1 {
-        anyhow::bail!(
-            "unsupported channels {} (expected mono) for {} — convert to mono: ffmpeg -i in.mp3 -ac 1 {}",
-            spec.channels,
-            path.display(),
-            path.display()
-        );
-    }
-
-    let samples: Vec<f32> = reader
-        .samples::<i16>()
-        .map(|s| s.map(|v| v as f32 / 32768.0))
-        .collect::<Result<Vec<_>, _>>()
-        .context("failed to decode WAV samples")?;
-
-    if samples.is_empty() {
-        anyhow::bail!("audio file contains no samples: {}", path.display());
-    }
-    Ok(samples)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn resample_should_keep_16k_mono_unchanged() {
-        let mono_16k: Vec<f32> = vec![0.1; 16000];
-        let out = resample_to_16k_mono(mono_16k.clone(), 16000, 1).unwrap();
-        assert_eq!(out.len(), 16000);
-        // first sample should be close
-        assert!((out[0] - 0.1).abs() < 1e-5);
-    }
-
-    #[test]
-    fn resample_should_mix_stereo_to_mono() {
-        // 2 channels, 4 frames: [L0,R0, L1,R1, ...] -> mono avg
-        let stereo_16k = vec![1.0, -1.0, 0.5, 0.5, -0.5, -0.5, 0.0, 0.0]; // 4 frames
-        let out = resample_to_16k_mono(stereo_16k, 16000, 2).unwrap();
-        assert_eq!(out.len(), 4);
-        assert!((out[0] - 0.0).abs() < 1e-5); // (1 + -1)/2
-        assert!((out[1] - 0.5).abs() < 1e-5); // (0.5+0.5)/2
-    }
-
-    #[test]
-    fn resample_should_downsample_48k_to_16k() {
-        // 48k mono 4800 samples (0.1s of audio) -> 16k should be ~1600 samples
-        let mono_48k: Vec<f32> = vec![0.25; 4800];
-        let out = resample_to_16k_mono(mono_48k, 48000, 1).unwrap();
-        // 4800 * 16000/48000 = 1600 (filter delay trimmed from front)
-        assert_eq!(out.len(), 1600);
-        // Signal survives (constant input -> constant output).
-        assert!((out[0] - 0.25).abs() < 1e-4);
-    }
-
-    #[test]
-    fn resample_should_handle_short_input_gracefully() {
-        // Pathological input shorter than the sinc filter warm-up (1000@48k).
-        // Must not panic (regression for the old usize underflow) and must not
-        // invent samples — length is capped at what the resampler produced.
-        let mono_48k: Vec<f32> = vec![0.25; 1000];
-        let out = resample_to_16k_mono(mono_48k, 48000, 1).unwrap();
-        let expected = (1000.0 * 16000.0 / 48000.0) as usize; // 333
-        assert!(!out.is_empty() && out.len() <= expected);
-}
-}

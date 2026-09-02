@@ -8,29 +8,111 @@ use wait_timeout::ChildExt;
 #[cfg(test)]
 use std::path::Path;
 
-pub(crate) const WHISPER_MODEL_PATH: &str = "models/ggml-base.en.bin";
+pub(crate) const WHISPER_MODEL_PATH: &str = "models/ggml-distil-medium.en.bin";
 
-/// Finds `ggml-base.bin` next to the exe (for `target/release/transcribe.exe` double-click),
-/// or in the project root (repo layout), or at `WHISPER_MODEL_PATH` from cwd.
-pub(crate) fn find_whisper_model_path() -> std::path::PathBuf {
+/// Allow-listed whisper model files — only these may be downloaded (SEC-001).
+const ALLOWED_MODELS: &[&str] = &[
+    "ggml-tiny.bin",
+    "ggml-tiny.en.bin",
+    "ggml-base.bin",
+    "ggml-base.en.bin",
+    "ggml-small.bin",
+    "ggml-small.en.bin",
+    "ggml-medium.bin",
+    "ggml-medium.en.bin",
+    "ggml-distil-small.en.bin",
+    "ggml-distil-medium.en.bin",
+    "ggml-large-v3.bin",
+    "ggml-large-v3-turbo.bin",
+];
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct WhisperModelInfo {
+    pub file: String,
+    pub label: String,
+    pub params: String,
+    pub size_mb: u64,
+    pub hint: String,
+    pub is_downloaded: bool,
+}
+
+/// Returns the allow-listed models with download status.
+pub(crate) fn list_available_models() -> Vec<WhisperModelInfo> {
+    const MODELS: &[(&str, &str, &str, u64, &str)] = &[
+        ("ggml-tiny.bin", "tiny", "39M", 75, "fastest, lowest accuracy"),
+        ("ggml-tiny.en.bin", "tiny.en", "39M", 75, "tiny English-only"),
+        ("ggml-base.bin", "base", "74M", 147, "balanced multilingual"),
+        ("ggml-base.en.bin", "base.en", "74M", 142, "balanced English-only"),
+        ("ggml-small.bin", "small", "244M", 488, "better accuracy, ~3× base"),
+        ("ggml-small.en.bin", "small.en", "244M", 466, "small English-only"),
+        ("ggml-medium.bin", "medium", "769M", 1530, "high accuracy, ~3× small"),
+        ("ggml-medium.en.bin", "medium.en", "769M", 1530, "medium English-only"),
+        ("ggml-distil-small.en.bin", "distil-small.en", "244M", 300, "small accuracy at base speed"),
+        ("ggml-distil-medium.en.bin", "distil-medium.en", "385M", 758, "medium accuracy at small speed"),
+        ("ggml-large-v3.bin", "large-v3", "1550M", 2900, "best multilingual, slow"),
+        ("ggml-large-v3-turbo.bin", "large-v3-turbo", "809M", 1600, "large accuracy at medium speed"),
+    ];
+    MODELS
+        .iter()
+        .map(|(file, label, params, size_mb, hint)| WhisperModelInfo {
+            file: file.to_string(),
+            label: label.to_string(),
+            params: params.to_string(),
+            size_mb: *size_mb,
+            hint: hint.to_string(),
+            is_downloaded: find_whisper_model_path_for_file(file).exists(),
+        })
+        .collect()
+}
+
+pub(crate) fn is_allowed_model(file: &str) -> bool {
+    ALLOWED_MODELS.contains(&file)
+}
+
+fn keyring_entry(provider: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new("com.localdictation.whisper", provider).map_err(|e| e.to_string())
+}
+
+pub(crate) fn get_api_key(provider: &str) -> Option<String> {
+    keyring_entry(provider).ok()?.get_password().ok()
+}
+
+pub(crate) fn set_api_key(provider: &str, key: &str) -> Result<(), String> {
+    let entry = keyring_entry(provider)?;
+    if key.is_empty() {
+        // Empty key = delete (UI "Delete" button uses this path)
+        let _ = entry.delete_password();
+        Ok(())
+    } else {
+        entry.set_password(key).map_err(|e| e.to_string())
+    }
+}
+
+/// Finds the given `file` under `models/` next to the exe or walking up to repo root.
+pub(crate) fn find_whisper_model_path_for_file(file: &str) -> std::path::PathBuf {
+    let rel = format!("models/{file}");
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let p = dir.join(WHISPER_MODEL_PATH);
+            let p = dir.join(&rel);
             if p.exists() {
                 return p;
             }
-            // When exe is in `target/release` (or `target/release/deps` for tests),
-            // the repo's `models/` dir is a few levels up. Walk up to find it.
             for ancestor in dir.ancestors() {
-                let candidate = ancestor.join(WHISPER_MODEL_PATH);
+                let candidate = ancestor.join(&rel);
                 if candidate.exists() {
                     return candidate;
                 }
             }
         }
     }
-    // Fallback to cwd-relative
-    std::path::PathBuf::from(WHISPER_MODEL_PATH)
+    std::path::PathBuf::from(rel)
+}
+
+/// Finds `ggml-base.bin` next to the exe (for `target/release/transcribe.exe` double-click),
+/// or in the project root (repo layout), or at `WHISPER_MODEL_PATH` from cwd.
+#[allow(dead_code)]
+pub(crate) fn find_whisper_model_path() -> std::path::PathBuf {
+    find_whisper_model_path_for_file(WHISPER_MODEL_PATH)
 }
 
 /// Resolves `whisper-cli.exe` at runtime. Shippable location is alongside
@@ -217,6 +299,7 @@ fn transcribe_timeout(clip_secs: f32) -> Duration {
 /// - All temp files are removed on every exit path via scopeguard.
 pub(crate) fn transcribe_via_cli(
     samples: &[f32],
+    model_file: &str,
     language: Option<&str>,
     initial_prompt: Option<&str>,
 ) -> Result<String> {
@@ -227,12 +310,17 @@ pub(crate) fn transcribe_via_cli(
             cli.display()
         );
     }
-    let model = find_whisper_model_path();
+    let file = if model_file.trim().is_empty() {
+        WHISPER_MODEL_PATH
+    } else {
+        model_file.trim()
+    };
+    let model = find_whisper_model_path_for_file(file);
     if !model.exists() {
         anyhow::bail!(
-            "Whisper model not found: {} — check {}",
+            "Whisper model not found: {} — check models/{} (download it in Settings)",
             model.display(),
-            WHISPER_MODEL_PATH
+            file
         );
     }
 
@@ -340,6 +428,202 @@ pub(crate) fn transcribe_via_cli(
     Ok(parse_whisper_output(&stdout, &stderr))
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Provider abstraction — local vs cloud (groq/openai/openrouter), single hotkey
+// ─────────────────────────────────────────────────────────────────────────────
+
+pub(crate) trait WhisperProvider: Send + Sync {
+    fn transcribe(
+        &self,
+        samples: &[f32],
+        language: Option<&str>,
+        prompt: Option<&str>,
+    ) -> Result<String>;
+}
+
+pub(crate) struct LocalProvider {
+    pub model_file: String,
+}
+
+impl WhisperProvider for LocalProvider {
+    fn transcribe(
+        &self,
+        samples: &[f32],
+        language: Option<&str>,
+        prompt: Option<&str>,
+    ) -> Result<String> {
+        transcribe_via_cli(samples, &self.model_file, language, prompt)
+    }
+}
+
+fn cloud_model_allowed(model: &str) -> bool {
+    const CLOUD_ALLOW: &[&str] = &[
+        "whisper-large-v3",
+        "whisper-large-v3-turbo",
+        "distil-whisper-large-v3-en",
+        "whisper-1",
+        "gpt-4o-transcribe",
+        "gpt-4o-mini-transcribe",
+        "openai/whisper-large-v3",
+        "openai/whisper-1",
+        "openai/gpt-4o-transcribe",
+    ];
+    CLOUD_ALLOW.contains(&model) || is_allowed_model(model)
+}
+
+pub(crate) struct GroqProvider {
+    pub model: String,
+    pub api_key: String,
+}
+pub(crate) struct OpenAIProvider {
+    pub model: String,
+    pub api_key: String,
+}
+pub(crate) struct OpenRouterProvider {
+    pub model: String,
+    pub api_key: String,
+}
+
+fn cloud_transcribe(
+    provider: &str,
+    model: &str,
+    api_key: &str,
+    samples: &[f32],
+    language: Option<&str>,
+    prompt: Option<&str>,
+) -> Result<String> {
+    if !cloud_model_allowed(model) && !is_allowed_model(model) {
+        anyhow::bail!("Model not in allow-list: {model}");
+    }
+    let url = match provider {
+        "groq" => "https://api.groq.com/openai/v1/audio/transcriptions",
+        "openai" => "https://api.openai.com/v1/audio/transcriptions",
+        "openrouter" => "https://openrouter.ai/api/v1/audio/transcriptions",
+        _ => anyhow::bail!("Unknown provider: {provider}"),
+    };
+    if !(url.starts_with("https://api.groq.com/")
+        || url.starts_with("https://api.openai.com/")
+        || url.starts_with("https://openrouter.ai/"))
+    {
+        anyhow::bail!("Invalid provider URL");
+    }
+
+    // Write temp WAV for upload (same 16k mono as local)
+    let wav_path = write_temp_wav_16k(samples)?;
+    let _guard = scopeguard::guard(wav_path.clone(), |p| {
+        let _ = std::fs::remove_file(&p);
+    });
+    let wav_bytes = std::fs::read(&wav_path).context("read temp wav for upload")?;
+
+    let client = reqwest::blocking::Client::builder()
+        .timeout(transcribe_timeout(samples.len() as f32 / 16000.0))
+        .build()
+        .context("build reqwest client")?;
+
+    let file_part = reqwest::blocking::multipart::Part::bytes(wav_bytes)
+        .file_name("audio.wav")
+        .mime_str("audio/wav")
+        .context("mime")?;
+
+    let mut form = reqwest::blocking::multipart::Form::new()
+        .part("file", file_part)
+        .text("model", model.to_string());
+    if let Some(lang) = language {
+        if !lang.trim().is_empty() {
+            form = form.text("language", lang.to_string());
+        }
+    }
+    if let Some(p) = prompt {
+        let t = p.trim();
+        if !t.is_empty() {
+            form = form.text("prompt", t.to_string());
+        }
+    }
+    let resp = client
+        .post(url)
+        .bearer_auth(api_key)
+        .multipart(form)
+        .send()
+        .context("cloud transcribe request failed")?;
+
+    let status = resp.status();
+    let body = resp.text().context("read cloud response")?;
+    if !status.is_success() {
+        anyhow::bail!("{provider} {status}: {body}");
+    }
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&body) {
+        if let Some(t) = v.get("text").and_then(|x| x.as_str()) {
+            return Ok(t.to_string());
+        }
+    }
+    Ok(body.trim().trim_matches('"').to_string())
+}
+
+impl WhisperProvider for GroqProvider {
+    fn transcribe(
+        &self,
+        samples: &[f32],
+        language: Option<&str>,
+        prompt: Option<&str>,
+    ) -> Result<String> {
+        cloud_transcribe("groq", &self.model, &self.api_key, samples, language, prompt)
+    }
+}
+impl WhisperProvider for OpenAIProvider {
+    fn transcribe(
+        &self,
+        samples: &[f32],
+        language: Option<&str>,
+        prompt: Option<&str>,
+    ) -> Result<String> {
+        cloud_transcribe("openai", &self.model, &self.api_key, samples, language, prompt)
+    }
+}
+impl WhisperProvider for OpenRouterProvider {
+    fn transcribe(
+        &self,
+        samples: &[f32],
+        language: Option<&str>,
+        prompt: Option<&str>,
+    ) -> Result<String> {
+        cloud_transcribe("openrouter", &self.model, &self.api_key, samples, language, prompt)
+    }
+}
+
+pub(crate) fn provider_for(
+    provider: &str,
+    model_file: &str,
+) -> Result<Box<dyn WhisperProvider>> {
+    match provider {
+        "local" => Ok(Box::new(LocalProvider {
+            model_file: model_file.to_string(),
+        })),
+        "groq" => {
+            let key = get_api_key("groq").context("No API key for groq — set it in Settings")?;
+            Ok(Box::new(GroqProvider {
+                model: model_file.to_string(),
+                api_key: key,
+            }))
+        }
+        "openai" => {
+            let key = get_api_key("openai").context("No API key for openai — set it in Settings")?;
+            Ok(Box::new(OpenAIProvider {
+                model: model_file.to_string(),
+                api_key: key,
+            }))
+        }
+        "openrouter" => {
+            let key =
+                get_api_key("openrouter").context("No API key for openrouter — set it in Settings")?;
+            Ok(Box::new(OpenRouterProvider {
+                model: model_file.to_string(),
+                api_key: key,
+            }))
+        }
+        _ => anyhow::bail!("Unknown whisper provider: {provider}"),
+    }
+}
+
 
 #[cfg(test)]
 mod tests {
@@ -366,9 +650,21 @@ mod tests {
     #[test] fn transcribe_timeout_should_scale_with_clip_length() { assert_eq!(transcribe_timeout(10.0), Duration::from_secs(40)); assert_eq!(transcribe_timeout(30.0), Duration::from_secs(120)); assert_eq!(transcribe_timeout(60.0), Duration::from_secs(240)); }
     #[test] fn stderr_has_vulkan_backend_should_detect_gpu_usage() { let gpu = "whisper_backend_init_gpu: using Vulkan0 backend\nwhisper_print_timings: total time = 3.0s\n"; assert!(stderr_has_vulkan_backend(gpu)); let cpu = "whisper_backend_init_cpu: using CPU backend\nwhisper_print_timings: total time = 130.0s\n"; assert!(!stderr_has_vulkan_backend(cpu)); let empty = ""; assert!(!stderr_has_vulkan_backend(empty)); }
     #[test] fn wait_timeout_should_detect_and_kill_hung_child() { let mut child = std::process::Command::new("ping").arg("-n").arg("31").arg("127.0.0.1").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().expect("spawn ping sleep"); let started = std::time::Instant::now(); let waited = child.wait_timeout(Duration::from_secs(2)).unwrap(); assert!(waited.is_none(), "ping child should not exit in 2s"); child.kill().unwrap(); child.wait().unwrap(); assert!(started.elapsed() < Duration::from_secs(5), "kill should be prompt, took {:?}", started.elapsed()); }
+    #[test] fn is_allowed_model_should_allow_listed_and_reject_other() {
+        assert!(is_allowed_model("ggml-base.en.bin"));
+        assert!(is_allowed_model("ggml-large-v3-turbo.bin"));
+        assert!(!is_allowed_model("../etc/passwd"));
+        assert!(!is_allowed_model("ggml-base.en.bin; rm -rf /"));
+    }
+    #[test] fn list_available_models_should_return_12_with_download_status() {
+        let models = list_available_models();
+        assert_eq!(models.len(), 12);
+        let base_en = models.iter().find(|m| m.file == "ggml-base.en.bin").expect("base.en in list");
+        assert!(base_en.is_downloaded, "base.en should be downloaded in this repo");
+    }
     #[test] #[ignore] fn transcribe_via_cli_should_transcribe_sample_wav() { let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test"); let speech = test_dir.join("speech_test.wav"); if !speech.exists() { eprintln!("SKIP: speech_test.wav missing"); return; }         let samples = load_test_wav_16k(&speech).expect("load speech_test.wav");
         let t0 = std::time::Instant::now();
-        let text = transcribe_via_cli(&samples, None, None).expect("transcribe_via_cli"); let elapsed = t0.elapsed().as_secs_f32(); println!("transcribe_via_cli: {elapsed:.2}s -> \"{text}\""); assert!(!text.trim().is_empty(), "transcript must not be empty"); assert!(!text.contains('['), "bracket non-speech tags should be stripped: {text}"); assert!(elapsed < 15.0, "too slow for Vulkan path: {elapsed:.2}s"); }
+        let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None).expect("transcribe_via_cli"); let elapsed = t0.elapsed().as_secs_f32(); println!("transcribe_via_cli: {elapsed:.2}s -> \"{text}\""); assert!(!text.trim().is_empty(), "transcript must not be empty"); assert!(!text.contains('['), "bracket non-speech tags should be stripped: {text}"); assert!(elapsed < 15.0, "too slow for Vulkan path: {elapsed:.2}s"); }
     #[test] #[ignore] fn transcribe_via_cli_should_return_empty_for_noise() { let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test"); for name in ["noise_loud.wav", "noise_crackle.wav", "silence.wav"] { let p = test_dir.join(name); if !p.exists() { eprintln!("SKIP: {name} missing"); continue; }             let samples = load_test_wav_16k(&p).expect("load noise sample");
-            let text = transcribe_via_cli(&samples, None, None).expect("transcribe_via_cli"); println!("{name}: -> \"{text}\""); assert!(text.trim().is_empty(), "{name} should yield empty transcript, got \"{text}\""); } }
+            let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None).expect("transcribe_via_cli"); println!("{name}: -> \"{text}\""); assert!(text.trim().is_empty(), "{name} should yield empty transcript, got \"{text}\""); } }
 }

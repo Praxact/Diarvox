@@ -2,7 +2,7 @@
 name = "transcribe"
 version = "0.1.0"
 edition = "2021"
-description = "Local dictation daemon: whisper-base (ggml) -> Qwen2.5-0.5B (candle) with hotkey, tray, overlay (Tauri shell)"
+description = "Local dictation daemon: whisper-base.en (ggml-vulkan) -> SmolLM-135M (candle) with hotkey, tray, overlay (Tauri shell)"
 
 [[bin]]
 name = "transcribe"
@@ -16,18 +16,23 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon"] }
 # Audio decoding (16kHz mono WAV) — kept for debug WAV dump mode
 hound = "3.5"
-# Regex-only transcript cleanup (LLM removed for CPU speed) — Qwen re-enabled for test
-regex = "1"
-# Qwen2.5-0.5B via candle (warm, for LLM cleanup test on sample2.wav)
+# Pure LLM cleanup via SmolLM-135M on CPU (zero regex)
 candle-core = "0.8"
 candle-nn = "0.8"
 candle-transformers = "0.8"
 tokenizers = { version = "0.22", features = ["onig"] }
 hf-hub = { version = "0.4", features = ["tokio"] }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
+reqwest = { version = "0.12", features = ["blocking", "json", "multipart", "stream"] }
+futures-util = "0.3"
+async-trait = "0.1"
+# DeepFilterNet via tract (Rust, no PyTorch) — for pre-whisper denoise
+deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", package = "deep_filter", features = ["default-model", "tract", "wav-utils", "transforms"] }
+ndarray = "0.16"
 # Subprocess timeout (scaled to clip length, not flat 15s)
 wait-timeout = "0.2"
 scopeguard = "1.2"
+keyring = "2"
 # Utilities
 anyhow = "1.0"
 serde = { version = "1.0", features = ["derive"] }
