@@ -414,14 +414,21 @@ fn set_api_key(provider: String, key: String) -> Result<(), String> {
 
 /// Probes the provider with a tiny silent WAV to validate the key. Emits `whisper:key-test-result`.
 #[tauri::command]
-async fn test_whisper_key(window: tauri::Window, provider: String) -> Result<(), String> {
+async fn test_whisper_key(window: tauri::Window, state: State<'_, Arc<AppState>>, provider: String) -> Result<(), String> {
     let key = whisper::get_api_key(&provider).ok_or_else(|| format!("No API key for {provider} — set it first"))?;
     let samples = vec![0.0f32; 8000];
-    let model = match provider.as_str() {
-        "groq" => "whisper-large-v3",
-        "openai" => "whisper-1",
-        "openrouter" => "openai/whisper-large-v3",
-        _ => return Err(format!("Unknown provider: {provider}")),
+    // Use the model the user actually selected in Settings (falls back to provider default if empty/invalid)
+    let model_from_settings = state.settings.lock().whisper_model.clone();
+    let model = if whisper::cloud_model_allowed(&model_from_settings) {
+        model_from_settings
+    } else {
+        match provider.as_str() {
+            "groq" => "whisper-large-v3",
+            "openai" => "whisper-1",
+            "openrouter" => "openai/whisper-large-v3",
+            _ => return Err(format!("Unknown provider: {provider}")),
+        }
+        .to_string()
     };
     let provider_for_task = provider.clone();
     let result = tokio::task::spawn_blocking(move || {

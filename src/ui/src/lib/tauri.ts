@@ -1,5 +1,40 @@
 import { invoke } from '@tauri-apps/api/core';
 
+/** UI-side settings shape (frontend types — mirrors Rust serde camelCase). */
+export type LanguageOption = 'auto' | 'en' | 'es' | 'fr' | 'de' | 'ja' | 'zh' | 'it' | 'pt' | 'ru' | 'ko' | 'hi' | 'ar';
+export type DtypeOption = 'f32' | 'f16' | 'bf16';
+export type WhisperProviderOption = 'local' | 'groq' | 'openai' | 'openrouter';
+
+export interface DictationSettings {
+  hotkey: string; // e.g. "Ctrl+Alt"
+  language: LanguageOption;
+  micDeviceId: string; // "default" or cpal device id
+  dtype: DtypeOption;
+  launchAtStartup: boolean;
+  restoreClipboard: boolean;
+  maxTokens: number;
+  visualizerColor: string; // hex color for wave visualizer
+  visualizerBackground: string; // hex color for visualizer background
+  initialPrompt: string; // domain hint for whisper, empty = no prompt
+  whisperModel: string; // e.g. "ggml-base.en.bin" under models/
+  whisperProvider: WhisperProviderOption; // local vs cloud
+}
+
+export const DEFAULT_SETTINGS: DictationSettings = {
+  hotkey: 'Ctrl+Alt',
+  language: 'en',
+  micDeviceId: 'default',
+  dtype: 'f32',
+  launchAtStartup: true,
+  restoreClipboard: true,
+  maxTokens: 256,
+  visualizerColor: '#E67E22',
+  visualizerBackground: '#050507',
+  initialPrompt: '',
+  whisperModel: 'ggml-base.en.bin',
+  whisperProvider: 'local',
+};
+
 /** Matches the Rust `DictationSettings` (serde camelCase over invoke). */
 export type DictationSettingsPayload = {
   hotkey: string;

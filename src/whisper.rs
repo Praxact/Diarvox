@@ -456,7 +456,7 @@ impl WhisperProvider for LocalProvider {
     }
 }
 
-fn cloud_model_allowed(model: &str) -> bool {
+pub(crate) fn cloud_model_allowed(model: &str) -> bool {
     const CLOUD_ALLOW: &[&str] = &[
         "whisper-large-v3",
         "whisper-large-v3-turbo",

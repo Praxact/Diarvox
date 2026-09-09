@@ -71,7 +71,7 @@ interface SettingsProps {
   className?: string;
 }
 
-const DEFAULT_SETTINGS: DictationSettings = {
+export const DEFAULT_SETTINGS: DictationSettings = {
   hotkey: 'Ctrl+Alt',
   language: 'en',
   micDeviceId: 'default',
@@ -1000,7 +1000,7 @@ export function Settings({
                   type="color"
                   value={settings.visualizerColor}
                   onChange={(e) => update('visualizerColor', e.target.value)}
-                  className="absolute inset-[-4px] h-[150%] w-[150%] cursor-pointer border-0 p-0"
+                  className="absolute -inset-1 h-[150%] w-[150%] cursor-pointer border-0 p-0"
                   aria-label="Pick visualizer color"
                 />
               </div>
@@ -1065,7 +1065,7 @@ export function Settings({
                     type="color"
                     value={settings.visualizerBackground}
                     onChange={(e) => update('visualizerBackground', e.target.value)}
-                    className="absolute inset-[-4px] h-[150%] w-[150%] cursor-pointer border-0 p-0"
+                    className="absolute -inset-1 h-[150%] w-[150%] cursor-pointer border-0 p-0"
                     aria-label="Pick background color"
                   />
                 </div>

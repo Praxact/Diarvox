@@ -4,7 +4,7 @@ import { useMemo, type ComponentProps } from 'react';
 import { type VariantProps, cva } from 'class-variance-authority';
 import { type AgentState, type TrackReferenceOrPlaceholder } from '@livekit/components-react';
 
-import { ReactShaderToy } from '@/components/visualizer/react-shader-toy';
+import { ReactShaderToy } from '@/components/visualizer/wave/react-shader-toy';
 import { useAgentAudioVisualizerWave } from '@/hooks/use-wave-visualizer';
 import { cn } from '@/lib/utils';
 import { LocalAudioTrack, RemoteAudioTrack } from 'livekit-client';
@@ -239,7 +239,7 @@ function WaveShader({
 
 WaveShader.displayName = 'WaveShader';
 
-// react-doctor-disable-next-line react-doctor/only-export-components -- variants co-located with component is intentional shadcn/cva pattern; Fast Refresh not needed for variant object
+// eslint-disable-next-line react-refresh/only-export-components -- variants co-located with component is intentional shadcn/cva pattern; Fast Refresh not needed for variant object
 export const AgentAudioVisualizerWaveVariants = cva(['aspect-square'], {
   variants: {
     size: {

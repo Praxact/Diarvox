@@ -55,5 +55,4 @@ function Button({
   )
 }
 
-// react-doctor-disable-next-line react-doctor/only-export-components -- buttonVariants is intentional co-located variant for shadcn (base-nova)
 export { Button, buttonVariants }
