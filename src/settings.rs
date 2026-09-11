@@ -23,13 +23,23 @@ fn default_provider() -> String {
     "local".into()
 }
 
+fn default_gradient_colors() -> [String; 4] {
+    ["#00ccb1", "#7b61ff", "#ffc414", "#1ca0fb"].map(String::from)
+}
+
+fn default_gradient_mode() -> String {
+    "solid".into()
+}
+
+fn default_gradient_solid_color() -> String {
+    "#858585".into()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct DictationSettings {
     /// Human-readable combo, e.g. "Ctrl+Win" or "Ctrl+Alt+Space".
     pub hotkey: String,
-    /// ISO-639-1 code like "en". Locked to "en" for now; "auto" migrates to "en".
-    pub language: String,
     /// cpal device name; None = system default.
     pub mic_device_id: Option<String>,
     /// "f32" | "f16" | "bf16" — applied on next model load.
@@ -44,6 +54,17 @@ pub struct DictationSettings {
     pub visualizer_color: String,
     /// Overlay background color (hex).
     pub visualizer_background: String,
+    /// Overlay gradient corner glows (hex): bottom-left, top-right, bottom-right, top-left.
+    #[serde(default = "default_gradient_colors")]
+    pub gradient_colors: [String; 4],
+    /// Overlay frame style: "gradient" (4 corner glows) or "solid" (one flat color).
+    #[serde(default = "default_gradient_mode")]
+    pub gradient_mode: String,
+    /// Overlay frame color (hex) used when `gradient_mode` is "solid".
+    #[serde(default = "default_gradient_solid_color")]
+    pub gradient_solid_color: String,
+    /// Last user-selected top-left position of the overlay window.
+    pub overlay_position: Option<OverlayPosition>,
     /// Initial prompt hint for whisper (domain bias). Empty = no prompt.
     #[serde(default = "default_initial_prompt")]
     pub initial_prompt: String,
@@ -55,18 +76,28 @@ pub struct DictationSettings {
     pub whisper_provider: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayPosition {
+    pub x: i32,
+    pub y: i32,
+}
+
 impl Default for DictationSettings {
     fn default() -> Self {
         Self {
             hotkey: "Ctrl+Alt".into(), // was Ctrl+Win — Win is swallowed by Start menu, causing stuck overlay
-            language: "en".into(),
             mic_device_id: None,
             dtype: "f32".into(),
             launch_at_startup: false,
             restore_clipboard: true,
             max_tokens: 256,
-            visualizer_color: "#E67E22".into(),
-            visualizer_background: "#050507".into(),
+            visualizer_color: "#F1F1F1".into(),
+            visualizer_background: "#141414".into(),
+            gradient_mode: default_gradient_mode(),
+            gradient_solid_color: default_gradient_solid_color(),
+            gradient_colors: default_gradient_colors(),
+            overlay_position: None,
             initial_prompt: default_initial_prompt(),
             whisper_model: default_whisper_model(),
             whisper_provider: default_provider(),
@@ -83,8 +114,7 @@ impl DictationSettings {
     }
 
     /// Loads settings from disk, falling back to defaults on any error.
-    /// Migrates old `Ctrl+Win` (which leaves overlay stuck due to Start menu swallowing Win-up)
-    /// to `Ctrl+Alt` automatically, and `auto` language to `en` (locked to English for now).
+    /// Hotkey combos are never rewritten — any user binding (including Win) loads as-is.
     pub fn load() -> Self {
         let Ok(path) = Self::path() else {
             return Self::default();
@@ -94,14 +124,6 @@ impl DictationSettings {
             Err(_) => Self::default(),
         };
         let mut needs_save = false;
-        if settings.hotkey == "Ctrl+Win" {
-            settings.hotkey = "Ctrl+Alt".into();
-            needs_save = true;
-        }
-        if settings.language == "auto" {
-            settings.language = "en".into();
-            needs_save = true;
-        }
         // Migrate the bad default prompt that echoed verbatim as the transcript
         // ("Transcribe clearly..." is instructions, not a transcript example — whisper
         // hallucinates it). Clear it so the daemon runs with no prompt again.

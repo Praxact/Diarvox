@@ -20,8 +20,6 @@ export default function GeneralPage({
         <General
           hotkey={settings.hotkey}
           onHotkeyChange={(hk) => onUpdate('hotkey', hk)}
-          language={settings.language as 'en'}
-          onLanguageChange={(l) => onUpdate('language', l)}
         />
 
         <Audio

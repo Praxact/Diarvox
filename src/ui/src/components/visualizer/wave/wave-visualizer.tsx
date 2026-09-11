@@ -215,6 +215,8 @@ function WaveShader({
       <ReactShaderToy
         fs={shaderSource}
         devicePixelRatio={globalThis.devicePixelRatio ?? 1}
+        clearColor={[0, 0, 0, 0]}
+        contextAttributes={{ alpha: true }}
         uniforms={{
           uSpeed: { type: '1f', value: speed },
           uAmplitude: { type: '1f', value: amplitude },

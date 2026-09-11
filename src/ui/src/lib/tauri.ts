@@ -1,13 +1,22 @@
 import { invoke } from '@tauri-apps/api/core';
+import {
+  DEFAULT_GRADIENT_COLORS,
+  DEFAULT_GRADIENT_MODE,
+  DEFAULT_SOLID_COLOR,
+  type GradientMode,
+} from './gradient';
 
 /** UI-side settings shape (frontend types — mirrors Rust serde camelCase). */
-export type LanguageOption = 'auto' | 'en' | 'es' | 'fr' | 'de' | 'ja' | 'zh' | 'it' | 'pt' | 'ru' | 'ko' | 'hi' | 'ar';
 export type DtypeOption = 'f32' | 'f16' | 'bf16';
 export type WhisperProviderOption = 'local' | 'groq' | 'openai' | 'openrouter';
 
+export interface OverlayPosition {
+  x: number;
+  y: number;
+}
+
 export interface DictationSettings {
   hotkey: string; // e.g. "Ctrl+Alt"
-  language: LanguageOption;
   micDeviceId: string; // "default" or cpal device id
   dtype: DtypeOption;
   launchAtStartup: boolean;
@@ -15,6 +24,9 @@ export interface DictationSettings {
   maxTokens: number;
   visualizerColor: string; // hex color for wave visualizer
   visualizerBackground: string; // hex color for visualizer background
+  gradientColors: [string, string, string, string]; // corner glows: BL, TR, BR, TL
+  gradientMode: GradientMode; // 'gradient' (4 glows) or 'solid' (one flat color)
+  gradientSolidColor: string; // frame hex used when gradientMode is 'solid'
   initialPrompt: string; // domain hint for whisper, empty = no prompt
   whisperModel: string; // e.g. "ggml-base.en.bin" under models/
   whisperProvider: WhisperProviderOption; // local vs cloud
@@ -22,14 +34,16 @@ export interface DictationSettings {
 
 export const DEFAULT_SETTINGS: DictationSettings = {
   hotkey: 'Ctrl+Alt',
-  language: 'en',
   micDeviceId: 'default',
   dtype: 'f32',
   launchAtStartup: true,
   restoreClipboard: true,
   maxTokens: 256,
-  visualizerColor: '#E67E22',
-  visualizerBackground: '#050507',
+  visualizerColor: '#F1F1F1',
+  visualizerBackground: '#141414',
+  gradientColors: [...DEFAULT_GRADIENT_COLORS],
+  gradientMode: DEFAULT_GRADIENT_MODE,
+  gradientSolidColor: DEFAULT_SOLID_COLOR,
   initialPrompt: '',
   whisperModel: 'ggml-base.en.bin',
   whisperProvider: 'local',
@@ -38,7 +52,6 @@ export const DEFAULT_SETTINGS: DictationSettings = {
 /** Matches the Rust `DictationSettings` (serde camelCase over invoke). */
 export type DictationSettingsPayload = {
   hotkey: string;
-  language: string;
   micDeviceId: string | null;
   dtype: string;
   launchAtStartup: boolean;
@@ -46,24 +59,21 @@ export type DictationSettingsPayload = {
   maxTokens: number;
   visualizerColor: string;
   visualizerBackground: string;
+  gradientColors: [string, string, string, string];
+  gradientMode: string;
+  gradientSolidColor: string;
+  overlayPosition?: OverlayPosition;
   initialPrompt: string;
   whisperModel: string;
   whisperProvider: string;
 };
 
+// Derived from DEFAULT_SETTINGS: the wire format differs only in micDeviceId
+// (null = system default) and launchAtStartup (opt-in on first save).
 export const DEFAULT_SETTINGS_PAYLOAD: DictationSettingsPayload = {
-  hotkey: 'Ctrl+Alt',
-  language: 'en',
+  ...DEFAULT_SETTINGS,
   micDeviceId: null,
-  dtype: 'f32',
   launchAtStartup: false,
-  restoreClipboard: true,
-  maxTokens: 256,
-  visualizerColor: '#E67E22',
-  visualizerBackground: '#050507',
-  initialPrompt: '',
-  whisperModel: 'ggml-base.en.bin',
-  whisperProvider: 'local',
 };
 
 /** True when running inside the Tauri shell (vs plain browser dev). */
@@ -78,12 +88,19 @@ export async function getSettings(): Promise<DictationSettingsPayload> {
     'The user is dictating in English. Transcribe clearly with proper punctuation.';
   const migrate = (s: DictationSettingsPayload) => {
     let out: DictationSettingsPayload = { ...s };
-    if (out.hotkey === 'Ctrl+Win') out = { ...out, hotkey: 'Ctrl+Alt' as string };
-    if ((out as unknown as { language: string }).language === 'auto')
-      out = { ...out, language: 'en' };
     if (out.initialPrompt === BAD_PROMPT) out = { ...out, initialPrompt: '' };
     if (!(out as unknown as { whisperProvider: string }).whisperProvider)
       out = { ...out, whisperProvider: 'local' };
+    if (
+      !Array.isArray(out.gradientColors) ||
+      out.gradientColors.length !== 4 ||
+      out.gradientColors.some((c) => typeof c !== 'string')
+    )
+      out = { ...out, gradientColors: [...DEFAULT_GRADIENT_COLORS] };
+    if (out.gradientMode !== 'solid' && out.gradientMode !== 'gradient')
+      out = { ...out, gradientMode: DEFAULT_GRADIENT_MODE };
+    if (typeof out.gradientSolidColor !== 'string' || !out.gradientSolidColor)
+      out = { ...out, gradientSolidColor: DEFAULT_SOLID_COLOR };
     return out;
   };
   if (isTauri()) {
@@ -100,11 +117,19 @@ export async function getSettings(): Promise<DictationSettingsPayload> {
 }
 
 /** Saves settings. Applies hotkey + startup toggle in the daemon via invoke. */
-export async function saveSettings(settings: DictationSettingsPayload): Promise<void> {
+export async function saveSettings(settings: DictationSettingsPayload): Promise<DictationSettingsPayload> {
   if (isTauri()) {
-    await invoke('save_settings', { settings });
+    return invoke<DictationSettingsPayload>('save_settings', { settings });
   } else {
     localStorage.setItem(LS_KEY, JSON.stringify(settings));
+    return settings;
+  }
+}
+
+/** Persists the overlay's final drag position without touching form settings. */
+export async function saveOverlayPosition(position: OverlayPosition): Promise<void> {
+  if (isTauri()) {
+    await invoke('save_overlay_position', { x: position.x, y: position.y });
   }
 }
 

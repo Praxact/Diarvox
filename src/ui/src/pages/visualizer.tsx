@@ -27,8 +27,8 @@ export default function VisualizerPage({
     <div className="min-h-svh bg-background overflow-x-hidden">
       <div className="w-full max-w-full min-w-0 overflow-x-hidden p-6 flex flex-col gap-6">
         {/* Preview header for visualizer */}
-        <div className="border-b bg-muted/20">
-          <div className="mx-auto flex max-w-4xl flex-col gap-3 p-6 pb-4">
+        <div className="bg-transparent">
+          <div className="mx-auto flex max-w-4xl flex-col gap-3 p-0">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-semibold tracking-tight">Visualizer</h2>
@@ -40,6 +40,9 @@ export default function VisualizerPage({
               className="relative flex h-40 w-full items-center justify-center overflow-hidden rounded-2xl p-0"
               style={{ backgroundColor: visualizerBackground } as React.CSSProperties}
               animate={true}
+              colors={settings.gradientColors}
+              mode={settings.gradientMode}
+              solidColor={settings.gradientSolidColor}
             >
               <FlickeringGrid
                 className="absolute inset-0"
@@ -67,6 +70,12 @@ export default function VisualizerPage({
           onChangeVisualizerColor={(v) => onUpdate('visualizerColor', v)}
           visualizerBackground={visualizerBackground}
           onChangeVisualizerBackground={(v) => onUpdate('visualizerBackground', v)}
+          gradientColors={settings.gradientColors}
+          onChangeGradientColors={(v) => onUpdate('gradientColors', v)}
+          gradientMode={settings.gradientMode}
+          onChangeGradientMode={(v) => onUpdate('gradientMode', v)}
+          gradientSolidColor={settings.gradientSolidColor}
+          onChangeGradientSolidColor={(v) => onUpdate('gradientSolidColor', v)}
         />
       </div>
     </div>

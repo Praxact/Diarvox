@@ -5,7 +5,7 @@ done - npx shadcn@latest add @livekit/agents-ui-agent-audio-visualizer-wave
 npx shadcn@latest add @livekit/agents-ui-agent-audio-visualizer-bar
 
 
-
+debug app: ./target/debug/transcribe.exe
 
 --
 Vulkan

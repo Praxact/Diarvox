@@ -6,7 +6,7 @@ use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewWindow};
 use windows::Win32::Foundation::{GetLastError, HWND, ERROR_ALREADY_EXISTS};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
@@ -25,7 +25,7 @@ mod paste;
 use paste::inject_text;
 
 mod settings;
-use settings::DictationSettings;
+use settings::{DictationSettings, OverlayPosition};
 
 mod startup;
 
@@ -34,6 +34,8 @@ use whisper::find_whisper_cli_path;
 
 // Tauri event emitted to the frontend overlay/settings on daemon state changes.
 const STATUS_EVENT: &str = "dictation:status";
+// Live mic level in [0,1] emitted at ~20Hz while recording (overlay wave meter).
+const VOLUME_EVENT: &str = "dictation:volume";
 
 
 
@@ -188,7 +190,12 @@ fn run_daemon(
                 let mic = state.settings.lock().mic_device_id.clone();
                 let stop = Arc::new(AtomicBool::new(false));
                 let stop_clone = Arc::clone(&stop);
-                let join = std::thread::spawn(move || capture_until_stopped(stop_clone, mic));
+                let app_for_volume = app.clone();
+                let join = std::thread::spawn(move || {
+                    capture_until_stopped(stop_clone, mic, |level| {
+                        let _ = app_for_volume.emit(VOLUME_EVENT, level);
+                    })
+                });
                 capture_stop = Some(stop);
                 capture_join = Some(join);
             }
@@ -221,9 +228,10 @@ fn run_daemon(
                     }
                 };
 
-                // Provider + model + language + initial prompt come from persisted settings per utterance.
+                // Provider + model + initial prompt come from persisted settings per utterance.
+                // Language is auto-detected: no `-l` hint (local) and no `language`
+                // form field (cloud), so Whisper detects per utterance.
                 let settings = state.settings.lock().clone();
-                let language = (settings.language != "auto").then(|| settings.language.clone());
                 let initial_prompt = (!settings.initial_prompt.trim().is_empty())
                     .then_some(settings.initial_prompt.clone());
                 let model_file = settings.whisper_model.clone();
@@ -232,7 +240,7 @@ fn run_daemon(
                 let t0 = Instant::now();
                 let raw = match (|| -> anyhow::Result<String> {
                     let p = whisper::provider_for(&provider, &model_file)?;
-                    p.transcribe(&samples, language.as_deref(), initial_prompt.as_deref())
+                    p.transcribe(&samples, None, initial_prompt.as_deref())
                 })() {
                     Ok(t) => t,
                     Err(e) => {
@@ -287,27 +295,47 @@ fn run_daemon(
 
 /// Returns the current persisted settings (frontend Settings window).
 #[tauri::command]
-fn get_settings(state: State<'_, AppState>) -> DictationSettings {
+fn get_settings(state: State<'_, Arc<AppState>>) -> DictationSettings {
     state.settings.lock().clone()
 }
 
 /// Persists settings and applies the live-changable parts (hotkey, startup).
 #[tauri::command]
-fn save_settings(state: State<'_, AppState>, settings: DictationSettings) -> Result<(), String> {
+fn save_settings(
+    state: State<'_, Arc<AppState>>,
+    mut settings: DictationSettings,
+) -> Result<DictationSettings, String> {
     // Validate + normalize the hotkey before storing.
     let combo = parse_combo(&settings.hotkey).map_err(|e| e.to_string())?;
+    {
+        let mut stored_settings = state.settings.lock();
+        settings.overlay_position = stored_settings.overlay_position;
+        settings.save().map_err(|e| e.to_string())?;
+        *stored_settings = settings.clone();
+    }
     set_combo(combo);
 
     // Apply launch-at-login toggle.
     if settings.launch_at_startup {
-        startup::enable().map_err(|e| e.to_string())?;
+        if let Err(error) = startup::enable() {
+            eprintln!("failed to enable launch at startup: {error:#}");
+        }
     } else {
         let _ = startup::disable(); // ignore if not registered
     }
 
-    *state.settings.lock() = settings.clone();
-    settings.save().map_err(|e| e.to_string())?;
-    Ok(())
+    Ok(settings)
+}
+
+#[tauri::command]
+fn save_overlay_position(
+    state: State<'_, Arc<AppState>>,
+    x: i32,
+    y: i32,
+) -> Result<(), String> {
+    let mut settings = state.settings.lock();
+    settings.overlay_position = Some(OverlayPosition { x, y });
+    settings.save().map_err(|e| e.to_string())
 }
 
 /// Lists cpal input devices (for the Settings mic dropdown).
@@ -532,6 +560,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             save_settings,
+            save_overlay_position,
             get_devices,
             list_whisper_models,
             download_whisper_model,
@@ -554,6 +583,12 @@ fn main() {
             let overlay = app
                 .get_webview_window("overlay")
                 .expect("overlay window missing from tauri.conf.json");
+
+            if let Some(position) = state_for_setup.settings.lock().overlay_position {
+                if let Err(error) = overlay.set_position(PhysicalPosition::new(position.x, position.y)) {
+                    eprintln!("failed to restore overlay position: {error:#}");
+                }
+            }
 
             let daemon_state = Arc::clone(&state_for_setup);
             std::thread::Builder::new()

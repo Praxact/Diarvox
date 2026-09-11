@@ -14,7 +14,7 @@ use rubato::{
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Builds a cpal input stream for the device's native format, appending
 /// normalized f32 samples to `buffer` while recording. Handles F32/I16/U16.
@@ -57,9 +57,11 @@ fn build_input_stream(
 /// then resamples the buffered interleaved samples to 16kHz mono.
 /// Runs on a dedicated blocking thread — never blocks the hook callback.
 /// `mic_device_id` selects a specific cpal device by name (None = default).
+/// `on_level` receives the smoothed mic level in [0,1] at ~20Hz for the overlay meter.
 pub(crate) fn capture_until_stopped(
     stop: Arc<AtomicBool>,
     mic_device_id: Option<String>,
+    on_level: impl Fn(f32),
 ) -> Result<Vec<f32>> {
     let host = cpal::default_host();
     let device = match mic_device_id {
@@ -89,9 +91,26 @@ pub(crate) fn capture_until_stopped(
     let stream = build_input_stream(&device, &supported_config.config(), sample_format, &buffer)?;
     stream.play().context("failed to start input stream")?;
 
-    // Record until the hook says release.
+    // Record until the hook says release. Each 20ms tick folds newly arrived
+    // raw samples into a smoothed level (fast attack, slow release) and
+    // reports it at ~20Hz — cheap enough to never disturb capture.
+    let mut checked_len = 0usize;
+    let mut smooth = 0.0f32;
+    let mut last_emit = Instant::now();
     while !stop.load(Ordering::Relaxed) {
         std::thread::sleep(Duration::from_millis(20));
+        let level = {
+            let buf = buffer.lock();
+            // Buffer only grows during capture, so this slice is always valid.
+            let fresh = &buf[checked_len..];
+            checked_len = buf.len();
+            rms_level(fresh)
+        };
+        smooth = if level > smooth { level } else { smooth * 0.9 };
+        if last_emit.elapsed() >= Duration::from_millis(50) {
+            last_emit = Instant::now();
+            on_level((smooth * METER_GAIN).clamp(0.0, 1.0));
+        }
     }
     drop(stream); // stops capture
 
@@ -120,6 +139,22 @@ pub(crate) fn capture_until_stopped(
         anyhow::bail!("utterance too short (<0.1s at 16kHz) — hold longer");
     }
     Ok(resampled)
+}
+
+/// Meter gain applied to the smoothed RMS before reporting. Raw mic RMS for
+/// normal speech sits around 0.02–0.1, which barely moves the overlay wave
+/// (it maps volume → amplitude 0.015+0.4·v); ×16 puts speech peaks mid-scale
+/// while silence stays pinned near the 0.015 floor. Clamped to [0,1].
+const METER_GAIN: f32 = 16.0;
+
+/// RMS energy of `samples` in [0,1]. Computed on raw pre-normalization audio
+/// so the overlay meter reflects as-heard loudness, not the -3dBFS transcription gain.
+fn rms_level(samples: &[f32]) -> f32 {
+    if samples.is_empty() {
+        return 0.0;
+    }
+    let sum_squares: f32 = samples.iter().map(|s| s * s).sum();
+    (sum_squares / samples.len() as f32).sqrt()
 }
 
 /// Peak-normalizes `samples` in-place to `target_db` dBFS (e.g., -3.0).
@@ -292,6 +327,18 @@ mod tests {
         let out = resample_to_16k_mono(mono_48k, 48000, 1).unwrap();
         let expected = (1000.0 * 16000.0 / 48000.0) as usize; // 333
         assert!(!out.is_empty() && out.len() <= expected);
+    }
+
+    #[test]
+    fn rms_level_should_measure_constant_tone() {
+        let out = rms_level(&[0.5; 100]);
+        assert!((out - 0.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn rms_level_should_return_zero_for_silence_and_empty() {
+        assert_eq!(rms_level(&[0.0; 100]), 0.0);
+        assert_eq!(rms_level(&[]), 0.0);
     }
 
     #[test]

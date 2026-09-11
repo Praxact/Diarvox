@@ -2,11 +2,12 @@ import Root from '@/layout';
 import { AgentAudioVisualizerWave } from '@/components/visualizer/wave/wave-visualizer';
 import { FlickeringGrid } from '@/components/visualizer/shared/flickering-grid';
 import { BackgroundGradient } from '@/components/visualizer/shared/background-gradient';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen } from '@tauri-apps/api/event';
-import { getSettings } from '@/lib/tauri';
+import { DEFAULT_SETTINGS, getSettings, saveOverlayPosition } from '@/lib/tauri';
 import { isLightBackground } from '@/lib/color';
+import { DEFAULT_GRADIENT_COLORS, type GradientColors, type GradientMode } from '@/lib/gradient';
 
 type DictationStatus = 'idle' | 'recording' | 'processing';
 
@@ -27,11 +28,11 @@ function waveStateFor(status: DictationStatus): 'speaking' | 'thinking' | 'liste
   }
 }
 
-/** Status text shown under the wave on the overlay. */
-function statusTextFor(status: DictationStatus): string {
+/** Status text shown under the wave on the overlay. Release hint follows the configured hotkey. */
+function statusTextFor(status: DictationStatus, hotkey: string): string {
   switch (status) {
     case 'recording':
-      return 'Listening… release Ctrl+Alt';
+      return `Listening… release ${hotkey}`;
     case 'processing':
       return 'Transcribing & cleaning…';
     default:
@@ -39,71 +40,130 @@ function statusTextFor(status: DictationStatus): string {
   }
 }
 
-/**
- * The Tauri "overlay" window: transparent, borderless, always-on-top pill
- * with the flickering grid + orange wave. Shown by the Rust daemon on
- * Ctrl+Win press, hidden after the paste. Listens to `dictation:status`.
- */
+/** The visualizer-only Tauri overlay shown while dictation is active. */
 function OverlayWindow({
   visualizerColor,
   visualizerBackground,
   status,
+  volume,
+  hotkey,
+  gradientColors,
+  gradientMode,
+  gradientSolidColor,
 }: {
   visualizerColor: string;
   visualizerBackground: string;
   status: DictationStatus;
+  volume: number;
+  hotkey: string;
+  gradientColors: GradientColors;
+  gradientMode: GradientMode;
+  gradientSolidColor: string;
 }) {
-  const isLightBg = useMemo(() => isLightBackground(visualizerBackground), [visualizerBackground]);
-  const gridColor = isLightBg ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)';
   const waveState = waveStateFor(status);
+  const positionSaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const isLightBg = useMemo(
+    () => isLightBackground(visualizerBackground),
+    [visualizerBackground],
+  );
+  const gridColor = isLightBg ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)';
+
+  useEffect(() => {
+    if (!isTauri()) return;
+
+    const overlay = getCurrentWindow();
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+
+    overlay
+      .onMoved(({ payload }) => {
+        if (positionSaveTimer.current) clearTimeout(positionSaveTimer.current);
+        positionSaveTimer.current = setTimeout(() => {
+          void saveOverlayPosition(payload).catch((error: unknown) => {
+            console.error('failed to save overlay position', error);
+          });
+        }, 250);
+      })
+      .then((listener) => {
+        if (cancelled) listener();
+        else unlisten = listener;
+      });
+
+    return () => {
+      cancelled = true;
+      if (positionSaveTimer.current) clearTimeout(positionSaveTimer.current);
+      unlisten?.();
+    };
+  }, []);
 
   return (
-    <div className="flex h-svh w-svw items-center justify-center overflow-hidden bg-transparent">
-      <div className="relative h-[calc(100%-24px)] w-[calc(100%-24px)] overflow-hidden rounded-2xl">
-        <BackgroundGradient
-          containerClassName="rounded-2xl"
-          className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl p-0"
-          style={{ backgroundColor: visualizerBackground } as React.CSSProperties}
-          animate={status !== 'idle'}
-        >
-          <FlickeringGrid
-            className="absolute inset-0"
-            squareSize={4}
-            gridGap={6}
-            color={gridColor}
-            maxOpacity={isLightBg ? 0.06 : 0.08}
-            flickerChance={status === 'recording' ? 0.08 : 0.03}
-          />
-          <AgentAudioVisualizerWave
-            size="lg"
-            state={waveState}
-            color={visualizerColor as `#${string}`}
-            colorShift={0.08}
-            lineWidth={2}
-            blur={0.7}
-            className="w-[80%] max-w-xl relative"
-          />
-          {statusTextFor(status) && (
-            <div className="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-[11px] font-medium tracking-wide text-white/70">
-              {statusTextFor(status)}
-            </div>
-          )}
-        </BackgroundGradient>
-      </div>
+    <div
+      data-tauri-overlay
+      data-tauri-drag-region=""
+      onMouseDown={(event) => {
+        if (event.button !== 0) return;
+        void getCurrentWindow().startDragging().catch((error: unknown) => {
+          console.error('failed to start overlay drag', error);
+        });
+      }}
+      className="flex h-svh w-svw cursor-grab items-center justify-center overflow-hidden rounded-2xl bg-transparent active:cursor-grabbing"
+    >
+      <BackgroundGradient
+        containerClassName="h-full w-full rounded-2xl"
+        className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-2xl p-0"
+        style={{ backgroundColor: visualizerBackground } as React.CSSProperties}
+        animate={status !== 'idle'}
+        colors={gradientColors}
+        mode={gradientMode}
+        solidColor={gradientSolidColor}
+      >
+        <FlickeringGrid
+          className="absolute inset-0"
+          squareSize={4}
+          gridGap={6}
+          color={gridColor}
+          maxOpacity={isLightBg ? 0.06 : 0.08}
+          flickerChance={status === 'recording' ? 0.08 : 0.03}
+        />
+        <AgentAudioVisualizerWave
+          size="md"
+          state={waveState}
+          color={visualizerColor as `#${string}`}
+          colorShift={0.08}
+          lineWidth={2}
+          blur={0.7}
+          volume={volume}
+          className="pointer-events-none relative w-[60%] max-w-md"
+        />
+        {statusTextFor(status, hotkey) && (
+          <div className="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-[11px] font-medium tracking-wide text-white/70">
+            {statusTextFor(status, hotkey)}
+          </div>
+        )}
+      </BackgroundGradient>
     </div>
   );
 }
 
 export function App() {
-  const [visualizerColor, setVisualizerColor] = useState('#E67E22');
-  const [visualizerBackground, setVisualizerBackground] = useState('#050507');
+  const [visualizerColor, setVisualizerColor] = useState(DEFAULT_SETTINGS.visualizerColor);
+  const [visualizerBackground, setVisualizerBackground] = useState(DEFAULT_SETTINGS.visualizerBackground);
   const [status, setStatus] = useState<DictationStatus>('idle');
+  const [volume, setVolume] = useState(0);
+  const [hotkey, setHotkey] = useState(DEFAULT_SETTINGS.hotkey);
+  const [gradientColors, setGradientColors] = useState<GradientColors>([...DEFAULT_GRADIENT_COLORS]);
+  const [gradientMode, setGradientMode] = useState<GradientMode>(DEFAULT_SETTINGS.gradientMode);
+  const [gradientSolidColor, setGradientSolidColor] = useState(DEFAULT_SETTINGS.gradientSolidColor);
 
-  // Load persisted visualizer colors for the overlay (Tauri invoke; browser falls back).
+  // Load persisted visualizer colors + hotkey for the overlay (Tauri invoke; browser falls back).
   useEffect(() => {
     getSettings().then((s) => {
       setVisualizerColor(s.visualizerColor);
       setVisualizerBackground(s.visualizerBackground);
+      if (s.hotkey) setHotkey(s.hotkey);
+      setGradientColors(s.gradientColors);
+      if (s.gradientMode === 'solid' || s.gradientMode === 'gradient') setGradientMode(s.gradientMode);
+      if (s.gradientSolidColor) setGradientSolidColor(s.gradientSolidColor);
     });
   }, []);
 
@@ -113,7 +173,45 @@ export function App() {
     if (isTauri()) {
       let cancelled = false;
       listen<DictationStatus>('dictation:status', (e) => {
-        if (!cancelled) setStatus(e.payload);
+        if (!cancelled) {
+          setStatus(e.payload);
+          if (e.payload === 'recording') {
+            setVolume(0);
+            // Re-read persisted settings so saves apply without an app
+            // restart (hotkey rebinds, visualizer colors).
+            getSettings().then((s) => {
+              if (cancelled) return;
+              if (s.hotkey) setHotkey(s.hotkey);
+              if (s.visualizerColor) setVisualizerColor(s.visualizerColor);
+              if (s.visualizerBackground) setVisualizerBackground(s.visualizerBackground);
+              setGradientColors(s.gradientColors);
+              if (s.gradientMode === 'solid' || s.gradientMode === 'gradient') setGradientMode(s.gradientMode);
+              if (s.gradientSolidColor) setGradientSolidColor(s.gradientSolidColor);
+            });
+          }
+        }
+      }).then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      });
+      return () => {
+        cancelled = true;
+        unlisten?.();
+      };
+    }
+    return;
+  }, []);
+
+  // Live mic level — daemon emits dictation:volume ~20Hz while recording.
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    if (isTauri()) {
+      let cancelled = false;
+      listen<number>('dictation:volume', (e) => {
+        if (!cancelled) {
+          const v = e.payload;
+          setVolume(Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0);
+        }
       }).then((fn) => {
         if (cancelled) fn();
         else unlisten = fn;
@@ -135,6 +233,11 @@ export function App() {
           visualizerColor={visualizerColor}
           visualizerBackground={visualizerBackground}
           status={status}
+          volume={volume}
+          hotkey={hotkey}
+          gradientColors={gradientColors}
+          gradientMode={gradientMode}
+          gradientSolidColor={gradientSolidColor}
         />
       );
     }

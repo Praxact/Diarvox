@@ -146,7 +146,7 @@ export function Model({
       <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-2 text-base">
           <Cpu className="h-4 w-4 text-muted-foreground" />
-          SST Model
+          STT Provider & Model
         </CardTitle>
         <CardDescription>Speech to text models for local and cloud.</CardDescription>
       </CardHeader>

@@ -58,7 +58,16 @@ impl Default for HotkeyCombo {
 
 /// Parses a display string like "Ctrl+Win", "Ctrl+Alt+Space", "Alt+Shift+E".
 pub fn parse_combo(s: &str) -> Result<HotkeyCombo> {
-    let mut combo = HotkeyCombo::default();
+    // Start blank (NOT Default): every flag must come from the string, so any
+    // user combo — "Win", "Shift+X", "Ctrl+Win" — parses exactly as written
+    // instead of silently inheriting Ctrl+Alt.
+    let mut combo = HotkeyCombo {
+        ctrl: false,
+        alt: false,
+        shift: false,
+        win: false,
+        key: None,
+    };
     let mut key: Option<u16> = None;
     for token in s.split('+') {
         let t = token.trim();

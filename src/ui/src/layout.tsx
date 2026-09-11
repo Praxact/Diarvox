@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   SidebarInset,
   SidebarProvider,
@@ -26,7 +26,8 @@ export default function Root() {
   const { theme, setTheme } = useTheme()
   const [route, setRoute] = useState<string>(window.location.pathname || '/')
   const [settings, setSettings] = useState<DictationSettings>(DEFAULT_SETTINGS as unknown as DictationSettings)
-  const [hasChanges, setHasChanges] = useState(false)
+  const [savedSettings, setSavedSettings] = useState<DictationSettings>(DEFAULT_SETTINGS as unknown as DictationSettings)
+  const [isLoaded, setIsLoaded] = useState(false)
   const [micDevices, setMicDevices] = useState<{ id: string; label: string }[]>([])
   const [isSaving, setIsSaving] = useState(false)
 
@@ -45,22 +46,47 @@ export default function Root() {
 
   // Load persisted settings + devices once (Tauri invoke; browser falls back)
   useEffect(() => {
-    getSettings().then((s) => setSettings(s as unknown as DictationSettings))
+    let cancelled = false
+    getSettings()
+      .then((s) => {
+        if (cancelled) return
+        const loaded = s as unknown as DictationSettings
+        setSettings(loaded)
+        setSavedSettings(loaded)
+      })
+      .catch((error: unknown) => {
+        console.error('failed to load settings', error)
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoaded(true)
+      })
     getDevices().then((names) => setMicDevices(names.map((n) => ({ id: n, label: n }))))
+    return () => {
+      cancelled = true
+    }
   }, [])
+
+  const hasChanges = useMemo(
+    () => isLoaded && JSON.stringify(settings) !== JSON.stringify(savedSettings),
+    [isLoaded, savedSettings, settings],
+  )
 
   const update = <K extends keyof DictationSettings>(key: K, value: DictationSettings[K]) => {
     setSettings((s) => ({ ...s, [key]: value }))
-    setHasChanges(true)
   }
 
   const handleSave = async () => {
     setIsSaving(true)
     try {
-      await saveSettings(settings as unknown as never)
-      setHasChanges(false)
-    } catch (e) {
-      console.error('save failed', e)
+      const saved = await saveSettings(settings as unknown as never)
+      // The backend may preserve fields updated outside this form, such as the
+      // overlay position. Use its canonical result for both snapshots so Save
+      // does not immediately become dirty again after a successful write.
+      const persisted = saved as unknown as DictationSettings
+      setSettings(persisted)
+      setSavedSettings(persisted)
+    } catch (error) {
+      console.error('save failed', error)
     } finally {
       setIsSaving(false)
     }
@@ -73,7 +99,6 @@ export default function Root() {
         case '/general':
           return {
             hotkey: defaults.hotkey,
-            language: defaults.language,
             micDeviceId: defaults.micDeviceId,
             launchAtStartup: defaults.launchAtStartup,
             restoreClipboard: defaults.restoreClipboard,
@@ -90,13 +115,15 @@ export default function Root() {
           return {
             visualizerColor: defaults.visualizerColor,
             visualizerBackground: defaults.visualizerBackground,
+            gradientColors: defaults.gradientColors,
+            gradientMode: defaults.gradientMode,
+            gradientSolidColor: defaults.gradientSolidColor,
           }
         default:
           return {}
       }
     })()
     setSettings((s) => ({ ...s, ...perPageDefaults }))
-    setHasChanges(true)
   }
 
   const titleFor = (path: string) => {
@@ -143,7 +170,7 @@ export default function Root() {
             <Button
               size="sm"
               onClick={handleSave}
-              disabled={!hasChanges || isSaving}
+              disabled={!isLoaded || !hasChanges || isSaving}
               className="gap-1.5"
               aria-label="Save settings"
             >

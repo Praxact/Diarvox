@@ -21,8 +21,8 @@
       {
         "label": "overlay",
         "title": "Dictation Overlay",
-        "width": 440,
-        "height": 180,
+        "width": 220,
+        "height": 90,
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,

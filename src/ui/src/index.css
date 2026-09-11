@@ -140,3 +140,8 @@
     @apply font-sans;
     }
 }
+
+html:has([data-tauri-overlay]),
+html:has([data-tauri-overlay]) body {
+  background: transparent;
+}

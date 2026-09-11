@@ -1,4 +1,11 @@
 import { cn } from "@/lib/utils";
+import {
+  DEFAULT_GRADIENT_COLORS,
+  DEFAULT_SOLID_COLOR,
+  buildGradientBackground,
+  sanitizeSolidColor,
+  type GradientMode,
+} from "@/lib/gradient";
 import React from "react";
 // react-doctor-disable-next-line react-doctor/use-lazy-motion -- tiny 72-line wrapper; LazyMotion restructuring is not worth it here
 import { motion } from "motion/react";
@@ -19,15 +26,25 @@ export const BackgroundGradient = ({
   containerClassName,
   animate = true,
   style,
+  colors = DEFAULT_GRADIENT_COLORS,
+  mode = 'gradient',
+  solidColor = DEFAULT_SOLID_COLOR,
 }: {
   children?: React.ReactNode;
   className?: string;
   containerClassName?: string;
   animate?: boolean;
   style?: React.CSSProperties;
+  /** Corner glows: bottom-left, top-right, bottom-right, top-left. */
+  colors?: readonly string[];
+  /** 'gradient' animates the corner glows; 'solid' paints one flat color. */
+  mode?: GradientMode;
+  /** Frame hex used when mode is 'solid'. */
+  solidColor?: string;
 }) => {
+  const isSolid = mode === 'solid';
   return (
-    <div className={cn("relative p-1 group", containerClassName)}>
+    <div className={cn("relative p-0.5", containerClassName)}>
       <motion.div
         variants={animate ? VARIANTS : undefined}
         initial={animate ? "initial" : undefined}
@@ -42,32 +59,23 @@ export const BackgroundGradient = ({
             : undefined
         }
         style={{
-          backgroundSize: animate ? "400% 400%" : undefined,
-        }}
-        className={cn(
-          "absolute inset-0 rounded-3xl z-1 opacity-60 group-hover:opacity-100 blur-xl  transition duration-500 will-change-transform",
-          " bg-[radial-gradient(circle_farthest-side_at_0_100%,#00ccb1,transparent),radial-gradient(circle_farthest-side_at_100%_0,#7b61ff,transparent),radial-gradient(circle_farthest-side_at_100%_100%,#ffc414,transparent),radial-gradient(circle_farthest-side_at_0_0,#1ca0fb,#141316)]"
-        )}
-      />
-      <motion.div
-        variants={animate ? VARIANTS : undefined}
-        initial={animate ? "initial" : undefined}
-        animate={animate ? "animate" : undefined}
-        transition={
-          animate
+          backgroundSize: animate && !isSolid ? "400% 400%" : undefined,
+          // Longhands only: the motion sweep owns backgroundPosition, and mixing
+          // in the `background` shorthand triggers styling bugs + React warnings.
+          ...(isSolid
             ? {
-                duration: 5,
-                repeat: Infinity,
-                repeatType: "reverse",
+                backgroundImage: "none",
+                backgroundColor: sanitizeSolidColor(solidColor),
               }
-            : undefined
-        }
-        style={{
-          backgroundSize: animate ? "400% 400%" : undefined,
+            : {
+                backgroundImage: buildGradientBackground(colors),
+                backgroundColor: "transparent",
+              }),
         }}
         className={cn(
-          "absolute inset-0 rounded-3xl z-1 will-change-transform",
-          "bg-[radial-gradient(circle_farthest-side_at_0_100%,#00ccb1,transparent),radial-gradient(circle_farthest-side_at_100%_0,#7b61ff,transparent),radial-gradient(circle_farthest-side_at_100%_100%,#ffc414,transparent),radial-gradient(circle_farthest-side_at_0_0,#1ca0fb,#141316)]"
+          // 18px = 16px content radius (rounded-2xl) + 2px ring padding:
+          // matched radii keep the ring uniformly thick around corners.
+          "absolute inset-0 rounded-[18px] z-1 will-change-transform"
         )}
       />
 

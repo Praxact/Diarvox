@@ -1,25 +1,20 @@
 "use client"
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Keyboard, Globe, ChevronDown } from 'lucide-react'
+import { Keyboard } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger, } from '@/components/ui/dropdown-menu'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-
-export type LanguageOption = 'auto' | 'en' | 'es' | 'fr' | 'de' | 'ja' | 'zh' | 'it' | 'pt' | 'ru' | 'ko' | 'hi' | 'ar'
-
-const LANGUAGE_OPTIONS: { value: LanguageOption; label: string; hint: string }[] = [
-  { value: 'en', label: 'English', hint: 'en' },
-]
 
 function HotkeyCapture({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [isCapturing, setIsCapturing] = useState(false)
   const [draft, setDraft] = useState(value)
   const display = isCapturing ? draft : value
   const containerRef = useRef<HTMLDivElement>(null)
+  // Mirrors draft for the keyup handler (the effect closure would go stale).
+  const draftRef = useRef(value)
 
   const onChangeEffect = useEffectEvent(onChange)
 
@@ -46,6 +41,7 @@ function HotkeyCapture({ value, onChange }: { value: string; onChange: (v: strin
       if (parts.length > 0) {
         const combo = parts.join('+')
         setDraft(combo)
+        draftRef.current = combo
         if (!isModifier) {
           onChangeEffect(combo)
           setIsCapturing(false)
@@ -53,8 +49,13 @@ function HotkeyCapture({ value, onChange }: { value: string; onChange: (v: strin
       }
     }
 
-    const handleKeyUp = () => {
-      // noop: keep listening until a non-modifier key commits
+    const handleKeyUp = (e: KeyboardEvent) => {
+      // Pure-modifier combos (Ctrl+Win) never see a non-modifier keydown,
+      // so commit the draft once every key is released instead.
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && draftRef.current) {
+        onChangeEffect(draftRef.current)
+        setIsCapturing(false)
+      }
     }
 
     window.addEventListener('keydown', handleKeyDown, true)
@@ -86,7 +87,10 @@ function HotkeyCapture({ value, onChange }: { value: string; onChange: (v: strin
         size="sm"
         onClick={() => {
           const next = !isCapturing
-          if (next) setDraft(value)
+          if (next) {
+            setDraft(value)
+            draftRef.current = value
+          }
           setIsCapturing(next)
         }}
         className="shrink-0"
@@ -97,20 +101,18 @@ function HotkeyCapture({ value, onChange }: { value: string; onChange: (v: strin
   )
 }
 
-export function General({ hotkey, onHotkeyChange, language, onLanguageChange }: {
+export function General({ hotkey, onHotkeyChange }: {
   hotkey: string
   onHotkeyChange: (v: string) => void
-  language: LanguageOption
-  onLanguageChange: (v: LanguageOption) => void
 }) {
   return (
     <Card className="w-full">
       <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-2 text-base">
           <Keyboard className="h-4 w-4 text-muted-foreground" />
-          General
+          Hotkey
         </CardTitle>
-        <CardDescription>Hold behavior and transcription language.</CardDescription>
+        <CardDescription>Hold behavior. Transcription language is auto-detected per utterance.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <div className="grid gap-2">
@@ -121,49 +123,6 @@ export function General({ hotkey, onHotkeyChange, language, onLanguageChange }: 
           <HotkeyCapture value={hotkey} onChange={onHotkeyChange} />
           <p className="text-xs leading-relaxed text-muted-foreground">
             Uses <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">WH_KEYBOARD_LL</code> low-level hook. Must pump Win32 messages on a dedicated thread — not `RegisterHotKey`.
-          </p>
-        </div>
-
-        <div className="grid gap-2">
-          <Label htmlFor="language" className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-muted-foreground" />
-            Language
-          </Label>
-          {(() => {
-            const current = LANGUAGE_OPTIONS.find((o) => o.value === language) ?? LANGUAGE_OPTIONS[0]
-            return (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  id="language"
-                  render={
-                    <Button variant="outline" className="w-full justify-between font-normal">
-                      <span className="flex items-center gap-2">
-                        <span className="font-medium">{current.label}</span>
-                        <span className="text-xs text-muted-foreground">({current.hint})</span>
-                      </span>
-                      <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                  }
-                />
-                <DropdownMenuContent align="start" className="w-[--anchor-width] max-h-80 overflow-y-auto">
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel>Transcription language</DropdownMenuLabel>
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuRadioGroup value={language} onValueChange={(v) => onLanguageChange(v as LanguageOption)}>
-                    {LANGUAGE_OPTIONS.map((opt) => (
-                      <DropdownMenuRadioItem key={opt.value} value={opt.value} className="gap-2">
-                        <span className="font-medium">{opt.label}</span>
-                        <span className="text-xs text-muted-foreground">({opt.hint})</span>
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )
-          })()}
-          <p className="text-xs text-muted-foreground">
-            Locked to <code className="font-mono">en</code> for now — passed as <code className="font-mono">language: Some("en")</code> to whisper.
           </p>
         </div>
       </CardContent>
