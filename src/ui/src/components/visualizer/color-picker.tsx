@@ -37,6 +37,20 @@ type ColorPickerContextValue = {
   setLightness: (lightness: number) => void;
   setAlpha: (alpha: number) => void;
   setMode: (mode: string) => void;
+  notifyColor: (h: number, s: number, l: number, a: number) => void;
+};
+
+const toRgbaTuple = (
+  h: number,
+  s: number,
+  l: number,
+  a: number
+): [number, number, number, number] => {
+  const rgba = Color.hsl(h, s, l)
+    .alpha(a / 100)
+    .rgb()
+    .array();
+  return [rgba[0], rgba[1], rgba[2], a / 100];
 };
 
 const ColorPickerContext = createContext<ColorPickerContextValue | undefined>(
@@ -71,10 +85,10 @@ export const ColorPicker = ({
   // and must not fall through to the default color's channels.
   const selectedColor = Color(value ?? defaultValue);
 
-  const [hue, setHue] = useState(selectedColor.hue());
-  const [saturation, setSaturation] = useState(selectedColor.saturationl());
-  const [lightness, setLightness] = useState(selectedColor.lightness());
-  const [alpha, setAlpha] = useState(selectedColor.alpha() * 100);
+  const [hue, setHue] = useState(() => selectedColor.hue());
+  const [saturation, setSaturation] = useState(() => selectedColor.saturationl());
+  const [lightness, setLightness] = useState(() => selectedColor.lightness());
+  const [alpha, setAlpha] = useState(() => selectedColor.alpha() * 100);
   const [mode, setMode] = useState("hex");
 
   // Sync internal hsl state when the controlled value changes (hex -> hsl
@@ -92,31 +106,37 @@ export const ColorPicker = ({
     setAlpha(parsed.alpha() * 100);
   }
 
-  // Notify parent of changes
-  useEffect(() => {
-    if (onChange) {
-      const color = Color.hsl(hue, saturation, lightness).alpha(alpha / 100);
-      const rgba = color.rgb().array();
+  // Parent notification happens at each mutation site (pad, sliders, typed
+  // input, eyedropper) with explicit values — never inferred from state in an
+  // effect, so no emission can go stale or loop.
+  const notifyColor = useCallback(
+    (h: number, s: number, l: number, a: number) => {
+      if (onChange) {
+        onChange(toRgbaTuple(h, s, l, a));
+      }
+    },
+    [onChange]
+  );
 
-      onChange([rgba[0], rgba[1], rgba[2], alpha / 100]);
-    }
-  }, [hue, saturation, lightness, alpha, onChange]);
+  const contextValue = useMemo(
+    () => ({
+      hue,
+      saturation,
+      lightness,
+      alpha,
+      mode,
+      setHue,
+      setSaturation,
+      setLightness,
+      setAlpha,
+      setMode,
+      notifyColor,
+    }),
+    [hue, saturation, lightness, alpha, mode, setHue, setSaturation, setLightness, setAlpha, setMode, notifyColor]
+  );
 
   return (
-    <ColorPickerContext.Provider
-      value={{
-        hue,
-        saturation,
-        lightness,
-        alpha,
-        mode,
-        setHue,
-        setSaturation,
-        setLightness,
-        setAlpha,
-        setMode,
-      }}
-    >
+    <ColorPickerContext.Provider value={contextValue}>
       <div
         className={cn("flex size-full flex-col gap-4", className)}
         {...props}
@@ -133,7 +153,7 @@ export const ColorPickerSelection = memo(
   ({ className, ...props }: ColorPickerSelectionProps) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const [isDragging, setIsDragging] = useState(false);
-    const { hue, saturation, lightness, setSaturation, setLightness } =
+    const { hue, saturation, lightness, alpha, setSaturation, setLightness, notifyColor } =
       useColorPicker();
     // Derived, never stored: pad drags, hex typing, and presets all funnel
     // through the shared hsl state, so the dot always lands on the color.
@@ -155,13 +175,15 @@ export const ColorPickerSelection = memo(
         const rect = containerRef.current.getBoundingClientRect();
         const x = clamp01((clientX - rect.left) / rect.width);
         const y = clamp01((clientY - rect.top) / rect.height);
-        setSaturation(x * 100);
+        const nextSaturation = x * 100;
         const topLightness = x < 0.01 ? 100 : 50 + 50 * (1 - x);
-        const lightness = topLightness * (1 - y);
+        const nextLightness = topLightness * (1 - y);
 
-        setLightness(lightness);
+        setSaturation(nextSaturation);
+        setLightness(nextLightness);
+        notifyColor(hue, nextSaturation, nextLightness, alpha);
       },
-      [setSaturation, setLightness]
+      [hue, alpha, notifyColor, setSaturation, setLightness]
     );
 
     const handlePointerMove = useCallback(
@@ -223,13 +245,16 @@ export const ColorPickerHue = ({
   className,
   ...props
 }: ColorPickerHueProps) => {
-  const { hue, setHue } = useColorPicker();
+  const { hue, saturation, lightness, alpha, setHue, notifyColor } = useColorPicker();
 
   return (
     <Slider.Root
       className={cn("relative flex h-4 w-full touch-none", className)}
       max={360}
-      onValueChange={([hue]) => setHue(hue)}
+      onValueChange={([nextHue]) => {
+        setHue(nextHue);
+        notifyColor(nextHue, saturation, lightness, alpha);
+      }}
       step={1}
       value={[hue]}
       {...props}
@@ -248,13 +273,16 @@ export const ColorPickerAlpha = ({
   className,
   ...props
 }: ColorPickerAlphaProps) => {
-  const { alpha, setAlpha } = useColorPicker();
+  const { hue, saturation, lightness, alpha, setAlpha, notifyColor } = useColorPicker();
 
   return (
     <Slider.Root
       className={cn("relative flex h-4 w-full touch-none", className)}
       max={100}
-      onValueChange={([alpha]) => setAlpha(alpha)}
+      onValueChange={([nextAlpha]) => {
+        setAlpha(nextAlpha);
+        notifyColor(hue, saturation, lightness, nextAlpha);
+      }}
       step={1}
       value={[alpha]}
       {...props}
@@ -274,7 +302,7 @@ export const ColorPickerEyeDropper = ({
   className,
   ...props
 }: ColorPickerEyeDropperProps) => {
-  const { setHue, setSaturation, setLightness, setAlpha } = useColorPicker();
+  const { setHue, setSaturation, setLightness, setAlpha, notifyColor } = useColorPicker();
 
   const handleEyeDropper = async () => {
     try {
@@ -288,6 +316,7 @@ export const ColorPickerEyeDropper = ({
       setSaturation(s);
       setLightness(l);
       setAlpha(100);
+      notifyColor(h, s, l, 100);
     } catch (error) {
       console.error("EyeDropper failed:", error);
     }
@@ -367,6 +396,7 @@ export const ColorPickerFormat = ({
     setSaturation,
     setLightness,
     setAlpha,
+    notifyColor,
   } = useColorPicker();
   const color = Color.hsl(hue, saturation, lightness, alpha / 100);
   // Free-typing needs a draft: intermediates ("#", "#ff0") don't parse, and a
@@ -394,10 +424,12 @@ export const ColorPickerFormat = ({
             try {
               const parsed = Color(text);
               const [h, s, l] = parsed.hsl().array();
+              const a = parsed.alpha() * 100;
               setHue(h);
               setSaturation(s);
               setLightness(l);
-              setAlpha(parsed.alpha() * 100);
+              setAlpha(a);
+              notifyColor(h, s, l, a);
             } catch {
               // ignore invalid intermediates until the text parses
             }
@@ -423,17 +455,17 @@ export const ColorPickerFormat = ({
         )}
         {...props}
       >
-        {rgb.map((value, index) => (
+        {(["Red", "Green", "Blue"] as const).map((channel, index) => (
           <Input
             className={cn(
               "h-8 rounded-r-none bg-secondary px-2 text-xs shadow-none",
               index && "rounded-l-none",
               className
             )}
-            key={index}
+            key={channel}
             readOnly
             type="text"
-            value={value}
+            value={rgb[index]}
           />
         ))}
         <PercentageInput value={alpha} />
@@ -474,17 +506,17 @@ export const ColorPickerFormat = ({
         )}
         {...props}
       >
-        {hsl.map((value, index) => (
+        {(["Hue", "Saturation", "Lightness"] as const).map((channel, index) => (
           <Input
             className={cn(
               "h-8 rounded-r-none bg-secondary px-2 text-xs shadow-none",
               index && "rounded-l-none",
               className
             )}
-            key={index}
+            key={channel}
             readOnly
             type="text"
-            value={value}
+            value={hsl[index]}
           />
         ))}
         <PercentageInput value={alpha} />

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import Readiness from '@/components/dashboard/Readiness'
 import LastError from '@/components/dashboard/LastError'
 import QuickActions from '@/components/dashboard/QuickActions'
@@ -59,6 +59,11 @@ export default function DashboardPage({ onNavigate }: { onNavigate: (path: strin
     setEntries([])
   }
 
+  const onFocusEffect = useEffectEvent(() => {
+    void refresh()
+    void loadHistory()
+  })
+
   useEffect(() => {
     let cancelled = false
     Promise.all([getHealth(), getLastError(), listHistory()])
@@ -74,16 +79,12 @@ export default function DashboardPage({ onNavigate }: { onNavigate: (path: strin
       .finally(() => {
         if (!cancelled) setChecking(false)
       })
-    const onFocus = () => {
-      void refresh()
-      void loadHistory()
-    }
-    window.addEventListener('focus', onFocus)
+    window.addEventListener('focus', onFocusEffect)
     return () => {
       cancelled = true
-      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('focus', onFocusEffect)
     }
-  }, [refresh, loadHistory])
+  }, [])
 
   const runTest = async () => {
     setTesting(true)

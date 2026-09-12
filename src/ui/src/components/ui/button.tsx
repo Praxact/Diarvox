@@ -55,4 +55,6 @@ function Button({
   )
 }
 
+/* eslint-disable react-refresh/only-export-components -- CLI-generated barrel export (component + variants); toolchain-owned file */
+// react-doctor-disable-next-line react-doctor/only-export-components -- same CLI-generated export as above
 export { Button, buttonVariants }

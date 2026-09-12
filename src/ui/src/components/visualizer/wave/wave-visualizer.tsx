@@ -241,7 +241,8 @@ function WaveShader({
 
 WaveShader.displayName = 'WaveShader';
 
-// eslint-disable-next-line react-refresh/only-export-components -- variants co-located with component is intentional shadcn/cva pattern; Fast Refresh not needed for variant object
+/* eslint-disable react-refresh/only-export-components -- variants co-located with component is intentional shadcn/cva pattern; Fast Refresh not needed for variant object */
+// react-doctor-disable-next-line react-doctor/only-export-components -- same intentional colocation as above
 export const AgentAudioVisualizerWaveVariants = cva(['aspect-square'], {
   variants: {
     size: {

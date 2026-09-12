@@ -23,6 +23,21 @@ import { useTheme } from '@/components/shared/theme-provider'
 import { Button } from '@/components/ui/button'
 import { Moon, RotateCcw, Save, Sun } from 'lucide-react'
 
+function titleForPath(path: string) {
+  switch (path) {
+    case '/dashboard':
+      return 'Dashboard'
+    case '/general':
+      return 'General'
+    case '/models':
+      return 'Models'
+    case '/visualizer':
+      return 'Visualizer'
+    default:
+      return 'Dashboard'
+  }
+}
+
 export default function Root() {
   const { theme, setTheme } = useTheme()
   const [route, setRoute] = useState<string>(() => {
@@ -131,20 +146,7 @@ export default function Root() {
     setSettings((s) => ({ ...s, ...perPageDefaults }))
   }
 
-  const titleFor = (path: string) => {
-    switch (path) {
-      case '/dashboard':
-        return 'Dashboard'
-      case '/general':
-        return 'General'
-      case '/models':
-        return 'Models'
-      case '/visualizer':
-        return 'Visualizer'
-      default:
-        return 'Dashboard'
-    }
-  }
+
 
   return (
     <SidebarProvider>
@@ -159,7 +161,7 @@ export default function Root() {
               </BreadcrumbItem>
               <BreadcrumbSeparator className="hidden md:block" />
               <BreadcrumbItem>
-                <BreadcrumbPage>{titleFor(route)}</BreadcrumbPage>
+                <BreadcrumbPage>{titleForPath(route)}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
@@ -199,8 +201,8 @@ export default function Root() {
                 setTheme(resolved === 'dark' ? 'light' : 'dark')
               }}
             >
-              <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-              <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+              <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 opacity-100 transition-transform dark:-rotate-90 dark:opacity-0" />
+              <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 opacity-0 transition-transform dark:rotate-0 dark:opacity-100" />
               <span className="sr-only">Toggle theme</span>
             </Button>
           </div>

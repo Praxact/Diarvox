@@ -63,6 +63,7 @@ function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       data-slot="breadcrumb-page"
+      // react-doctor-disable-next-line react-doctor/prefer-tag-over-role -- shadcn-generated a11y pattern (disabled current-page link); toolchain-owned file
       role="link"
       aria-disabled="true"
       aria-current="page"

@@ -2,10 +2,11 @@ import Root from '@/layout';
 import { AgentAudioVisualizerWave } from '@/components/visualizer/wave/wave-visualizer';
 import { FlickeringGrid } from '@/components/visualizer/shared/flickering-grid';
 import { BackgroundGradient } from '@/components/visualizer/shared/background-gradient';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { getCurrentWindow, PhysicalPosition } from '@tauri-apps/api/window';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { listen } from '@tauri-apps/api/event';
-import { DEFAULT_SETTINGS, getSettings, saveOverlayPosition, type HotkeyModeOption } from '@/lib/tauri';
+import { DEFAULT_SETTINGS, getSettings, saveOverlayPosition, type DictationSettingsPayload, type HotkeyModeOption } from '@/lib/tauri';
 import { isLightBackground } from '@/lib/color';
 import { DEFAULT_GRADIENT_COLORS, type GradientColors, type GradientMode } from '@/lib/gradient';
 
@@ -102,11 +103,39 @@ function OverlayWindow({
     <div
       data-tauri-overlay
       data-tauri-drag-region=""
+      tabIndex={0}
+      aria-label="Dictation overlay. Use arrow keys to move it."
       onMouseDown={(event) => {
         if (event.button !== 0) return;
         void getCurrentWindow().startDragging().catch((error: unknown) => {
           console.error('failed to start overlay drag', error);
         });
+      }}
+      onKeyDown={(event: ReactKeyboardEvent) => {
+        const step: Record<string, [number, number]> = {
+          ArrowLeft: [-10, 0],
+          ArrowRight: [10, 0],
+          ArrowUp: [0, -10],
+          ArrowDown: [0, 10],
+        };
+        const delta = step[event.key];
+        if (!delta) return;
+        event.preventDefault();
+        void (async () => {
+          try {
+            const win = getCurrentWindow();
+            const pos = await win.outerPosition();
+            const factor = await win.scaleFactor();
+            await win.setPosition(
+              new PhysicalPosition(
+                Math.round(pos.x + delta[0] * factor),
+                Math.round(pos.y + delta[1] * factor),
+              ),
+            );
+          } catch (error: unknown) {
+            console.error('failed to move overlay', error);
+          }
+        })();
       }}
       className="flex h-svh w-svw cursor-grab items-center justify-center overflow-hidden rounded-2xl bg-transparent active:cursor-grabbing"
     >
@@ -158,17 +187,28 @@ export function App() {
   const [gradientMode, setGradientMode] = useState<GradientMode>(DEFAULT_SETTINGS.gradientMode);
   const [gradientSolidColor, setGradientSolidColor] = useState(DEFAULT_SETTINGS.gradientSolidColor);
 
+  // Applies persisted settings to overlay state (mount + every recording start,
+  // so saves apply without an app restart). Effect-event: always fresh, never
+  // re-triggers effects that call it.
+  const applyOverlaySettings = useEffectEvent((s: DictationSettingsPayload) => {
+    setVisualizerColor(s.visualizerColor);
+    setVisualizerBackground(s.visualizerBackground);
+    if (s.hotkey) setHotkey(s.hotkey);
+    if (s.hotkeyMode === 'hold' || s.hotkeyMode === 'toggle') setHotkeyMode(s.hotkeyMode);
+    setGradientColors(s.gradientColors);
+    if (s.gradientMode === 'solid' || s.gradientMode === 'gradient') setGradientMode(s.gradientMode);
+    if (s.gradientSolidColor) setGradientSolidColor(s.gradientSolidColor);
+  });
+
   // Load persisted visualizer colors + hotkey for the overlay (Tauri invoke; browser falls back).
   useEffect(() => {
+    let cancelled = false;
     getSettings().then((s) => {
-      setVisualizerColor(s.visualizerColor);
-      setVisualizerBackground(s.visualizerBackground);
-      if (s.hotkey) setHotkey(s.hotkey);
-      if (s.hotkeyMode === 'hold' || s.hotkeyMode === 'toggle') setHotkeyMode(s.hotkeyMode);
-      setGradientColors(s.gradientColors);
-      if (s.gradientMode === 'solid' || s.gradientMode === 'gradient') setGradientMode(s.gradientMode);
-      if (s.gradientSolidColor) setGradientSolidColor(s.gradientSolidColor);
+      if (!cancelled) applyOverlaySettings(s);
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Tauri event bridge — daemon emits dictation:status on hotkey lifecycle.
@@ -185,13 +225,7 @@ export function App() {
             // restart (hotkey rebinds, visualizer colors).
             getSettings().then((s) => {
               if (cancelled) return;
-              if (s.hotkey) setHotkey(s.hotkey);
-              if (s.hotkeyMode === 'hold' || s.hotkeyMode === 'toggle') setHotkeyMode(s.hotkeyMode);
-              if (s.visualizerColor) setVisualizerColor(s.visualizerColor);
-              if (s.visualizerBackground) setVisualizerBackground(s.visualizerBackground);
-              setGradientColors(s.gradientColors);
-              if (s.gradientMode === 'solid' || s.gradientMode === 'gradient') setGradientMode(s.gradientMode);
-              if (s.gradientSolidColor) setGradientSolidColor(s.gradientSolidColor);
+              applyOverlaySettings(s);
             });
           }
         }
