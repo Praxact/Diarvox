@@ -145,7 +145,7 @@ export function Model({
     <Card className={cn(className)}>
       <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-2 text-base">
-          <Cpu className="h-4 w-4 text-muted-foreground" />
+          <Cpu className="size-4 text-muted-foreground" />
           STT Provider & Model
         </CardTitle>
         <CardDescription>Speech to text models for local and cloud.</CardDescription>
@@ -153,7 +153,7 @@ export function Model({
       <CardContent className="flex flex-col gap-6">
         <div className="grid gap-2">
           <Label htmlFor="whisperProvider" className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-muted-foreground" />
+            <Globe className="size-4 text-muted-foreground" />
             Whisper provider
             <Badge variant={whisperProvider === 'local' ? 'secondary' : 'default'} className="text-xs">
               {whisperProvider === 'local' ? 'Offline' : 'Cloud'}
@@ -167,7 +167,7 @@ export function Model({
                   <span className="font-medium">
                     {WHISPER_PROVIDER_OPTIONS.find((o) => o.value === whisperProvider)?.label ?? whisperProvider}
                   </span>
-                  <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+                  <ChevronDown className="size-4 shrink-0 opacity-50" />
                 </Button>
               }
             />
@@ -252,7 +252,7 @@ export function Model({
 
         <div className="grid gap-2">
           <Label htmlFor="whisperModel" className="flex items-center gap-2">
-            <Cpu className="h-4 w-4 text-muted-foreground" />
+            <Cpu className="size-4 text-muted-foreground" />
             Whisper model
             <Badge variant="outline" className="text-xs">
               {isLocal ? (isDownloaded ? '✓ Downloaded' : '↓ Download needed') : 'Cloud — no download'}
@@ -275,18 +275,18 @@ export function Model({
                             </span>
                           )}
                         </span>
-                        <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+                        <ChevronDown className="size-4 shrink-0 opacity-50" />
                       </Button>
                     }
                   />
-                  <DropdownMenuContent align="start" className="w-[--anchor-width] p-0">
+                  <DropdownMenuContent align="start" className="w-[--anchor-width] overflow-y-hidden p-0">
                     <div className="p-1 pb-0">
                       <DropdownMenuGroup>
                         <DropdownMenuLabel>{isLocal ? 'Whisper model (download to use)' : `Model for ${whisperProvider}`}</DropdownMenuLabel>
                       </DropdownMenuGroup>
                       <DropdownMenuSeparator />
                     </div>
-                    <ScrollArea className="max-h-80">
+                    <ScrollArea className={isLocal ? 'h-80' : 'max-h-80'}>
                       <div className="p-1">
                         <DropdownMenuRadioGroup
                           value={whisperModel}
@@ -340,7 +340,7 @@ export function Model({
                       onClick={() => onDownloadModel?.(whisperModel)}
                       className="gap-1.5"
                     >
-                      <Download className="h-3.5 w-3.5" />
+                      <Download className="size-3.5" />
                       {isDownloading === whisperModel ? 'Downloading…' : `Download ${(current as unknown as { label: string }).label}`}
                     </Button>
                     <span className="text-xs text-muted-foreground">

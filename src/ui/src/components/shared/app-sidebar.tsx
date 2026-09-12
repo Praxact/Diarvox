@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { AudioLines, AudioWaveform, Cpu, Settings2 } from "lucide-react"
+import { AudioLines, AudioWaveform, Cpu, LayoutDashboard, Settings2 } from "lucide-react"
 
 import {
   Sidebar,
@@ -14,6 +14,11 @@ import {
 } from "@/components/ui/sidebar"
 
 const navItems = [
+  {
+    title: "Dashboard",
+    url: "/dashboard",
+    icon: LayoutDashboard,
+  },
   {
     title: "General",
     url: "/general",

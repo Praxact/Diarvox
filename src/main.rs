@@ -1,9 +1,10 @@
 use anyhow::Result;
 use cpal::traits::{DeviceTrait, HostTrait};
+use serde::{Deserialize, Serialize};
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewWindow};
@@ -31,6 +32,9 @@ mod startup;
 
 mod whisper;
 use whisper::find_whisper_cli_path;
+
+mod history;
+use history::HistoryEntry;
 
 // Tauri event emitted to the frontend overlay/settings on daemon state changes.
 const STATUS_EVENT: &str = "dictation:status";
@@ -92,6 +96,30 @@ fn build_tray(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
 /// Managed by tauri via `.manage(AppState)`; daemon and commands read it.
 pub struct AppState {
     pub settings: parking_lot::Mutex<DictationSettings>,
+    /// Most recent daemon failure, surfaced on the dashboard (cleared on success).
+    pub last_error: parking_lot::Mutex<Option<LastError>>,
+}
+
+/// A daemon failure for the dashboard. Message only — never secrets or audio.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LastError {
+    pub message: String,
+    pub at_unix_ms: i64,
+}
+
+fn now_unix_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// Records the most recent daemon failure (best-effort; never fails the caller).
+fn set_last_error(state: &AppState, message: String) {
+    *state.last_error.lock() = Some(LastError {
+        message,
+        at_unix_ms: now_unix_ms(),
+    });
 }
 
 /// The daemon: hotkey hook + capture + whisper-cli subprocess + paste + overlay show/hide.
@@ -215,6 +243,7 @@ fn run_daemon(
                     Ok(Ok(s)) => s,
                     Ok(Err(e)) => {
                         eprintln!("capture failed: {e:#} — try again");
+                        set_last_error(&state, format!("capture failed: {e:#}"));
                         let _ = app.emit(STATUS_EVENT, "idle");
                         let _ = overlay.hide();
                         let _ = tray_status.set_text("Status: Idle");
@@ -222,6 +251,7 @@ fn run_daemon(
                     }
                     Err(e) => {
                         eprintln!("capture thread panicked: {e}");
+                        set_last_error(&state, format!("capture thread panicked: {e}"));
                         let _ = app.emit(STATUS_EVENT, "idle");
                         let _ = overlay.hide();
                         let _ = tray_status.set_text("Status: Idle");
@@ -246,6 +276,17 @@ fn run_daemon(
                     Ok(t) => t,
                     Err(e) => {
                         eprintln!("transcribe failed: {e:#}");
+                        set_last_error(&state, format!("transcribe failed: {e:#}"));
+                        let _ = history::append(HistoryEntry {
+                            at_unix_ms: now_unix_ms(),
+                            provider: provider.clone(),
+                            model: model_file.clone(),
+                            audio_secs: samples.len() as f32 / 16000.0,
+                            latency_ms: t0.elapsed().as_millis() as u64,
+                            chars: 0,
+                            transcript: String::new(),
+                            ok: false,
+                        });
                         let _ = app.emit(STATUS_EVENT, "idle");
                         let _ = overlay.hide();
                         let _ = tray_status.set_text("Status: Idle");
@@ -255,6 +296,10 @@ fn run_daemon(
                 println!("Raw Whisper Output: \"{}\"", raw.trim());
                 if raw.trim().is_empty() {
                     eprintln!("(empty transcript — try speaking louder/longer)");
+                    set_last_error(
+                        &state,
+                        "(empty transcript — try speaking louder/longer)".to_string(),
+                    );
                     let _ = app.emit(STATUS_EVENT, "idle");
                     let _ = overlay.hide();
                     let _ = tray_status.set_text("Status: Idle");
@@ -275,8 +320,24 @@ fn run_daemon(
                     std::thread::sleep(Duration::from_millis(80));
                 }
                 match inject_text(&cleaned) {
-                    Ok(()) => println!("✓ pasted at cursor"),
-                    Err(e) => eprintln!("paste failed: {e:#} — cleaned text was:\n{}", cleaned.trim()),
+                    Ok(()) => {
+                        println!("✓ pasted at cursor");
+                        *state.last_error.lock() = None;
+                        let _ = history::append(HistoryEntry {
+                            at_unix_ms: now_unix_ms(),
+                            provider: provider.clone(),
+                            model: model_file.clone(),
+                            audio_secs: samples.len() as f32 / 16000.0,
+                            latency_ms: t0.elapsed().as_millis() as u64,
+                            chars: cleaned.chars().count(),
+                            transcript: cleaned.clone(),
+                            ok: true,
+                        });
+                    }
+                    Err(e) => {
+                        eprintln!("paste failed: {e:#} — cleaned text was:\n{}", cleaned.trim());
+                        set_last_error(&state, format!("paste failed: {e:#}"));
+                    }
                 }
 
                 let _ = app.emit(STATUS_EVENT, "idle");
@@ -338,6 +399,117 @@ fn save_overlay_position(
     let mut settings = state.settings.lock();
     settings.overlay_position = Some(OverlayPosition { x, y });
     settings.save().map_err(|e| e.to_string())
+}
+
+/// Aggregated readiness snapshot for the dashboard (no secrets — key presence only).
+#[derive(Debug, Clone, Serialize)]
+pub struct HealthSnapshot {
+    pub provider: String,
+    pub model: String,
+    pub model_downloaded: bool,
+    pub mic: Option<String>,
+    pub key_present: bool,
+    pub cli_present: bool,
+    pub hotkey: String,
+    pub hotkey_mode: String,
+}
+
+#[tauri::command]
+fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
+    let settings = state.settings.lock().clone();
+    let local = settings.whisper_provider == "local";
+    HealthSnapshot {
+        provider: settings.whisper_provider.clone(),
+        model: settings.whisper_model.clone(),
+        model_downloaded: if local {
+            whisper::find_whisper_model_path_for_file(&settings.whisper_model).exists()
+        } else {
+            true
+        },
+        mic: settings.mic_device_id.clone(),
+        key_present: if local {
+            // Local needs no key; the dashboard shows n/a for it.
+            false
+        } else {
+            whisper::get_api_key(&settings.whisper_provider).is_some()
+        },
+        cli_present: find_whisper_cli_path().exists(),
+        hotkey: settings.hotkey.clone(),
+        hotkey_mode: settings.hotkey_mode.clone(),
+    }
+}
+
+/// Most recent daemon failure for the dashboard (`None` = all clear).
+#[tauri::command]
+fn get_last_error(state: State<'_, Arc<AppState>>) -> Option<LastError> {
+    state.last_error.lock().clone()
+}
+
+/// Utterance history, newest first, for the dashboard.
+#[tauri::command]
+fn list_history() -> Vec<HistoryEntry> {
+    let mut entries = history::load();
+    entries.sort_by(|a, b| b.at_unix_ms.cmp(&a.at_unix_ms));
+    entries
+}
+
+/// Clears the utterance history file.
+#[tauri::command]
+fn clear_history() -> Result<(), String> {
+    history::clear().map_err(|e| e.to_string())
+}
+
+/// Copies text to the OS clipboard (history Copy button — no focus games,
+/// unlike pasting, so it always lands exactly where Ctrl+V goes next).
+#[tauri::command]
+fn copy_text(text: String) -> Result<(), String> {
+    arboard::Clipboard::new()
+        .and_then(|mut clipboard| clipboard.set_text(text))
+        .map_err(|e| e.to_string())
+}
+
+
+
+/// Result of a dashboard test dictation (3s capture, transcribed, never pasted).
+#[derive(Debug, Clone, Serialize)]
+pub struct TestDictationResult {
+    pub transcript: String,
+    pub latency_ms: u64,
+}
+
+/// Records ~3s on the configured mic and transcribes without pasting,
+/// touching nothing else: no overlay, tray, or clipboard changes.
+#[tauri::command]
+async fn test_dictation(
+    state: State<'_, Arc<AppState>>,
+) -> Result<TestDictationResult, String> {
+    let settings = state.settings.lock().clone();
+    let mic = settings.mic_device_id.clone();
+    let initial_prompt = (!settings.initial_prompt.trim().is_empty())
+        .then_some(settings.initial_prompt.clone());
+    let model_file = settings.whisper_model.clone();
+    let provider = settings.whisper_provider.clone();
+    let (transcript, latency_ms) =
+        tokio::task::spawn_blocking(move || -> anyhow::Result<(String, u64)> {
+            let stop = Arc::new(AtomicBool::new(false));
+            let stopper = Arc::clone(&stop);
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(3));
+                stopper.store(true, Ordering::Relaxed);
+            });
+            let t0 = Instant::now();
+            let samples = capture_until_stopped(stop, mic, |_| {})?;
+            let p = whisper::provider_for(&provider, &model_file)?;
+            let transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;
+            Ok((transcript.trim().to_string(), t0.elapsed().as_millis() as u64))
+        })
+        .await
+        .map_err(|e| format!("test task failed: {e}"))?
+        .map_err(|e| e.to_string())?;
+    Ok(TestDictationResult {
+        transcript,
+        latency_ms,
+    })
 }
 
 /// Lists cpal input devices (for the Settings mic dropdown).
@@ -549,6 +721,7 @@ fn main() {
     let settings = DictationSettings::load();
     let state = Arc::new(AppState {
         settings: parking_lot::Mutex::new(settings),
+        last_error: parking_lot::Mutex::new(None),
     });
     let state_for_setup = Arc::clone(&state);
 
@@ -569,6 +742,12 @@ fn main() {
             get_api_key_status,
             set_api_key,
             test_whisper_key,
+            get_health,
+            get_last_error,
+            test_dictation,
+            list_history,
+            clear_history,
+            copy_text,
             quit_app
         ])
         .setup(move |app| {

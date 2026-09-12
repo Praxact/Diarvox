@@ -1,5 +1,7 @@
-# Use this skill when coding in rust
-- rust-best-practices
+# Skill when coding
+- rust-best-practices : when coding in rust
+- shadcn: when coding with shadcn comonent 
+- modern-web-guidance: when coding ui web application
 
 
 # tem files

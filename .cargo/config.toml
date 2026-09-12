@@ -9,4 +9,10 @@ incremental = false
 pipelining = false
 
 [target.'cfg(target_os = "windows")']
-rustflags = ["-C", "debuginfo=0", "-C", "codegen-units=1"]
+# Silence LNK4098: some C dependency pulls static-CRT LIBCMT while the rest of
+# the link uses the dynamic CRT. The linker already resolves this by ignoring
+# LIBCMT (that choice IS the warning); excluding it explicitly keeps the exact
+# same resolution without the diagnostic. If an unresolved-external error ever
+# appears here instead, revert the link-args entry — it means something truly
+# needs LIBCMT.
+rustflags = ["-C", "debuginfo=0", "-C", "codegen-units=1", "-C", "link-args=/NODEFAULTLIB:LIBCMT"]

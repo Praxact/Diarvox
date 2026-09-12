@@ -144,3 +144,73 @@ export async function getDevices(): Promise<string[]> {
   if (!isTauri()) return [];
   return invoke<string[]>('get_devices');
 }
+
+export interface HealthSnapshot {
+  provider: string;
+  model: string;
+  model_downloaded: boolean;
+  mic: string | null;
+  key_present: boolean;
+  cli_present: boolean;
+  hotkey: string;
+  hotkey_mode: string;
+}
+
+export interface LastErrorInfo {
+  message: string;
+  at_unix_ms: number;
+}
+
+export interface TestDictationResult {
+  transcript: string;
+  latency_ms: number;
+}
+
+/** Aggregated readiness (Tauri only; null in browser). */
+export async function getHealth(): Promise<HealthSnapshot | null> {
+  if (!isTauri()) return null;
+  return invoke<HealthSnapshot>('get_health');
+}
+
+/** Most recent daemon failure, or null when all clear (Tauri only; null in browser). */
+export async function getLastError(): Promise<LastErrorInfo | null> {
+  if (!isTauri()) return null;
+  return invoke<LastErrorInfo | null>('get_last_error');
+}
+
+/** Records ~3s and transcribes without pasting. Throws in plain browser dev. */
+export async function testDictation(): Promise<TestDictationResult> {
+  if (!isTauri()) throw new Error('Test dictation runs in the app, not the browser');
+  return invoke<TestDictationResult>('test_dictation');
+}
+
+export interface HistoryEntry {
+  at_unix_ms: number;
+  provider: string;
+  model: string;
+  audio_secs: number;
+  latency_ms: number;
+  chars: number;
+  transcript: string;
+  ok: boolean;
+}
+
+/** Newest-first utterance history (Tauri only; empty in browser). */
+export async function listHistory(): Promise<HistoryEntry[]> {
+  if (!isTauri()) return [];
+  return invoke<HistoryEntry[]>('list_history');
+}
+
+/** Clears the history file. No-op in browser dev. */
+export async function clearHistory(): Promise<void> {
+  if (!isTauri()) return;
+  await invoke('clear_history');
+}
+
+/** Copies text to the OS clipboard. No-op in browser dev. */
+export async function copyText(text: string): Promise<void> {
+  if (!isTauri()) return;
+  await invoke('copy_text', { text });
+}
+
+

@@ -15,7 +15,7 @@ export default function GeneralPage({
   micDevices: { id: string; label: string }[]
 }) {
   return (
-    <div className="min-h-svh bg-background overflow-x-hidden">
+    <div className="bg-background overflow-x-hidden">
       <div className="w-full max-w-full min-w-0 overflow-x-hidden p-6 flex flex-col gap-6">
         <General
           hotkey={settings.hotkey}

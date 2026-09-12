@@ -13,6 +13,7 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { AppSidebar } from '@/components/shared/app-sidebar'
+import DashboardPage from '@/pages/dashboard'
 import GeneralPage from '@/pages/general'
 import VisualizerPage from '@/pages/visualizer'
 import ModelsPage from '@/pages/models'
@@ -24,7 +25,10 @@ import { Moon, RotateCcw, Save, Sun } from 'lucide-react'
 
 export default function Root() {
   const { theme, setTheme } = useTheme()
-  const [route, setRoute] = useState<string>(window.location.pathname || '/')
+  const [route, setRoute] = useState<string>(() => {
+    const p = window.location.pathname || '/'
+    return p === '/' ? '/dashboard' : p
+  })
   const [settings, setSettings] = useState<DictationSettings>(DEFAULT_SETTINGS as unknown as DictationSettings)
   const [savedSettings, setSavedSettings] = useState<DictationSettings>(DEFAULT_SETTINGS as unknown as DictationSettings)
   const [isLoaded, setIsLoaded] = useState(false)
@@ -129,6 +133,8 @@ export default function Root() {
 
   const titleFor = (path: string) => {
     switch (path) {
+      case '/dashboard':
+        return 'Dashboard'
       case '/general':
         return 'General'
       case '/models':
@@ -136,7 +142,7 @@ export default function Root() {
       case '/visualizer':
         return 'Visualizer'
       default:
-        return 'General'
+        return 'Dashboard'
     }
   }
 
@@ -202,6 +208,8 @@ export default function Root() {
         <div className="flex flex-1 flex-col min-w-0 overflow-x-hidden">
           {(() => {
             switch (route) {
+              case '/dashboard':
+                return <DashboardPage onNavigate={navigate} />
               case '/general':
                 return <GeneralPage settings={settings} onUpdate={update} micDevices={micDevices} />
               case '/visualizer':
@@ -209,7 +217,7 @@ export default function Root() {
               case '/models':
                 return <ModelsPage settings={settings} onUpdate={update} />
               default:
-                return <GeneralPage settings={settings} onUpdate={update} micDevices={micDevices} />
+                return <DashboardPage onNavigate={navigate} />
             }
           })()}
         </div>

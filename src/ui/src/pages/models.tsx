@@ -88,7 +88,7 @@ export default function ModelsPage({
     : undefined
 
   return (
-    <div className="min-h-svh bg-background overflow-x-hidden">
+    <div className="bg-background overflow-x-hidden">
       <div className="w-full max-w-full min-w-0 overflow-x-hidden p-6 flex flex-col gap-6">
         <Model
           initialPrompt={settings.initialPrompt}
