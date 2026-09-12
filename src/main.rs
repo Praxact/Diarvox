@@ -19,7 +19,7 @@ mod audio;
 use audio::capture_until_stopped;
 
 mod hotkey;
-use hotkey::{parse_combo, set_combo, start_hotkey, HotkeyEvent};
+use hotkey::{parse_combo, set_combo, set_mode, start_hotkey, HotkeyEvent, HotkeyMode};
 
 mod paste;
 use paste::inject_text;
@@ -144,14 +144,15 @@ fn run_daemon(
         }
     }
 
-    // Install hotkey with the persisted combo.
+    // Install hotkey with the persisted combo + press behavior.
     let (hotkey_tx, hotkey_rx) = mpsc::channel::<HotkeyEvent>();
     let combo = parse_combo(&state.settings.lock().hotkey).unwrap_or_default();
-    if let Err(e) = start_hotkey(hotkey_tx, combo.clone()) {
+    let mode = HotkeyMode::parse(&state.settings.lock().hotkey_mode);
+    if let Err(e) = start_hotkey(hotkey_tx, combo.clone(), mode) {
         eprintln!("failed to start hotkey hook: {e:#}");
         return;
     }
-    println!("hotkey active: {:?}", combo);
+    println!("hotkey active: {:?} (mode: {:?})", combo, mode);
 
     // Console still available for `quit` (dev convenience).
     let app2 = app.clone();
@@ -314,6 +315,7 @@ fn save_settings(
         *stored_settings = settings.clone();
     }
     set_combo(combo);
+    set_mode(HotkeyMode::parse(&settings.hotkey_mode));
 
     // Apply launch-at-login toggle.
     if settings.launch_at_startup {

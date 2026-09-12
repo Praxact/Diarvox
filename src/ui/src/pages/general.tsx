@@ -1,6 +1,6 @@
 "use client"
 
-import General from '@/components/general/General'
+import General from '@/components/general/Hotkey'
 import Audio from '@/components/general/Audio'
 import System from '@/components/general/System'
 import type { DictationSettings } from '@/lib/tauri'
@@ -20,6 +20,8 @@ export default function GeneralPage({
         <General
           hotkey={settings.hotkey}
           onHotkeyChange={(hk) => onUpdate('hotkey', hk)}
+          hotkeyMode={settings.hotkeyMode}
+          onHotkeyModeChange={(m) => onUpdate('hotkeyMode', m)}
         />
 
         <Audio

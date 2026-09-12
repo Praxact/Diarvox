@@ -5,7 +5,7 @@ import { BackgroundGradient } from '@/components/visualizer/shared/background-gr
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen } from '@tauri-apps/api/event';
-import { DEFAULT_SETTINGS, getSettings, saveOverlayPosition } from '@/lib/tauri';
+import { DEFAULT_SETTINGS, getSettings, saveOverlayPosition, type HotkeyModeOption } from '@/lib/tauri';
 import { isLightBackground } from '@/lib/color';
 import { DEFAULT_GRADIENT_COLORS, type GradientColors, type GradientMode } from '@/lib/gradient';
 
@@ -28,11 +28,11 @@ function waveStateFor(status: DictationStatus): 'speaking' | 'thinking' | 'liste
   }
 }
 
-/** Status text shown under the wave on the overlay. Release hint follows the configured hotkey. */
-function statusTextFor(status: DictationStatus, hotkey: string): string {
+/** Status text shown under the wave on the overlay. Hint follows the configured hotkey + mode. */
+function statusTextFor(status: DictationStatus, hotkey: string, mode: HotkeyModeOption): string {
   switch (status) {
     case 'recording':
-      return `Listening… release ${hotkey}`;
+      return mode === 'toggle' ? `Listening… press ${hotkey} again to stop` : `Listening… release ${hotkey}`;
     case 'processing':
       return 'Transcribing & cleaning…';
     default:
@@ -47,6 +47,7 @@ function OverlayWindow({
   status,
   volume,
   hotkey,
+  hotkeyMode,
   gradientColors,
   gradientMode,
   gradientSolidColor,
@@ -56,6 +57,7 @@ function OverlayWindow({
   status: DictationStatus;
   volume: number;
   hotkey: string;
+  hotkeyMode: HotkeyModeOption;
   gradientColors: GradientColors;
   gradientMode: GradientMode;
   gradientSolidColor: string;
@@ -135,9 +137,9 @@ function OverlayWindow({
           volume={volume}
           className="pointer-events-none relative w-[60%] max-w-md"
         />
-        {statusTextFor(status, hotkey) && (
+        {statusTextFor(status, hotkey, hotkeyMode) && (
           <div className="pointer-events-none absolute bottom-3 left-0 right-0 text-center text-[11px] font-medium tracking-wide text-white/70">
-            {statusTextFor(status, hotkey)}
+            {statusTextFor(status, hotkey, hotkeyMode)}
           </div>
         )}
       </BackgroundGradient>
@@ -151,6 +153,7 @@ export function App() {
   const [status, setStatus] = useState<DictationStatus>('idle');
   const [volume, setVolume] = useState(0);
   const [hotkey, setHotkey] = useState(DEFAULT_SETTINGS.hotkey);
+  const [hotkeyMode, setHotkeyMode] = useState<HotkeyModeOption>(DEFAULT_SETTINGS.hotkeyMode);
   const [gradientColors, setGradientColors] = useState<GradientColors>([...DEFAULT_GRADIENT_COLORS]);
   const [gradientMode, setGradientMode] = useState<GradientMode>(DEFAULT_SETTINGS.gradientMode);
   const [gradientSolidColor, setGradientSolidColor] = useState(DEFAULT_SETTINGS.gradientSolidColor);
@@ -161,6 +164,7 @@ export function App() {
       setVisualizerColor(s.visualizerColor);
       setVisualizerBackground(s.visualizerBackground);
       if (s.hotkey) setHotkey(s.hotkey);
+      if (s.hotkeyMode === 'hold' || s.hotkeyMode === 'toggle') setHotkeyMode(s.hotkeyMode);
       setGradientColors(s.gradientColors);
       if (s.gradientMode === 'solid' || s.gradientMode === 'gradient') setGradientMode(s.gradientMode);
       if (s.gradientSolidColor) setGradientSolidColor(s.gradientSolidColor);
@@ -182,6 +186,7 @@ export function App() {
             getSettings().then((s) => {
               if (cancelled) return;
               if (s.hotkey) setHotkey(s.hotkey);
+              if (s.hotkeyMode === 'hold' || s.hotkeyMode === 'toggle') setHotkeyMode(s.hotkeyMode);
               if (s.visualizerColor) setVisualizerColor(s.visualizerColor);
               if (s.visualizerBackground) setVisualizerBackground(s.visualizerBackground);
               setGradientColors(s.gradientColors);
@@ -235,6 +240,7 @@ export function App() {
           status={status}
           volume={volume}
           hotkey={hotkey}
+          hotkeyMode={hotkeyMode}
           gradientColors={gradientColors}
           gradientMode={gradientMode}
           gradientSolidColor={gradientSolidColor}

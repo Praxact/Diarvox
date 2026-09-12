@@ -56,6 +56,26 @@ impl Default for HotkeyCombo {
     }
 }
 
+/// Press behavior: hold-to-record vs press-to-toggle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum HotkeyMode {
+    /// Hold the combo to record, release to stop (default).
+    #[default]
+    Hold,
+    /// Press once to start, press again to stop.
+    Toggle,
+}
+
+impl HotkeyMode {
+    /// Parses the persisted setting; unknown values fall back to Hold.
+    pub fn parse(s: &str) -> Self {
+        match s.trim().to_lowercase().as_str() {
+            "toggle" => HotkeyMode::Toggle,
+            _ => HotkeyMode::Hold,
+        }
+    }
+}
+
 /// Parses a display string like "Ctrl+Win", "Ctrl+Alt+Space", "Alt+Shift+E".
 pub fn parse_combo(s: &str) -> Result<HotkeyCombo> {
     // Start blank (NOT Default): every flag must come from the string, so any
@@ -120,12 +140,16 @@ pub enum HotkeyEvent {
 /// mutex to push to the channel — never inference.
 struct HookShared {
     combo: RwLock<HotkeyCombo>,
+    mode: RwLock<HotkeyMode>,
     ctrl_pressed: AtomicBool,
     alt_pressed: AtomicBool,
     shift_pressed: AtomicBool,
     win_pressed: AtomicBool,
     key_pressed: AtomicBool,
     recording: AtomicBool,
+    /// Toggle mode only: a release has been observed since Start, so the next
+    /// full press means Stop (key auto-repeat while held never sets this).
+    released_since_start: AtomicBool,
     tx: Mutex<Option<Sender<HotkeyEvent>>>,
 }
 
@@ -136,6 +160,13 @@ static HOOK_STATE: OnceLock<Arc<HookShared>> = OnceLock::new();
 pub fn set_combo(combo: HotkeyCombo) {
     if let Some(state) = HOOK_STATE.get() {
         *state.combo.write().unwrap() = combo;
+    }
+}
+
+/// Updates the press behavior at runtime (hotkey mode toggle).
+pub fn set_mode(mode: HotkeyMode) {
+    if let Some(state) = HOOK_STATE.get() {
+        *state.mode.write().unwrap() = mode;
     }
 }
 
@@ -179,6 +210,7 @@ unsafe extern "system" fn low_level_keyboard_proc(
         // For modifiers, also check the real async state — Win key up is often
         // swallowed when the Start menu opens, so the hook's tracked flag stays stuck.
         let combo = state.combo.read().unwrap().clone();
+        let toggle = matches!(*state.mode.read().unwrap(), HotkeyMode::Toggle);
         let ctrl_down = state.ctrl_pressed.load(Ordering::Relaxed)
             || (combo.ctrl && is_async_down(VK_CONTROL.0));
         let alt_down = state.alt_pressed.load(Ordering::Relaxed)
@@ -200,10 +232,27 @@ unsafe extern "system" fn low_level_keyboard_proc(
 
         if all_down && !recording {
             state.recording.store(true, Ordering::Relaxed);
+            state.released_since_start.store(false, Ordering::Relaxed);
             if let Some(tx) = state.tx.lock().unwrap().as_ref() {
                 let _ = tx.send(HotkeyEvent::Start);
             }
         } else if recording && !all_down {
+            if toggle {
+                // Toggle mode: the release after Start only arms the second press.
+                state.released_since_start.store(true, Ordering::Relaxed);
+            } else {
+                state.recording.store(false, Ordering::Relaxed);
+                if let Some(tx) = state.tx.lock().unwrap().as_ref() {
+                    let _ = tx.send(HotkeyEvent::Stop);
+                }
+            }
+        } else if toggle
+            && recording
+            && all_down
+            && state.released_since_start.load(Ordering::Relaxed)
+        {
+            // Toggle mode: second full press stops. Auto-repeat while held can't
+            // stop — the arm flag is still false until a release is observed.
             state.recording.store(false, Ordering::Relaxed);
             if let Some(tx) = state.tx.lock().unwrap().as_ref() {
                 let _ = tx.send(HotkeyEvent::Stop);
@@ -222,15 +271,21 @@ fn is_async_down(vk: u16) -> bool {
 
 /// Installs the global hotkey hook on a dedicated thread with its own Win32
 /// message loop (`GetMessage`/`DispatchMessage` — tauri won't pump these).
-pub fn start_hotkey(tx: Sender<HotkeyEvent>, combo: HotkeyCombo) -> Result<thread::JoinHandle<()>> {
+pub fn start_hotkey(
+    tx: Sender<HotkeyEvent>,
+    combo: HotkeyCombo,
+    mode: HotkeyMode,
+) -> Result<thread::JoinHandle<()>> {
     let state = Arc::new(HookShared {
         combo: RwLock::new(combo),
+        mode: RwLock::new(mode),
         ctrl_pressed: AtomicBool::new(false),
         alt_pressed: AtomicBool::new(false),
         shift_pressed: AtomicBool::new(false),
         win_pressed: AtomicBool::new(false),
         key_pressed: AtomicBool::new(false),
         recording: AtomicBool::new(false),
+        released_since_start: AtomicBool::new(false),
         tx: Mutex::new(Some(tx)),
     });
     let _ = HOOK_STATE.set(Arc::clone(&state));
@@ -260,4 +315,16 @@ pub fn start_hotkey(tx: Sender<HotkeyEvent>, combo: HotkeyCombo) -> Result<threa
         .context("failed to spawn hotkey hook thread")?;
 
     Ok(handle)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_hotkey_mode_should_default_to_hold() {
+        assert_eq!(HotkeyMode::parse("toggle"), HotkeyMode::Toggle);
+        assert_eq!(HotkeyMode::parse("hold"), HotkeyMode::Hold);
+        assert_eq!(HotkeyMode::parse("nonsense"), HotkeyMode::Hold);
+    }
 }

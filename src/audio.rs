@@ -16,6 +16,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+/// Safety cap for a single capture: toggle mode has no key release to end
+/// recording, so without this a forgotten session would grow the sample
+/// buffer (and the later Whisper run) without bound.
+const MAX_CAPTURE_SECS: u64 = 300;
+
 /// Builds a cpal input stream for the device's native format, appending
 /// normalized f32 samples to `buffer` while recording. Handles F32/I16/U16.
 fn build_input_stream(
@@ -97,7 +102,10 @@ pub(crate) fn capture_until_stopped(
     let mut checked_len = 0usize;
     let mut smooth = 0.0f32;
     let mut last_emit = Instant::now();
-    while !stop.load(Ordering::Relaxed) {
+    let capture_started = Instant::now();
+    while !stop.load(Ordering::Relaxed)
+        && capture_started.elapsed() < Duration::from_secs(MAX_CAPTURE_SECS)
+    {
         std::thread::sleep(Duration::from_millis(20));
         let level = {
             let buf = buffer.lock();

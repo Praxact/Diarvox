@@ -23,6 +23,10 @@ fn default_provider() -> String {
     "local".into()
 }
 
+fn default_hotkey_mode() -> String {
+    "hold".into()
+}
+
 fn default_gradient_colors() -> [String; 4] {
     ["#00ccb1", "#7b61ff", "#ffc414", "#1ca0fb"].map(String::from)
 }
@@ -40,6 +44,9 @@ fn default_gradient_solid_color() -> String {
 pub struct DictationSettings {
     /// Human-readable combo, e.g. "Ctrl+Win" or "Ctrl+Alt+Space".
     pub hotkey: String,
+    /// Press behavior: "hold" (press-and-hold) or "toggle" (press again to stop).
+    #[serde(default = "default_hotkey_mode")]
+    pub hotkey_mode: String,
     /// cpal device name; None = system default.
     pub mic_device_id: Option<String>,
     /// "f32" | "f16" | "bf16" — applied on next model load.
@@ -87,6 +94,7 @@ impl Default for DictationSettings {
     fn default() -> Self {
         Self {
             hotkey: "Ctrl+Alt".into(), // was Ctrl+Win — Win is swallowed by Start menu, causing stuck overlay
+            hotkey_mode: default_hotkey_mode(),
             mic_device_id: None,
             dtype: "f32".into(),
             launch_at_startup: false,

@@ -99,6 +99,7 @@ export default function Root() {
         case '/general':
           return {
             hotkey: defaults.hotkey,
+            hotkeyMode: defaults.hotkeyMode,
             micDeviceId: defaults.micDeviceId,
             launchAtStartup: defaults.launchAtStartup,
             restoreClipboard: defaults.restoreClipboard,

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
 function HotkeyCapture({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -101,9 +102,11 @@ function HotkeyCapture({ value, onChange }: { value: string; onChange: (v: strin
   )
 }
 
-export function General({ hotkey, onHotkeyChange }: {
+export function General({ hotkey, onHotkeyChange, hotkeyMode, onHotkeyModeChange }: {
   hotkey: string
   onHotkeyChange: (v: string) => void
+  hotkeyMode: 'hold' | 'toggle'
+  onHotkeyModeChange: (v: 'hold' | 'toggle') => void
 }) {
   return (
     <Card className="w-full">
@@ -117,13 +120,27 @@ export function General({ hotkey, onHotkeyChange }: {
       <CardContent className="flex flex-col gap-6">
         <div className="grid gap-2">
           <Label htmlFor="hotkey" className="flex items-center gap-1.5">
-            Global hotkey (press & hold)
-            <span className="text-xs font-normal text-muted-foreground">— release to paste at cursor</span>
+            Global hotkey {hotkeyMode === 'toggle' ? '(press to start/stop)' : '(press & hold)'}
+            <span className="text-xs font-normal text-muted-foreground">— {hotkeyMode === 'toggle' ? 'press again to paste at cursor' : 'release to paste at cursor'}</span>
           </Label>
           <HotkeyCapture value={hotkey} onChange={onHotkeyChange} />
           <p className="text-xs leading-relaxed text-muted-foreground">
             Uses <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">WH_KEYBOARD_LL</code> low-level hook. Must pump Win32 messages on a dedicated thread — not `RegisterHotKey`.
           </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+          <div className="space-y-1">
+            <div className="text-sm font-medium">Toggle to record</div>
+            <p className="text-xs text-muted-foreground">
+              Press once to start, press again to stop — no holding. Stops automatically after 5 minutes.
+            </p>
+          </div>
+          <Switch
+            checked={hotkeyMode === 'toggle'}
+            onCheckedChange={(v) => onHotkeyModeChange(v ? 'toggle' : 'hold')}
+            aria-label="Toggle press-to-record"
+          />
         </div>
       </CardContent>
     </Card>

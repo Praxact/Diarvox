@@ -9,6 +9,7 @@ import {
 /** UI-side settings shape (frontend types — mirrors Rust serde camelCase). */
 export type DtypeOption = 'f32' | 'f16' | 'bf16';
 export type WhisperProviderOption = 'local' | 'groq' | 'openai' | 'openrouter';
+export type HotkeyModeOption = 'hold' | 'toggle';
 
 export interface OverlayPosition {
   x: number;
@@ -17,6 +18,7 @@ export interface OverlayPosition {
 
 export interface DictationSettings {
   hotkey: string; // e.g. "Ctrl+Alt"
+  hotkeyMode: HotkeyModeOption; // 'hold' (press-and-hold) or 'toggle' (press again to stop)
   micDeviceId: string; // "default" or cpal device id
   dtype: DtypeOption;
   launchAtStartup: boolean;
@@ -34,6 +36,7 @@ export interface DictationSettings {
 
 export const DEFAULT_SETTINGS: DictationSettings = {
   hotkey: 'Ctrl+Alt',
+  hotkeyMode: 'hold',
   micDeviceId: 'default',
   dtype: 'f32',
   launchAtStartup: true,
@@ -52,6 +55,7 @@ export const DEFAULT_SETTINGS: DictationSettings = {
 /** Matches the Rust `DictationSettings` (serde camelCase over invoke). */
 export type DictationSettingsPayload = {
   hotkey: string;
+  hotkeyMode: string;
   micDeviceId: string | null;
   dtype: string;
   launchAtStartup: boolean;
@@ -88,6 +92,8 @@ export async function getSettings(): Promise<DictationSettingsPayload> {
     'The user is dictating in English. Transcribe clearly with proper punctuation.';
   const migrate = (s: DictationSettingsPayload) => {
     let out: DictationSettingsPayload = { ...s };
+    if (out.hotkeyMode !== 'hold' && out.hotkeyMode !== 'toggle')
+      out = { ...out, hotkeyMode: 'hold' };
     if (out.initialPrompt === BAD_PROMPT) out = { ...out, initialPrompt: '' };
     if (!(out as unknown as { whisperProvider: string }).whisperProvider)
       out = { ...out, whisperProvider: 'local' };
