@@ -16,7 +16,10 @@
         "width": 900,
         "height": 720,
         "resizable": true,
-        "visible": true
+        "visible": true,
+        "decorations": false,
+        "transparent": true,
+        "shadow": true
       },
       {
         "label": "overlay",

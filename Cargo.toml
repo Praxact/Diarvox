@@ -14,8 +14,14 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # Tauri shell (Step 6) — transparent always-on-top overlay + settings window + tray (spec §3.5)
 tauri = { version = "2", features = ["tray-icon"] }
+# Native file picker for Workspace file import (Phase 2)
+tauri-plugin-dialog = "2"
 # Audio decoding (16kHz mono WAV) — kept for debug WAV dump mode
 hound = "3.5"
+# Multi-format decode (mp3/m4a/ogg) for Workspace file import — pure Rust, no ffmpeg.
+# Explicit codec/format set matching the v1 allow-list (wav/mp3/m4a/ogg);
+# default features intentionally off to skip flac/mkv/adpcm/pcm.
+symphonia = { version = "0.5", default-features = false, features = ["wav", "mp3", "aac", "isomp4", "ogg", "vorbis"] }
 # Pure LLM cleanup via SmolLM-135M on CPU (zero regex)
 candle-core = "0.8"
 candle-nn = "0.8"

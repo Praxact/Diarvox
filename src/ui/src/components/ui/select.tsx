@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Select as SelectPrimitive } from "@base-ui/react/select"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
 const Select = SelectPrimitive.Root
@@ -184,6 +184,7 @@ function SelectScrollDownButton({
   )
 }
 
+/* eslint-disable react-refresh/only-export-components -- CLI-generated barrel export (Root alias + components); toolchain-owned file */
 export {
   Select,
   SelectContent,

@@ -4,7 +4,7 @@ import { Palette } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { ColorSwatchPicker } from './color-swatch-picker'
+import { ColorSwatchPicker } from './shared/color-swatch-picker'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 

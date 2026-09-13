@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { AudioLines, AudioWaveform, Cpu, LayoutDashboard, Settings2 } from "lucide-react"
+import { AudioLines, AudioWaveform, Cpu, FileAudio, LayoutDashboard, Settings2 } from "lucide-react"
 
 import {
   Sidebar,
@@ -33,6 +33,11 @@ const navItems = [
     title: "Visualizer",
     url: "/visualizer",
     icon: AudioLines,
+  },
+  {
+    title: "Workspace",
+    url: "/workspace",
+    icon: FileAudio,
   },
 ]
 

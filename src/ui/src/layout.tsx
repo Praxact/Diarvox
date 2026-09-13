@@ -1,45 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from '@/components/ui/sidebar'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb'
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppSidebar } from '@/components/shared/app-sidebar'
+import { MainHeader } from '@/components/shared/main-header'
 import DashboardPage from '@/pages/dashboard'
 import GeneralPage from '@/pages/general'
 import VisualizerPage from '@/pages/visualizer'
 import ModelsPage from '@/pages/models'
+import WorkspacePage from '@/pages/workspace'
 import { DEFAULT_SETTINGS, getSettings, saveSettings, getDevices } from '@/lib/tauri'
 import type { DictationSettings } from '@/lib/tauri'
-import { useTheme } from '@/components/shared/theme-provider'
-import { Button } from '@/components/ui/button'
-import { Moon, RotateCcw, Save, Sun } from 'lucide-react'
-
-function titleForPath(path: string) {
-  switch (path) {
-    case '/dashboard':
-      return 'Dashboard'
-    case '/general':
-      return 'General'
-    case '/models':
-      return 'Models'
-    case '/visualizer':
-      return 'Visualizer'
-    default:
-      return 'Dashboard'
-  }
-}
+import { ScrollArea } from '@/components/ui/scroll-area'
 
 export default function Root() {
-  const { theme, setTheme } = useTheme()
   const [route, setRoute] = useState<string>(() => {
     const p = window.location.pathname || '/'
     return p === '/' ? '/dashboard' : p
@@ -149,80 +121,37 @@ export default function Root() {
 
 
   return (
-    <SidebarProvider>
+    <SidebarProvider className="h-svh overflow-hidden">
       <AppSidebar activeRoute={route} onNavigate={navigate} />
-      <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4">
-          <SidebarTrigger className="-ml-1" />
-          <Breadcrumb>
-            <BreadcrumbList>
-              <BreadcrumbItem className="hidden md:block">
-                <BreadcrumbLink href="#">Dictation</BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator className="hidden md:block" />
-              <BreadcrumbItem>
-                <BreadcrumbPage>{titleForPath(route)}</BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-          <div className="ml-auto flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleReset}
-              className="gap-1.5"
-              aria-label="Reset to defaults"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Reset</span>
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleSave}
-              disabled={!isLoaded || !hasChanges || isSaving}
-              className="gap-1.5"
-              aria-label="Save settings"
-            >
-              <Save className="h-3.5 w-3.5" />
-              {isSaving ? 'Saving...' : hasChanges ? 'Save' : 'Saved'}
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="relative"
-              aria-label="Toggle theme"
-              onClick={() => {
-                const resolved =
-                  theme === 'system'
-                    ? window.matchMedia('(prefers-color-scheme: dark)').matches
-                      ? 'dark'
-                      : 'light'
-                    : theme
-                setTheme(resolved === 'dark' ? 'light' : 'dark')
-              }}
-            >
-              <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 opacity-100 transition-transform dark:-rotate-90 dark:opacity-0" />
-              <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 opacity-0 transition-transform dark:rotate-0 dark:opacity-100" />
-              <span className="sr-only">Toggle theme</span>
-            </Button>
+      <SidebarInset className="min-h-0 overflow-hidden">
+        <MainHeader
+          route={route}
+          isLoaded={isLoaded}
+          hasChanges={hasChanges}
+          isSaving={isSaving}
+          onReset={() => void handleReset()}
+          onSave={() => void handleSave()}
+        />
+        <ScrollArea key={route} className="min-h-0 flex-1" viewportClassName="h-full w-full">
+          <div className="flex w-full min-w-0 flex-col overflow-x-hidden">
+            {(() => {
+              switch (route) {
+                case '/dashboard':
+                  return <DashboardPage onNavigate={navigate} />
+                case '/general':
+                  return <GeneralPage settings={settings} onUpdate={update} micDevices={micDevices} />
+                case '/visualizer':
+                  return <VisualizerPage settings={settings} onUpdate={update} />
+                case '/models':
+                  return <ModelsPage settings={settings} onUpdate={update} />
+                case '/workspace':
+                  return <WorkspacePage onNavigate={navigate} />
+                default:
+                  return <DashboardPage onNavigate={navigate} />
+              }
+            })()}
           </div>
-        </header>
-        <div className="flex flex-1 flex-col min-w-0 overflow-x-hidden">
-          {(() => {
-            switch (route) {
-              case '/dashboard':
-                return <DashboardPage onNavigate={navigate} />
-              case '/general':
-                return <GeneralPage settings={settings} onUpdate={update} micDevices={micDevices} />
-              case '/visualizer':
-                return <VisualizerPage settings={settings} onUpdate={update} />
-              case '/models':
-                return <ModelsPage settings={settings} onUpdate={update} />
-              default:
-                return <DashboardPage onNavigate={navigate} />
-            }
-          })()}
-        </div>
+        </ScrollArea>
       </SidebarInset>
     </SidebarProvider>
   )

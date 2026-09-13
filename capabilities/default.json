@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permissions required by the settings and dictation overlay windows.",
   "windows": ["settings", "overlay"],
-  "permissions": ["core:default", "core:window:allow-start-dragging"]
+  "permissions": ["core:default", "core:window:allow-start-dragging", "core:window:allow-minimize", "core:window:allow-maximize", "core:window:allow-unmaximize", "core:window:allow-toggle-maximize", "core:window:allow-close", "core:window:allow-is-maximized", "dialog:allow-open"]
 }

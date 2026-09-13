@@ -1,4 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { open } from '@tauri-apps/plugin-dialog';
 import {
   DEFAULT_GRADIENT_COLORS,
   DEFAULT_GRADIENT_MODE,
@@ -211,6 +213,50 @@ export async function clearHistory(): Promise<void> {
 export async function copyText(text: string): Promise<void> {
   if (!isTauri()) return;
   await invoke('copy_text', { text });
+}
+
+/** Workspace file transcription (Phase 2 bridge to `transcribe_audio_file`). */
+
+export interface FileTranscriptionResult {
+  transcript: string;
+  audio_secs: number;
+  latency_ms: number;
+  chars: number;
+}
+
+export interface TranscribeProgress {
+  job_id: string;
+  chunk: number;
+  chunks: number;
+  status: string;
+}
+
+/** Opens the native audio picker (multi-select). Empty when cancelled or in browser dev. */
+export async function pickAudioFiles(): Promise<string[]> {
+  if (!isTauri()) return [];
+  const selected = await open({
+    multiple: true,
+    directory: false,
+    filters: [{ name: 'Audio', extensions: ['wav', 'mp3', 'm4a', 'ogg'] }],
+  });
+  if (Array.isArray(selected)) return selected;
+  return typeof selected === 'string' ? [selected] : [];
+}
+
+/** Transcribes an audio file via the backend. Throws in plain browser dev. */
+export async function transcribeAudioFile(path: string): Promise<FileTranscriptionResult> {
+  if (!isTauri()) throw new Error('File transcription runs in the app, not the browser');
+  return invoke<FileTranscriptionResult>('transcribe_audio_file', { path });
+}
+
+/** Subscribes to `workspace:transcribe-progress`. No-op unlisten in browser dev. */
+export async function listenTranscribeProgress(
+  onProgress: (progress: TranscribeProgress) => void,
+): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  return listen<TranscribeProgress>('workspace:transcribe-progress', (event) => {
+    onProgress(event.payload);
+  });
 }
 
 
