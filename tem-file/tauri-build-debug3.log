@@ -1,0 +1,75 @@
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+
+> vite-app@0.0.1 build
+> tsc -b && vite build
+
+[36mvite v8.2.2 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 2747 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                0.46 kB │ gzip:   0.30 kB
+dist/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2       10.25 kB
+dist/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2        11.23 kB
+dist/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2         18.74 kB
+dist/assets/inter-greek-wght-normal-CkhJZR-_.woff2            18.99 kB
+dist/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2     25.96 kB
+dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2            48.25 kB
+dist/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2        85.06 kB
+dist/assets/index-DqGk6CIa.css                                91.38 kB │ gzip:  15.41 kB
+dist/assets/webview-CD9gxMZY.js                                3.18 kB │ gzip:   1.06 kB
+dist/assets/index-CMng9MkH.js                              1,285.45 kB │ gzip: 379.77 kB
+
+[33m[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mnode_modules/@tauri-apps/api/core.js is dynamically imported by src/components/model/stt/api-key-section.tsx, src/pages/models.tsx but also statically imported by node_modules/@tauri-apps/api/dpi.js, node_modules/@tauri-apps/api/event.js, node_modules/@tauri-apps/api/image.js, node_modules/@tauri-apps/api/webview.js, node_modules/@tauri-apps/api/window.js, ..., dynamic import will not move module into another chunk.
+[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[33m[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mnode_modules/@tauri-apps/api/event.js is dynamically imported by src/pages/models.tsx but also statically imported by node_modules/@tauri-apps/api/webview.js, node_modules/@tauri-apps/api/window.js, src/App.tsx, src/lib/tauri.ts, dynamic import will not move module into another chunk.
+[39m
+[32m✓ built in 35.71s[39m
+[33m[33m[PLUGIN_TIMINGS] [0mYour build spent 98% of 35.7s inside plugin hooks (34.8s).
+Measured inside the callback, so queue time is excluded and time the callback itself awaited is not:
+  - @tailwindcss/vite:generate:build transform (92%, 32.8s, 1 call)
+  - vite:css transform (4%, 1.3s, 1 call)
+See https://rolldown.rs/reference/InputOptions.checks#plugintimings for more details.
+[39m
+   Compiling onig v6.5.3
+   Compiling ureq v2.12.1
+   Compiling windows v0.54.0
+   Compiling esaxx-rs v0.1.10
+   Compiling tauri-plugin-fs v2.5.2
+   Compiling rfd v0.16.0
+   Compiling symphonia-codec-vorbis v0.5.5
+   Compiling symphonia-format-isomp4 v0.5.5
+   Compiling symphonia-format-ogg v0.5.5
+   Compiling symphonia-bundle-mp3 v0.5.5
+   Compiling transcribe v0.1.0 (C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\src-tauri)
+   Compiling symphonia-codec-aac v0.5.5
+   Compiling fancy-regex v0.13.0
+   Compiling windows-sys v0.52.0
+   Compiling unicode-normalization-alignments v0.1.12
+   Compiling dary_heap v0.3.9
+   Compiling serde_plain v1.0.2
+   Compiling hound v3.5.1
+   Compiling claxon v0.4.3
+   Compiling dasp_sample v0.11.0
+   Compiling unicode_categories v0.1.1
+   Compiling tokenizers v0.22.2
+   Compiling cpal v0.15.3
+   Compiling deep_filter v0.5.7-pre (https://github.com/Rikorose/DeepFilterNet#d375b2d8)
+   Compiling candle-transformers v0.8.4
+   Compiling keyring v2.3.3
+   Compiling symphonia v0.5.5
+   Compiling tauri-plugin-dialog v2.7.3
+   Compiling hf-hub v0.4.3
+   Compiling arboard v3.6.1
+   Compiling enigo v0.6.1
+   Compiling rubato v0.15.0
+   Compiling async-trait v0.1.92
+   Compiling wait-timeout v0.2.1
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5m 45s
+       Built application at: C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\src-tauri\target\debug\transcribe.exe

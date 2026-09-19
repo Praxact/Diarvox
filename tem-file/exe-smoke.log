@@ -1,0 +1,3 @@
+checking whisper provider and model ...
+whisper provider: groq  model: whisper-large-v3  key present: true
+hotkey active: HotkeyCombo { ctrl: true, alt: true, shift: false, win: false, key: None } (mode: Hold)

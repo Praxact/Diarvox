@@ -1,0 +1,338 @@
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+
+> vite-app@0.0.1 build
+> tsc -b && vite build
+
+[36mvite v8.2.2 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 2747 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                                0.46 kB │ gzip:   0.30 kB
+dist/assets/inter-vietnamese-wght-normal-CBcvBZtf.woff2       10.25 kB
+dist/assets/inter-greek-ext-wght-normal-DlzME5K_.woff2        11.23 kB
+dist/assets/inter-cyrillic-wght-normal-DqGufNeO.woff2         18.74 kB
+dist/assets/inter-greek-wght-normal-CkhJZR-_.woff2            18.99 kB
+dist/assets/inter-cyrillic-ext-wght-normal-BOeWTOD4.woff2     25.96 kB
+dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2            48.25 kB
+dist/assets/inter-latin-ext-wght-normal-DO1Apj_S.woff2        85.06 kB
+dist/assets/index-DqGk6CIa.css                                91.38 kB │ gzip:  15.41 kB
+dist/assets/webview-CD9gxMZY.js                                3.18 kB │ gzip:   1.06 kB
+dist/assets/index-CMng9MkH.js                              1,285.45 kB │ gzip: 379.77 kB
+
+[33m[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mnode_modules/@tauri-apps/api/core.js is dynamically imported by src/components/model/stt/api-key-section.tsx, src/pages/models.tsx but also statically imported by node_modules/@tauri-apps/api/dpi.js, node_modules/@tauri-apps/api/event.js, node_modules/@tauri-apps/api/image.js, node_modules/@tauri-apps/api/webview.js, node_modules/@tauri-apps/api/window.js, ..., dynamic import will not move module into another chunk.
+[39m
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[33m[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mnode_modules/@tauri-apps/api/event.js is dynamically imported by src/pages/models.tsx but also statically imported by node_modules/@tauri-apps/api/webview.js, node_modules/@tauri-apps/api/window.js, src/App.tsx, src/lib/tauri.ts, dynamic import will not move module into another chunk.
+[39m
+[32m✓ built in 25.91s[39m
+[33m[33m[PLUGIN_TIMINGS] [0mYour build spent 94% of 25.9s inside plugin hooks (24.4s).
+Measured inside the callback, so queue time is excluded and time the callback itself awaited is not:
+  - @tailwindcss/vite:generate:build transform (86%, 22.3s, 1 call)
+  - vite:css transform (6%, 1.6s, 1 call)
+See https://rolldown.rs/reference/InputOptions.checks#plugintimings for more details.
+[39m
+   Compiling tauri v2.11.5
+   Compiling tauri-plugin-fs v2.5.2
+   Compiling tauri-macros v2.6.3
+   Compiling tauri-plugin-dialog v2.7.3
+   Compiling transcribe v0.1.0 (C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\src-tauri)
+error: linking with `link.exe` failed: exit code: 1120
+  |
+  = note: "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\MSVC\\14.51.36231\\bin\\HostX64\\x64\\link.exe" "/DEF:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\deps\\rustcPUqrln\\lib.def" "/NOLOGO" "C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\deps\\rustcPUqrln\\symbols.o" "<2 object files omitted>" "C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\deps/{libtauri_plugin_dialog-0bb9733fe0e51c20,librfd-2f62537467015aa3,libtauri_plugin_fs-4fbedcc51218427a,libreqwest-83a24a3f5ec4557d,librustls_pki_types-8905badb890d0881,libzeroize-d4ddb32b48ffce68,libhyper_tls-599d1827aa513c67,libtokio_native_tls-7a1c13ef37d46d4c,libserde_urlencoded-96f987a0e1cd70fb,libmime_guess-827644be88780aa3,libunicase-f5bead980350adc1,libtower_http-2e659ecbd7da993c,libtower-3d6483f3a873bc78,libtower_layer-a442ac696f15e435,libnative_tls-738a394968dd8065,libschannel-03c813b5dd07d7bb,libhyper_util-633ddbb5c7d19b08,libwindows_registry-e38e9a6af100a499,libwindows_strings-d661acb5469aa670,libwindows_result-b8a1f989b20f21b7,libipnet-235c78ca019e7b48,libtower_service-0fa58b79dbf98331,libhyper-21ea2860e1e2c8a6,libwant-a4e73b873e854952,libtry_lock-7df11f88954c56e3,libhttparse-e9b98107fd3a467b,libh2-9180bd832d59d898,libatomic_waker-e58fb69e997844ea,libtokio_util-774f50b613b617b9,libhttp_body_util-210065834404fd81,libhttp_body-e88b6d4728823c16,libsync_wrapper-c268032b0d9a2081,libkeyring-0fc353ed12b1fb2c,libwindows_sys-aef979e7636ef79d,libarboard-e9fd4f4acdff0e43,libclipboard_win-d0a95960824cc270,liberror_code-070e4c937375a438,libimage-c6eaa6d8e4423d29,libmoxcms-eb8eb430471aafdc,libpxfm-3bd657a102ea79cd,libpng-df464c38ec04ba70,libflate2-4cfeb3574845d3b0,libminiz_oxide-1555161a817e0cdf,libfdeflate-6e083b0ee2dfac5b,libsimd_adler32-c7216d8411761186,libbyteorder_lite-d3120c4b37b52942,libwindows_sys-63f3a64c01757b0c,libwindows_targets-91e609633a557f02,libfutures_util-188b9ebc9035745c,libfutures_io-52b0d42a7744d3ca,libslab-3b5b276221224ea0,libfutures_channel-c3686b9942f41037,libfutures_sink-2427a3c4f52390e0,libfutures_task-20866e7ada036591,libfutures_core-ddfd878f221bd91a,libsymphonia-b603617c0a0cf167,libsymphonia_format_riff-e383452fbd2ff30d,libsymphonia_format_ogg-c9f5ad1706cde332,libsymphonia_format_isomp4-2064eecd69f2c8a3,libsymphonia_codec_vorbis-b204f5457eaef13e,libsymphonia_utils_xiph-8c5364e8c5829d47,libsymphonia_metadata-f610d20b8ff3976f,libencoding_rs-a66fc1a9a59c0331,libsymphonia_codec_aac-967fc4f5748df2fb,libsymphonia_bundle_mp3-3bce6724b9d5a11c,libsymphonia_core-8b95de50b38339a7,liblazy_static-67d9e817d5b0fab9,libarrayvec-1d1abf93579058dd,libwait_timeout-cab67f282865cbce,libenigo-0f8cd276d513ba47,librubato-690d4ba88251e0d6,libhound-9569499710570ae8,libtokenizers-82d23190d0559bed,libesaxx_rs-8b7ef4018e5fdacc,libunicode_normalization_alignments-0b98788e3e548051,libspm_precompiled-d62861d086e29b66,libbase64-e5099b80d476c961,libnom-3b3816f29b571b60,libunicode_categories-77f0a710318ca33a,libdary_heap-5c87fe73c17d39a7,libcompact_str-4f3825f6188fe5d0,libryu-dbf6190eee92fcf2,libstatic_assertions-46af79f1c2e3c613,libcastaway-47737caee2f8a11b,libmonostate-a28b9506a42e74fa,libmacro_rules_attribute-fe621b5cd2157e8a,libindicatif-bf2ec649d3068062,libportable_atomic-feba96d77e629395,libunit_prefix-d498cfb340f95d0c,libconsole-c5ef56b89a4fd1d1,libencode_unicode-94fc7707c5c06fed,libunicode_width-7b15a1267347f8cf,librayon_cond-eea35eb53cd28ae0,libitertools-e98de499204760cb,libonig-2faf075a2656d1fd,libonig_sys-9ca1775d18b0670b,libahash-75f78dd2e5c95ff6,libderive_builder-e3ca5c290b147bd8,libcandle_transformers-43e7427b1c69ba05,libserde_plain-35f6525227fe0767,libfancy_regex-2cdfddbe07bb00d2,libbit_set-88395b1c7f5d37de,libbit_vec-af12633495efadef,libcandle_nn-b1db9645a7781789,libcandle_core-88606b0f9b1ff8f5,libzip-a2f0d0b318961dc4,libnum_enum-8d88636aad9d121d,libcrc32fast-9dc010350dc8f644,libug-d76cdf9ec27fa525,libnum_cpus-a5ae568d71de0fe8,libmemmap2-4268850937ba7096,libnum-01c70f88fca09ded,libnum_iter-2f0dfc55466ce7a1,libnum_rational-8618da09755ac5f0,libnum_bigint-39d02f79c9a72172,libnum_integer-a2b54dc8d61f298d,libtracing-003694be5664bac2,libtracing_core-f6b6c555cade4559,libgemm-2e14820abe9fcfe2,libgemm_c32-b381422000df95c8,libgemm_c64-69bd14315d41e47f,libgemm_f64-21ce3dedbba5b6be,libgemm_f16-82fb8bbe235f03b6,libgemm_f32-d36beecb6fe26654,libgemm_common-69934646d158b9e6,libpulp-412fda802921554b,libdyn_stack-ee435dc9a71d46e9,libraw_cpuid-46cd25e36c1fc258,liblibloading-41c21482d83ce67f,libyoke-90ae6aa2c6a571ba,libsafetensors-a99191a45a32db69,libgemm-21b54df675408532,libgemm_c32-836a578e9e7c2e68,libgemm_c64-d0db253dd8cff10b,libgemm_f64-72fbc53bee1b6894,libgemm_f16-e98f67d91652cd25,libgemm_f32-3d24ab1beb1964a3,libgemm_common-912a1ab794baec94,libpulp-ea25d6632e85ed25,libnum_complex-51cbb6433be4fbd1,libdyn_stack-2e3e04b1a5641dda,libreborrow-e28d6c2d90fa20c4,libraw_cpuid-a0713ebfc0d2f6c0,libbitflags-0522aa877049de03,librayon-c4465ae965cd8934,librayon_core-284f80adbd95e1fd,libcrossbeam_deque-5e1d76504382a57e,libcrossbeam_epoch-35ea268d046e348f,libeither-30a30966f3a70352,libhalf-73c5c934ba2c4e81,librand_distr-7ad46e8906f617f7,librand-acb71d8e45dfdf0d,librand_chacha-771c9fd005784134,libppv_lite86-cbce4ab2f9f9f16d,librand_core-990a4a98dadff5a5,libnum_traits-187e0cc1402b1f9a,libzerocopy-30adebe6adf880df,libbytemuck-f444d005d8f991d2,libtauri-c92b28b6816e7ab1,libdirs-7faf723803731ecf,libdirs_sys-cd1eb1762f7b4ba6,liboption_ext-13f7c0e25123dd05,libwindow_vibrancy-078f9d2a456b0902,libwindows_sys-da371ff2601c9492,libmime-97e882cd18848873,libgetrandom-3da9c61e361fb4c7,libtauri_runtime_wry-a4a0bd40760620dd,libsoftbuffer-000f00670c976fa0,libwry-1da14268d88ebd4b,libtao-6a34a7692cde806e,libwindows_version-aaf955acdc575aae,libparking_lot-7eb36d0be5ccba1d,libparking_lot_core-5355b459ba563731,libcfg_if-c35cbb9f2f8e7f28,liblock_api-f2badd6d0df1cfe3,libscopeguard-53066ffb80d737c4,liblog-a0e4f3abd14dfcce,libtray_icon-a5337cbfb52c56f3,libmuda-bb83018074ea62e1,libkeyboard_types-0040992a1597e35c,libbitflags-2274386295c264f4,libunicode_segmentation-4c2ff67449c46a72,libonce_cell-7fe8d1e5e46ac205,libcrossbeam_channel-fe6ce38f5950e4cb,libcrossbeam_utils-d104bc53cfdb8b15,libtokio-1232d279e6776a82,libsocket2-ecb3315cba21b046,libmio-f74a2aaffeb41732,libpin_project_lite-95ea8907aa6dc3cf,libtauri_runtime-1f7608ba23071dc5,libwebview2_com-c161df4e3e7eb09d,libwebview2_com_sys-bee7de91a1b70523,libcookie-b079a59ace5c9ee6,libwindows-c0b334332c693fb2,libwindows_core-0caa4a9bfb9a9ee8,libwindows_strings-e7f36c72df150e79,libwindows_result-ac1a86868883e573,libwindows_link-263be73427b67057,libdpi-4f7ff46a9b5b7863,libserialize_to_javascript-905f00490f119869,libraw_window_handle-ef6eb08858799bd3,libtauri_utils-ed6f13305b9ab28d,libdunce-06bc100198ff2b9a,libinfer-b1ddddb222ac2dde,libcfb-cc8b99e3307dfecf,libfnv-02c2183a4d3bb35b,libbyteorder-b72956fd56ecd29c,libuuid-49e5d6147b5f5897,libbrotli-df9d6230d0113a9a,libbrotli_decompressor-75ff132919c06e01,liballoc_stdlib-4681a03b2180383c,liballoc_no_stdlib-2b75ad5c58e35a2d,liburlpattern-1611026e1b043102,libunic_ucd_ident-ae603a58a140b167,libunic_ucd_version-e92097471766ca2e,libunic_common-a7c8838610d2fab5,libunic_char_property-210bf9a28627ae70,libunic_char_range-22746fdc6cf84e2e,libregex-a63ef7869ed163fa,libregex_automata-29c6de7b13f3bfef,libaho_corasick-4811b2c57476a95f,libregex_syntax-a9f093a770239088,libglob-bc7f267e256e8a33,libwalkdir-a82d2fb30add12e8,libsame_file-0628f46df43d7fb8,libwinapi_util-28053635aaeca19a,libwindows_sys-affbc277c6fbd8b3,libwindows_link-33cd0fc01dcba696,libctor-1a525be3f2fd48e4,libplist-53159924a3f95d35,libtime-f21cb9de2d22ec96,libpowerfmt-72573ba90e9ee248,libnum_conv-0af0dde96b26d8ab,libderanged-effae3eb1d04b36d,libtime_core-9f61e37debe91968,libquick_xml-99a236261ebe87bd,libbase64-4b502f797e23576b,libindexmap-877e96c2cd021eb6,libequivalent-3e77470d2cb2fac5,libhashbrown-b393175710f03628,libjson_patch-a6add3c2a185d020,libthiserror-334d6501fea8872a,libjsonptr-3492c5f4c5cd7bc0,libserde_with-878f1abfd2bea5d5,libserde_json-f4db0046dc662885,libmemchr-3bab2fd2659d2358,libzmij-d7e67ed6d77d4aa5,libhttp-b3fc258e9a6e2ee4,libitoa-fc0ebeba262b7c3b,libbytes-a5ed8a2e0ca59cf1,libphf-a4f57f0596597c4a,libphf_shared-5196411bf92ec9ca,libsiphasher-cfaa9001dc21b689,libtoml-96c56c9e1b791367,libtoml_writer-096ac4f6ed506fb2,libtoml_parser-9bf4b61fd3083e8b,libwinnow-01ce67c598756a24,libserde_spanned-3c2c542952569c64,libtoml_datetime-7c7eac4e3f1725c2,libserde_untagged-dd7574d5914cb303,liberased_serde-4a86ba06d4fd9aec,libtypeid-bf6ebcc92d370c45,liburl-ebf03eab5c43510a,libidna-a17c753af5e3e93e,libidna_adapter-f9d13044ae7dc330,libicu_properties-d7f93554d52172e8,libicu_properties_data-a25ca24b615dfdfb,libicu_normalizer-1836f82bc33aec1a,libsmallvec-740c800bcf9c3010,libicu_normalizer_data-a996765c5c5f1ca8,libicu_collections-2f3db96fcd1d58bd,libutf8_iter-18d5956c6fefa5c0,libpotential_utf-ffec6eaaa3316539,libicu_provider-a86dba2e898fc402,libicu_locale_core-59cb944d7bc022c7,libtinystr-22576e4ca32b49bb,liblitemap-89b01a892f1fb4a3,libwriteable-dfa9478c8b64572f,libzerovec-6909a85c58ccb3be,libzerotrie-75b209f010131a1b,libyoke-9bed2d5a78fa317e,libstable_deref_trait-96748082e14e8127,libzerofrom-9f31cfbf7cff14f4,libform_urlencoded-01c06c9f88da33a8,libpercent_encoding-57291b9a60f9f74d,libthiserror-9af1bd4437d3d17e,libsemver-42476a5c56a4a365,libserde-b9b662884ace3fb5,libserde_core-3c5c8e043e008582,libcpal-4138ab3a567d94cf,libdasp_sample-c29c268d3dbdafe0,libwindows-027c1579f163d98a,libwindows_core-30196c39d9ee0187,libwindows_result-093e0f26c8a7e2dc,libwindows_targets-970275cde450e15c,libanyhow-127b2d9390ae0b22}.rlib" "<sysroot>\\lib\\rustlib\\x86_64-pc-windows-msvc\\lib/{libstd-*,libpanic_unwind-*,libcfg_if-*,libwindows_link-*,librustc_demangle-*,libstd_detect-*,libhashbrown-*,librustc_std_workspace_alloc-*,libunwind-*,librustc_std_workspace_core-*,liballoc-*,libcore-*,libcompiler_builtins-*}.rlib" "C:\\Users\\Administrator\\.cargo\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\windows_x86_64_msvc-0.52.6\\lib\\windows.0.52.0.lib" "kernel32.lib" "user32.lib" "shell32.lib" "gdi32.lib" "advapi32.lib" "C:\\Users\\Administrator\\.cargo\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\windows_x86_64_msvc-0.53.1\\lib\\windows.0.53.0.lib" "C:\\Users\\Administrator\\.cargo\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\windows_x86_64_msvc-0.52.6\\lib\\windows.0.52.0.lib" "advapi32.lib" "C:\\Users\\Administrator\\.cargo\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\windows_x86_64_msvc-0.52.6\\lib\\windows.0.52.0.lib" "C:\\Users\\Administrator\\.cargo\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\windows_x86_64_msvc-0.52.6\\lib\\windows.0.52.0.lib" "C:\\Users\\Administrator\\.cargo\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\windows_x86_64_msvc-0.52.6\\lib\\windows.0.52.0.lib" "kernel32.lib" "kernel32.lib" "kernel32.lib" "ntdll.lib" "userenv.lib" "ws2_32.lib" "dbghelp.lib" "/defaultlib:msvcrt" "/NXCOMPAT" "/LIBPATH:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\build\\transcribe-cd41764d8b79d1a4\\out" "/LIBPATH:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\build\\tract-linalg-1d68d21cedcc68f2\\out" "/LIBPATH:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\build\\ring-3a71b0f191eac9e3\\out" "/LIBPATH:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\build\\webview2-com-sys-4baa58b4194e7c74\\out\\x64" "/LIBPATH:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\build\\esaxx-rs-7a5d9355c6eee204\\out" "/LIBPATH:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\build\\onig_sys-9afcb2a321434eee\\out" "/LIBPATH:C:\\Users\\Administrator\\.cargo\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\windows_x86_64_msvc-0.53.1\\lib" "/LIBPATH:C:\\Users\\Administrator\\.cargo\\registry\\src\\index.crates.io-1949cf8c6b5b557f\\windows_x86_64_msvc-0.52.6\\lib" "/LIBPATH:C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\MSVC\\14.51.36231\\atlmfc\\lib\\x64" "/OUT:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\deps\\transcribe_lib.dll" "/OPT:REF,NOICF" "/DLL" "/IMPLIB:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\deps\\transcribe_lib.dll.lib" "/DEBUG" "/PDBALTPATH:%_PDB%" "/NATVIS:<sysroot>\\lib\\rustlib\\etc\\intrinsic.natvis" "/NATVIS:<sysroot>\\lib\\rustlib\\etc\\liballoc.natvis" "/NATVIS:<sysroot>\\lib\\rustlib\\etc\\libcore.natvis" "/NATVIS:<sysroot>\\lib\\rustlib\\etc\\libstd.natvis" "/NATVIS:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\deps\\rustcPUqrln\\transcribe_lib-0.natvis" "/NATVIS:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\deps\\rustcPUqrln\\transcribe_lib-1.natvis" "/NATVIS:C:\\Users\\Administrator\\Desktop\\AI Folder\\.project-hub\\transcribe\\src-tauri\\target\\debug\\deps\\rustcPUqrln\\transcribe_lib-2.natvis" "/NODEFAULTLIB:LIBCMT" "/NODEFAULTLIB:libvcruntimed.lib" "/NODEFAULTLIB:vcruntime.lib" "/NODEFAULTLIB:vcruntimed.lib" "/NODEFAULTLIB:libcmtd.lib" "/NODEFAULTLIB:msvcrt.lib" "/NODEFAULTLIB:msvcrtd.lib" "/NODEFAULTLIB:libucrt.lib" "/NODEFAULTLIB:libucrtd.lib" "/DEFAULTLIB:libcmt.lib" "/DEFAULTLIB:libvcruntime.lib" "/DEFAULTLIB:ucrt.lib"
+  = note: some arguments are omitted. use `--verbose` to show all linker arguments
+  = note:    Creating library C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\src-tauri\target\debug\deps\transcribe_lib.dll.lib and object C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\src-tauri\target\debug\deps\transcribe_lib.dll.exp
+          libwindows_core-30196c39d9ee0187.rlib(windows_core-30196c39d9ee0187.windows_core.50b01c24f256a4a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libstd-ad7efb1bc85901be.rlib(std-ad7efb1bc85901be.std.fc79cc53f84b73ec-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          liburl-ebf03eab5c43510a.rlib(url-ebf03eab5c43510a.url.e7b1e189cafe0866-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libidna-a17c753af5e3e93e.rlib(idna-a17c753af5e3e93e.idna.a75ec4cd482b4280-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libicu_normalizer-1836f82bc33aec1a.rlib(icu_normalizer-1836f82bc33aec1a.icu_normalizer.d71de26c788e22d5-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libwindows-027c1579f163d98a.rlib(windows-027c1579f163d98a.windows.e34a731dc6e4e13f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libmemchr-3bab2fd2659d2358.rlib(memchr-3bab2fd2659d2358.memchr.201421e5d70da3ee-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtoml-96c56c9e1b791367.rlib(toml-96c56c9e1b791367.toml.e552e93c8e5663cf-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtoml_parser-9bf4b61fd3083e8b.rlib(toml_parser-9bf4b61fd3083e8b.toml_parser.3f5bdb95fffbcb-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtoml_datetime-7c7eac4e3f1725c2.rlib(toml_datetime-7c7eac4e3f1725c2.toml_datetime.35329fc5717f3f61-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libglob-bc7f267e256e8a33.rlib(glob-bc7f267e256e8a33.glob.9c107a824c161435-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libwalkdir-a82d2fb30add12e8.rlib(walkdir-a82d2fb30add12e8.walkdir.b565f842b8843b43-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libwindows_sys-affbc277c6fbd8b3.rlib(windows_sys-affbc277c6fbd8b3.windows_sys.2170214ddef66c42-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtime-f21cb9de2d22ec96.rlib(time-f21cb9de2d22ec96.time.ec652f71ba5edb29-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          liburlpattern-1611026e1b043102.rlib(urlpattern-1611026e1b043102.urlpattern.6c8b9ccae660300-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libregex_automata-29c6de7b13f3bfef.rlib(regex_automata-29c6de7b13f3bfef.regex_automata.4c5a17bbc6f1a86e-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libaho_corasick-4811b2c57476a95f.rlib(aho_corasick-4811b2c57476a95f.aho_corasick.10b76f6119bc57c2-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libregex_syntax-a9f093a770239088.rlib(regex_syntax-a9f093a770239088.regex_syntax.e673cbd4012a0eb8-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libinfer-b1ddddb222ac2dde.rlib(infer-b1ddddb222ac2dde.infer.ee0c3f3de2994761-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libcfb-cc8b99e3307dfecf.rlib(cfb-cc8b99e3307dfecf.cfb.32bd15a562fe69f1-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libbrotli-df9d6230d0113a9a.rlib(brotli-df9d6230d0113a9a.brotli.54120be30fce44a3-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libbrotli_decompressor-75ff132919c06e01.rlib(brotli_decompressor-75ff132919c06e01.brotli_decompressor.d6b511b357476e75-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtauri_runtime-1f7608ba23071dc5.rlib(tauri_runtime-1f7608ba23071dc5.tauri_runtime.afce6c8e2d105200-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libwindows-c0b334332c693fb2.rlib(windows-c0b334332c693fb2.windows.4fd8c714d281be90-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libwindows_core-0caa4a9bfb9a9ee8.rlib(windows_core-0caa4a9bfb9a9ee8.windows_core.cb2a462f331de771-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtauri_utils-ed6f13305b9ab28d.rlib(tauri_utils-ed6f13305b9ab28d.tauri_utils.5398c697c00d3ef0-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtray_icon-a5337cbfb52c56f3.rlib(tray_icon-a5337cbfb52c56f3.tray_icon.8bef1b031a656dde-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libkeyboard_types-0040992a1597e35c.rlib(keyboard_types-0040992a1597e35c.keyboard_types.2244b2d12f15e669-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtokio-1232d279e6776a82.rlib(tokio-1232d279e6776a82.tokio.71bb00b52e11276-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libmio-f74a2aaffeb41732.rlib(mio-f74a2aaffeb41732.mio.2dd66854fb5ccaf-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          librand_chacha-771c9fd005784134.rlib(rand_chacha-771c9fd005784134.rand_chacha.1c1eddd96db65db1-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtauri-c92b28b6816e7ab1.rlib(tauri-c92b28b6816e7ab1.tauri.cbe08b0b072d9584-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtauri_runtime_wry-a4a0bd40760620dd.rlib(tauri_runtime_wry-a4a0bd40760620dd.tauri_runtime_wry.adb1e1fbdb4276f0-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtao-6a34a7692cde806e.rlib(tao-6a34a7692cde806e.tao.40dca2d1cb091a11-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libgemm_f64-72fbc53bee1b6894.rlib(gemm_f64-72fbc53bee1b6894.gemm_f64.10164b541a3dd974-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libgemm_f16-e98f67d91652cd25.rlib(gemm_f16-e98f67d91652cd25.gemm_f16.20d962f36fad461a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libgemm_f32-3d24ab1beb1964a3.rlib(gemm_f32-3d24ab1beb1964a3.gemm_f32.c7433a0025a33c8a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libcrossbeam_epoch-35ea268d046e348f.rlib(crossbeam_epoch-35ea268d046e348f.crossbeam_epoch.7188bc12828293dd-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          liblibloading-41c21482d83ce67f.rlib(libloading-41c21482d83ce67f.libloading.8ed5edee5bb240ad-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libsafetensors-a99191a45a32db69.rlib(safetensors-a99191a45a32db69.safetensors.510bad90c5ed3e5-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libgemm_c32-836a578e9e7c2e68.rlib(gemm_c32-836a578e9e7c2e68.gemm_c32.67e1e206c4834e33-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libgemm_c64-d0db253dd8cff10b.rlib(gemm_c64-d0db253dd8cff10b.gemm_c64.100014c48a55f778-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libgemm_c64-69bd14315d41e47f.rlib(gemm_c64-69bd14315d41e47f.gemm_c64.33da7b758a8c07a2-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libgemm_f64-21ce3dedbba5b6be.rlib(gemm_f64-21ce3dedbba5b6be.gemm_f64.6df56ba64ee70742-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libgemm_f16-82fb8bbe235f03b6.rlib(gemm_f16-82fb8bbe235f03b6.gemm_f16.fe430425eefb8c52-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libgemm_f32-d36beecb6fe26654.rlib(gemm_f32-d36beecb6fe26654.gemm_f32.f4ef52ae822eddb-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libzip-a2f0d0b318961dc4.rlib(zip-a2f0d0b318961dc4.zip.39334235d70b3d67-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libcrc32fast-9dc010350dc8f644.rlib(crc32fast-9dc010350dc8f644.crc32fast.3d86c6dea35e16c7-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libug-d76cdf9ec27fa525.rlib(ug-d76cdf9ec27fa525.ug.79d45d5150caba5f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libgemm_c32-b381422000df95c8.rlib(gemm_c32-b381422000df95c8.gemm_c32.47af5622da633476-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libcandle_transformers-43e7427b1c69ba05.rlib(candle_transformers-43e7427b1c69ba05.candle_transformers.db0a36c65a6b14ce-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libfancy_regex-2cdfddbe07bb00d2.rlib(fancy_regex-2cdfddbe07bb00d2.fancy_regex.12c2f7b40b8a4a58-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libcandle_nn-b1db9645a7781789.rlib(candle_nn-b1db9645a7781789.candle_nn.68c4d2e58e95e56-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libcandle_core-88606b0f9b1ff8f5.rlib(candle_core-88606b0f9b1ff8f5.candle_core.e015f39e9a56ff5a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libsymphonia_core-8b95de50b38339a7.rlib(symphonia_core-8b95de50b38339a7.symphonia_core.563abc771d1c5155-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libtokenizers-82d23190d0559bed.rlib(tokenizers-82d23190d0559bed.tokenizers.6d9a107f8b9af89e-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regexec.o) : error LNK2001: unresolved external symbol __chkstk
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regcomp.o) : error LNK2001: unresolved external symbol __chkstk
+          libsymphonia_codec_vorbis-b204f5457eaef13e.rlib(symphonia_codec_vorbis-b204f5457eaef13e.symphonia_codec_vorbis.8a836617d8d8ea26-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libencoding_rs-a66fc1a9a59c0331.rlib(encoding_rs-a66fc1a9a59c0331.encoding_rs.de315d9695b1c5cd-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libsymphonia_codec_aac-967fc4f5748df2fb.rlib(symphonia_codec_aac-967fc4f5748df2fb.symphonia_codec_aac.77106f27082e78c0-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libsymphonia_bundle_mp3-3bce6724b9d5a11c.rlib(symphonia_bundle_mp3-3bce6724b9d5a11c.symphonia_bundle_mp3.308c76f05ab37c4-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libminiz_oxide-1555161a817e0cdf.rlib(miniz_oxide-1555161a817e0cdf.miniz_oxide.24cab123b8c70d79-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libfdeflate-6e083b0ee2dfac5b.rlib(fdeflate-6e083b0ee2dfac5b.fdeflate.7e0998047dc7ed1e-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libsymphonia_format_ogg-c9f5ad1706cde332.rlib(symphonia_format_ogg-c9f5ad1706cde332.symphonia_format_ogg.cfac4ac33f9de55-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libsymphonia_format_isomp4-2064eecd69f2c8a3.rlib(symphonia_format_isomp4-2064eecd69f2c8a3.symphonia_format_isomp4.dd249e42cd993f2f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libmoxcms-eb8eb430471aafdc.rlib(moxcms-eb8eb430471aafdc.moxcms.91977f7c612751f0-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libpxfm-3bd657a102ea79cd.rlib(pxfm-3bd657a102ea79cd.pxfm.51d40430ff72d686-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libpng-df464c38ec04ba70.rlib(png-df464c38ec04ba70.png.33ac0f3ddb6ee88-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libflate2-4cfeb3574845d3b0.rlib(flate2-4cfeb3574845d3b0.flate2.2b199a8eb2946e64-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libhyper-21ea2860e1e2c8a6.rlib(hyper-21ea2860e1e2c8a6.hyper.1dd69e17e8ae2f53-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libh2-9180bd832d59d898.rlib(h2-9180bd832d59d898.h2.9976d4169cb818fc-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libarboard-e9fd4f4acdff0e43.rlib(arboard-e9fd4f4acdff0e43.arboard.4bddff7b532ce628-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libimage-c6eaa6d8e4423d29.rlib(image-c6eaa6d8e4423d29.image.d12a60fd932a9eba-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          transcribe_lib.transcribe_lib.d77c830979111c08-cgu.0.rcgu.o : error LNK2001: unresolved external symbol __chkstk
+          libtauri_plugin_fs-4fbedcc51218427a.rlib(tauri_plugin_fs-4fbedcc51218427a.tauri_plugin_fs.eb088a713d2f0e59-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libreqwest-83a24a3f5ec4557d.rlib(reqwest-83a24a3f5ec4557d.reqwest.afc53fa28cbec58a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libipnet-235c78ca019e7b48.rlib(ipnet-235c78ca019e7b48.ipnet.3a5054b6f793332f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol __chkstk
+          libvcruntime.lib(frame.obj) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libvcruntime.lib(ehhelpers.obj) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libvcruntime.lib(undname.obj) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libcpmt.lib(xthrow.obj) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libmuda-bb83018074ea62e1.rlib(muda-bb83018074ea62e1.muda.660f9be843f4474b-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libtokio-1232d279e6776a82.rlib(tokio-1232d279e6776a82.tokio.71bb00b52e11276-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libstd-ad7efb1bc85901be.rlib(std-ad7efb1bc85901be.std.fc79cc53f84b73ec-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libpanic_unwind-f714b742ea2703a4.rlib(panic_unwind-f714b742ea2703a4.panic_unwind.6095382037629918-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          librayon_core-284f80adbd95e1fd.rlib(rayon_core-284f80adbd95e1fd.rayon_core.f7f4b3f2fe130a9e-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libtauri-c92b28b6816e7ab1.rlib(tauri-c92b28b6816e7ab1.tauri.cbe08b0b072d9584-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libsoftbuffer-000f00670c976fa0.rlib(softbuffer-000f00670c976fa0.softbuffer.17f8b778642f6f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libtao-6a34a7692cde806e.rlib(tao-6a34a7692cde806e.tao.40dca2d1cb091a11-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libcandle_nn-b1db9645a7781789.rlib(candle_nn-b1db9645a7781789.candle_nn.68c4d2e58e95e56-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libcandle_core-88606b0f9b1ff8f5.rlib(candle_core-88606b0f9b1ff8f5.candle_core.e015f39e9a56ff5a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libgemm_common-69934646d158b9e6.rlib(gemm_common-69934646d158b9e6.gemm_common.71c248d1ac9b64d4-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libgemm_common-912a1ab794baec94.rlib(gemm_common-912a1ab794baec94.gemm_common.4ca419650e44fc2a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libtokenizers-82d23190d0559bed.rlib(tokenizers-82d23190d0559bed.tokenizers.6d9a107f8b9af89e-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libesaxx_rs-8b7ef4018e5fdacc.rlib(0602fb52cb66f316-esaxx.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libindicatif-bf2ec649d3068062.rlib(indicatif-bf2ec649d3068062.indicatif.49676e01fca1d7a5-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libcandle_transformers-43e7427b1c69ba05.rlib(candle_transformers-43e7427b1c69ba05.candle_transformers.db0a36c65a6b14ce-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          transcribe_lib.transcribe_lib.d77c830979111c08-cgu.0.rcgu.o : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          librfd-2f62537467015aa3.rlib(rfd-2f62537467015aa3.rfd.3784e7c5cf14c93d-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libreqwest-83a24a3f5ec4557d.rlib(reqwest-83a24a3f5ec4557d.reqwest.afc53fa28cbec58a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libhyper_util-633ddbb5c7d19b08.rlib(hyper_util-633ddbb5c7d19b08.hyper_util.50207be70bf85b9d-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol "const type_info::`vftable'" (??_7type_info@@6B@)
+          libcompiler_builtins-ce654cf527ce7df8.rlib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.168.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libvcruntime.lib(undname.obj) : error LNK2001: unresolved external symbol _fltused
+          libcompiler_builtins-ce654cf527ce7df8.rlib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.130.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcompiler_builtins-ce654cf527ce7df8.rlib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.132.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcompiler_builtins-ce654cf527ce7df8.rlib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.153.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcompiler_builtins-ce654cf527ce7df8.rlib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.173.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcompiler_builtins-ce654cf527ce7df8.rlib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.228.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcompiler_builtins-ce654cf527ce7df8.rlib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.171.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcompiler_builtins-ce654cf527ce7df8.rlib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.226.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcompiler_builtins-ce654cf527ce7df8.rlib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.227.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libwindows-027c1579f163d98a.rlib(windows-027c1579f163d98a.windows.e34a731dc6e4e13f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libwindows_core-30196c39d9ee0187.rlib(windows_core-30196c39d9ee0187.windows_core.50b01c24f256a4a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcore-cf5ef8f9edb2b6bd.rlib(core-cf5ef8f9edb2b6bd.core.3b42104b74debb2e-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcompiler_builtins-ce654cf527ce7df8.rlib(compiler_builtins-ce654cf527ce7df8.compiler_builtins.decb7eba871ccee5-cgu.165.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libzerovec-6909a85c58ccb3be.rlib(zerovec-6909a85c58ccb3be.zerovec.bbd833f457029eb-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libserde-b9b662884ace3fb5.rlib(serde-b9b662884ace3fb5.serde.985ee55c85b2af6b-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libserde_core-3c5c8e043e008582.rlib(serde_core-3c5c8e043e008582.serde_core.d7a59d4c018ceb20-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcpal-4138ab3a567d94cf.rlib(cpal-4138ab3a567d94cf.cpal.9a81b8416e5772dd-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libzmij-d7e67ed6d77d4aa5.rlib(zmij-d7e67ed6d77d4aa5.zmij.b803158e0afe7624-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtoml-96c56c9e1b791367.rlib(toml-96c56c9e1b791367.toml.e552e93c8e5663cf-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libserde_untagged-dd7574d5914cb303.rlib(serde_untagged-dd7574d5914cb303.serde_untagged.f2554ec9ca72f753-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          liberased_serde-4a86ba06d4fd9aec.rlib(erased_serde-4a86ba06d4fd9aec.erased_serde.49c0f7ecced63a35-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtime-f21cb9de2d22ec96.rlib(time-f21cb9de2d22ec96.time.ec652f71ba5edb29-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libjson_patch-a6add3c2a185d020.rlib(json_patch-a6add3c2a185d020.json_patch.a9bc358d681fdfa-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libserde_with-878f1abfd2bea5d5.rlib(serde_with-878f1abfd2bea5d5.serde_with.3c0ff7b48fe3c786-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libserde_json-f4db0046dc662885.rlib(serde_json-f4db0046dc662885.serde_json.6ba5c63c0819ac4f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libdpi-4f7ff46a9b5b7863.rlib(dpi-4f7ff46a9b5b7863.dpi.28147363ac9d5000-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtauri_utils-ed6f13305b9ab28d.rlib(tauri_utils-ed6f13305b9ab28d.tauri_utils.5398c697c00d3ef0-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libbrotli-df9d6230d0113a9a.rlib(brotli-df9d6230d0113a9a.brotli.54120be30fce44a3-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libplist-53159924a3f95d35.rlib(plist-53159924a3f95d35.plist.e3ffa6ca3028ac63-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtokio-1232d279e6776a82.rlib(tokio-1232d279e6776a82.tokio.71bb00b52e11276-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtauri_runtime-1f7608ba23071dc5.rlib(tauri_runtime-1f7608ba23071dc5.tauri_runtime.afce6c8e2d105200-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libwebview2_com_sys-bee7de91a1b70523.rlib(webview2_com_sys-bee7de91a1b70523.webview2_com_sys.f5db5231b779473-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libwindows-c0b334332c693fb2.rlib(windows-c0b334332c693fb2.windows.4fd8c714d281be90-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libwry-1da14268d88ebd4b.rlib(wry-1da14268d88ebd4b.wry.8c98379188ecb36c-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtao-6a34a7692cde806e.rlib(tao-6a34a7692cde806e.tao.40dca2d1cb091a11-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtray_icon-a5337cbfb52c56f3.rlib(tray_icon-a5337cbfb52c56f3.tray_icon.8bef1b031a656dde-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libmuda-bb83018074ea62e1.rlib(muda-bb83018074ea62e1.muda.660f9be843f4474b-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          librand-acb71d8e45dfdf0d.rlib(rand-acb71d8e45dfdf0d.rand.7693f198ccb3776d-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libnum_traits-187e0cc1402b1f9a.rlib(num_traits-187e0cc1402b1f9a.num_traits.9764e424f19cd4b4-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtauri-c92b28b6816e7ab1.rlib(tauri-c92b28b6816e7ab1.tauri.cbe08b0b072d9584-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtauri_runtime_wry-a4a0bd40760620dd.rlib(tauri_runtime_wry-a4a0bd40760620dd.tauri_runtime_wry.adb1e1fbdb4276f0-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libgemm_f32-3d24ab1beb1964a3.rlib(gemm_f32-3d24ab1beb1964a3.gemm_f32.c7433a0025a33c8a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libpulp-ea25d6632e85ed25.rlib(pulp-ea25d6632e85ed25.pulp.b31f69c663945da2-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libhalf-73c5c934ba2c4e81.rlib(half-73c5c934ba2c4e81.half.e176509a3ab651ca-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          librand_distr-7ad46e8906f617f7.rlib(rand_distr-7ad46e8906f617f7.rand_distr.c94b843f5ca78af3-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libgemm_c32-836a578e9e7c2e68.rlib(gemm_c32-836a578e9e7c2e68.gemm_c32.67e1e206c4834e33-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libgemm_c64-d0db253dd8cff10b.rlib(gemm_c64-d0db253dd8cff10b.gemm_c64.100014c48a55f778-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libgemm_f64-72fbc53bee1b6894.rlib(gemm_f64-72fbc53bee1b6894.gemm_f64.10164b541a3dd974-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libgemm_f16-e98f67d91652cd25.rlib(gemm_f16-e98f67d91652cd25.gemm_f16.20d962f36fad461a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libgemm_f64-21ce3dedbba5b6be.rlib(gemm_f64-21ce3dedbba5b6be.gemm_f64.6df56ba64ee70742-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libgemm_f16-82fb8bbe235f03b6.rlib(gemm_f16-82fb8bbe235f03b6.gemm_f16.fe430425eefb8c52-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libgemm_f32-d36beecb6fe26654.rlib(gemm_f32-d36beecb6fe26654.gemm_f32.f4ef52ae822eddb-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libsafetensors-a99191a45a32db69.rlib(safetensors-a99191a45a32db69.safetensors.510bad90c5ed3e5-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libnum_integer-a2b54dc8d61f298d.rlib(num_integer-a2b54dc8d61f298d.num_integer.7db9d25d382fd563-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtracing_core-f6b6c555cade4559.rlib(tracing_core-f6b6c555cade4559.tracing_core.5ebfcaff04716577-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libgemm_c32-b381422000df95c8.rlib(gemm_c32-b381422000df95c8.gemm_c32.47af5622da633476-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libgemm_c64-69bd14315d41e47f.rlib(gemm_c64-69bd14315d41e47f.gemm_c64.33da7b758a8c07a2-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcandle_core-88606b0f9b1ff8f5.rlib(candle_core-88606b0f9b1ff8f5.candle_core.e015f39e9a56ff5a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libug-d76cdf9ec27fa525.rlib(ug-d76cdf9ec27fa525.ug.79d45d5150caba5f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libnum_rational-8618da09755ac5f0.rlib(num_rational-8618da09755ac5f0.num_rational.744b97d3f402d415-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libnum_bigint-39d02f79c9a72172.rlib(num_bigint-39d02f79c9a72172.num_bigint.59e1b6a1bf277e54-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libunit_prefix-d498cfb340f95d0c.rlib(unit_prefix-d498cfb340f95d0c.unit_prefix.a4431cedc3b90d0f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcandle_transformers-43e7427b1c69ba05.rlib(candle_transformers-43e7427b1c69ba05.candle_transformers.db0a36c65a6b14ce-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libserde_plain-35f6525227fe0767.rlib(serde_plain-35f6525227fe0767.serde_plain.e4d25a2fa32e4823-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libcandle_nn-b1db9645a7781789.rlib(candle_nn-b1db9645a7781789.candle_nn.68c4d2e58e95e56-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          librubato-690d4ba88251e0d6.rlib(rubato-690d4ba88251e0d6.rubato.c95b5942e22ea63f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtokenizers-82d23190d0559bed.rlib(tokenizers-82d23190d0559bed.tokenizers.6d9a107f8b9af89e-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libryu-dbf6190eee92fcf2.rlib(ryu-dbf6190eee92fcf2.ryu.35a04b6ccad3dcd1-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libindicatif-bf2ec649d3068062.rlib(indicatif-bf2ec649d3068062.indicatif.49676e01fca1d7a5-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libsymphonia_codec_vorbis-b204f5457eaef13e.rlib(symphonia_codec_vorbis-b204f5457eaef13e.symphonia_codec_vorbis.8a836617d8d8ea26-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libsymphonia_codec_aac-967fc4f5748df2fb.rlib(symphonia_codec_aac-967fc4f5748df2fb.symphonia_codec_aac.77106f27082e78c0-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libsymphonia_bundle_mp3-3bce6724b9d5a11c.rlib(symphonia_bundle_mp3-3bce6724b9d5a11c.symphonia_bundle_mp3.308c76f05ab37c4-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libsymphonia_core-8b95de50b38339a7.rlib(symphonia_core-8b95de50b38339a7.symphonia_core.563abc771d1c5155-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libpng-df464c38ec04ba70.rlib(png-df464c38ec04ba70.png.33ac0f3ddb6ee88-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libsymphonia_format_riff-e383452fbd2ff30d.rlib(symphonia_format_riff-e383452fbd2ff30d.symphonia_format_riff.ec650c2423fd54c1-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libsymphonia_format_ogg-c9f5ad1706cde332.rlib(symphonia_format_ogg-c9f5ad1706cde332.symphonia_format_ogg.cfac4ac33f9de55-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libsymphonia_format_isomp4-2064eecd69f2c8a3.rlib(symphonia_format_isomp4-2064eecd69f2c8a3.symphonia_format_isomp4.dd249e42cd993f2f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libarboard-e9fd4f4acdff0e43.rlib(arboard-e9fd4f4acdff0e43.arboard.4bddff7b532ce628-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libimage-c6eaa6d8e4423d29.rlib(image-c6eaa6d8e4423d29.image.d12a60fd932a9eba-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libmoxcms-eb8eb430471aafdc.rlib(moxcms-eb8eb430471aafdc.moxcms.91977f7c612751f0-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libpxfm-3bd657a102ea79cd.rlib(pxfm-3bd657a102ea79cd.pxfm.51d40430ff72d686-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          transcribe_lib.transcribe_lib.d77c830979111c08-cgu.0.rcgu.o : error LNK2001: unresolved external symbol _fltused
+          libreqwest-83a24a3f5ec4557d.rlib(reqwest-83a24a3f5ec4557d.reqwest.afc53fa28cbec58a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libtower-3d6483f3a873bc78.rlib(tower-3d6483f3a873bc78.tower.9bab24447a499a88-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          libhyper-21ea2860e1e2c8a6.rlib(hyper-21ea2860e1e2c8a6.hyper.1dd69e17e8ae2f53-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _fltused
+          LINK : error LNK2001: unresolved external symbol _DllMainCRTStartup
+          libstd-ad7efb1bc85901be.rlib(std-ad7efb1bc85901be.std.fc79cc53f84b73ec-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_impl.obj) : error LNK2001: unresolved external symbol _tls_index
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_override.obj) : error LNK2001: unresolved external symbol _tls_index
+          libregex_automata-29c6de7b13f3bfef.rlib(regex_automata-29c6de7b13f3bfef.regex_automata.4c5a17bbc6f1a86e-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libcpal-4138ab3a567d94cf.rlib(cpal-4138ab3a567d94cf.cpal.9a81b8416e5772dd-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libmuda-bb83018074ea62e1.rlib(muda-bb83018074ea62e1.muda.660f9be843f4474b-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libcrossbeam_channel-fe6ce38f5950e4cb.rlib(crossbeam_channel-fe6ce38f5950e4cb.crossbeam_channel.db3b742d5006c1e6-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libcrossbeam_utils-d104bc53cfdb8b15.rlib(crossbeam_utils-d104bc53cfdb8b15.crossbeam_utils.261a1c8e0381f33-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libtokio-1232d279e6776a82.rlib(tokio-1232d279e6776a82.tokio.71bb00b52e11276-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          librand-acb71d8e45dfdf0d.rlib(rand-acb71d8e45dfdf0d.rand.7693f198ccb3776d-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libtao-6a34a7692cde806e.rlib(tao-6a34a7692cde806e.tao.40dca2d1cb091a11-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libparking_lot-7eb36d0be5ccba1d.rlib(parking_lot-7eb36d0be5ccba1d.parking_lot.7aaa9b588a7b0e6-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libparking_lot_core-5355b459ba563731.rlib(parking_lot_core-5355b459ba563731.parking_lot_core.b9056e5d89982fd8-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libgemm_common-69934646d158b9e6.rlib(gemm_common-69934646d158b9e6.gemm_common.71c248d1ac9b64d4-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libgemm_common-912a1ab794baec94.rlib(gemm_common-912a1ab794baec94.gemm_common.4ca419650e44fc2a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          librayon_core-284f80adbd95e1fd.rlib(rayon_core-284f80adbd95e1fd.rayon_core.f7f4b3f2fe130a9e-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libcrossbeam_epoch-35ea268d046e348f.rlib(crossbeam_epoch-35ea268d046e348f.crossbeam_epoch.7188bc12828293dd-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libreqwest-83a24a3f5ec4557d.rlib(reqwest-83a24a3f5ec4557d.reqwest.afc53fa28cbec58a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libcandle_core-88606b0f9b1ff8f5.rlib(candle_core-88606b0f9b1ff8f5.candle_core.e015f39e9a56ff5a-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libug-d76cdf9ec27fa525.rlib(ug-d76cdf9ec27fa525.ug.79d45d5150caba5f-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libtracing_core-f6b6c555cade4559.rlib(tracing_core-f6b6c555cade4559.tracing_core.5ebfcaff04716577-cgu.0.rcgu.o) : error LNK2001: unresolved external symbol _tls_index
+          libesaxx_rs-8b7ef4018e5fdacc.rlib(0602fb52cb66f316-esaxx.o) : error LNK2019: unresolved external symbol "void * __cdecl operator new(unsigned __int64)" (??2@YAPEAX_K@Z) referenced in function "public: static void * __cdecl std::_Default_allocate_traits::_Allocate(unsigned __int64)" (?_Allocate@_Default_allocate_traits@std@@SAPEAX_K@Z)
+          libesaxx_rs-8b7ef4018e5fdacc.rlib(0602fb52cb66f316-esaxx.o) : error LNK2019: unresolved external symbol "void __cdecl operator delete(void *,unsigned __int64)" (??3@YAXPEAX_K@Z) referenced in function "void __cdecl std::_Deallocate<16>(void *,unsigned __int64)" (??$_Deallocate@$0BA@@std@@YAXPEAX_K@Z)
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_impl.obj) : error LNK2001: unresolved external symbol "void __cdecl operator delete(void *,unsigned __int64)" (??3@YAXPEAX_K@Z)
+          libvcruntime.lib(frame.obj) : error LNK2001: unresolved external symbol "void __cdecl operator delete(void *,unsigned __int64)" (??3@YAXPEAX_K@Z)
+          libcpmt.lib(xthrow.obj) : error LNK2001: unresolved external symbol "void __cdecl operator delete(void *,unsigned __int64)" (??3@YAXPEAX_K@Z)
+          libesaxx_rs-8b7ef4018e5fdacc.rlib(0602fb52cb66f316-esaxx.o) : error LNK2019: unresolved external symbol "void * __cdecl operator new[](unsigned __int64)" (??_U@YAPEAX_K@Z) referenced in function "int __cdecl saisxx_private::suffixsort<int *,int *,int>(int *,int *,int,int,int,bool)" (??$suffixsort@PEAHPEAHH@saisxx_private@@YAHPEAH0HHH_N@Z)
+          libwebview2_com_sys-bee7de91a1b70523.rlib(simple_string.obj) : error LNK2001: unresolved external symbol "void * __cdecl operator new[](unsigned __int64)" (??_U@YAPEAX_K@Z)
+          libesaxx_rs-8b7ef4018e5fdacc.rlib(0602fb52cb66f316-esaxx.o) : error LNK2019: unresolved external symbol "void __cdecl operator delete[](void *)" (??_V@YAXPEAX@Z) referenced in function "int __cdecl saisxx_private::suffixsort<int *,int *,int>(int *,int *,int,int,int,bool)" (??$suffixsort@PEAHPEAHH@saisxx_private@@YAHPEAH0HHH_N@Z)
+          libwebview2_com_sys-bee7de91a1b70523.rlib(simple_string.obj) : error LNK2001: unresolved external symbol "void __cdecl operator delete[](void *)" (??_V@YAXPEAX@Z)
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regexec.o) : error LNK2019: unresolved external symbol __report_rangecheckfailure referenced in function onig_builtin_monitor
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regparse.o) : error LNK2001: unresolved external symbol __report_rangecheckfailure
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-unicode.o) : error LNK2001: unresolved external symbol __report_rangecheckfailure
+          libvcruntime.lib(undname.obj) : error LNK2001: unresolved external symbol __GSHandlerCheck
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-ascii.o) : error LNK2001: unresolved external symbol __GSHandlerCheck
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-unicode.o) : error LNK2001: unresolved external symbol __GSHandlerCheck
+          libvcruntime.lib(risctrnsctrl.obj) : error LNK2001: unresolved external symbol __GSHandlerCheck
+          libvcruntime.lib(frame.obj) : error LNK2001: unresolved external symbol __GSHandlerCheck
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regexec.o) : error LNK2001: unresolved external symbol __GSHandlerCheck
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regcomp.o) : error LNK2001: unresolved external symbol __GSHandlerCheck
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regparse.o) : error LNK2001: unresolved external symbol __GSHandlerCheck
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regerror.o) : error LNK2001: unresolved external symbol __GSHandlerCheck
+          libwebview2_com_sys-bee7de91a1b70523.rlib(instance_shared.obj) : error LNK2001: unresolved external symbol __security_check_cookie
+          libvcruntime.lib(risctrnsctrl.obj) : error LNK2001: unresolved external symbol __security_check_cookie
+          libvcruntime.lib(frame.obj) : error LNK2001: unresolved external symbol __security_check_cookie
+          libvcruntime.lib(undname.obj) : error LNK2001: unresolved external symbol __security_check_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-ascii.o) : error LNK2001: unresolved external symbol __security_check_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-unicode.o) : error LNK2001: unresolved external symbol __security_check_cookie
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_impl.obj) : error LNK2001: unresolved external symbol __security_check_cookie
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_override.obj) : error LNK2001: unresolved external symbol __security_check_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regexec.o) : error LNK2001: unresolved external symbol __security_check_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regcomp.o) : error LNK2001: unresolved external symbol __security_check_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regparse.o) : error LNK2001: unresolved external symbol __security_check_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regerror.o) : error LNK2001: unresolved external symbol __security_check_cookie
+          libwebview2_com_sys-bee7de91a1b70523.rlib(instance_shared.obj) : error LNK2001: unresolved external symbol __security_cookie
+          libvcruntime.lib(risctrnsctrl.obj) : error LNK2001: unresolved external symbol __security_cookie
+          libvcruntime.lib(frame.obj) : error LNK2001: unresolved external symbol __security_cookie
+          libvcruntime.lib(undname.obj) : error LNK2001: unresolved external symbol __security_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-ascii.o) : error LNK2001: unresolved external symbol __security_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-unicode.o) : error LNK2001: unresolved external symbol __security_cookie
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_impl.obj) : error LNK2001: unresolved external symbol __security_cookie
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_override.obj) : error LNK2001: unresolved external symbol __security_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regexec.o) : error LNK2001: unresolved external symbol __security_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regcomp.o) : error LNK2001: unresolved external symbol __security_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regparse.o) : error LNK2001: unresolved external symbol __security_cookie
+          libonig_sys-9ca1775d18b0670b.rlib(2dc0da2129e760c5-regerror.o) : error LNK2001: unresolved external symbol __security_cookie
+          libvcruntime.lib(jbcxrval.obj) : error LNK2001: unresolved external symbol __guard_dispatch_icall_fptr
+          libvcruntime.lib(undname.obj) : error LNK2001: unresolved external symbol __guard_dispatch_icall_fptr
+          libvcruntime.lib(throw.obj) : error LNK2001: unresolved external symbol __guard_dispatch_icall_fptr
+          libvcruntime.lib(purevirt.obj) : error LNK2001: unresolved external symbol __guard_dispatch_icall_fptr
+          libvcruntime.lib(frame.obj) : error LNK2001: unresolved external symbol __guard_dispatch_icall_fptr
+          libvcruntime.lib(ehhelpers.obj) : error LNK2001: unresolved external symbol __guard_dispatch_icall_fptr
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_impl.obj) : error LNK2001: unresolved external symbol __guard_dispatch_icall_fptr
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_override.obj) : error LNK2001: unresolved external symbol __guard_dispatch_icall_fptr
+          libwebview2_com_sys-bee7de91a1b70523.rlib(instance_shared.obj) : error LNK2001: unresolved external symbol __guard_dispatch_icall_fptr
+          libvcruntime.lib(risctrnsctrl.obj) : error LNK2001: unresolved external symbol __guard_dispatch_icall_fptr
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_impl.obj) : error LNK2019: unresolved external symbol _Init_thread_epoch referenced in function "__int64 (__cdecl*__cdecl embedded_browser_webview::internal::`anonymous namespace'::ResolveVersionInfoFunction(char const *))(void)" (?ResolveVersionInfoFunction@?A0xF367DDF2@internal@embedded_browser_webview@@YAP6A_JXZPEBD@Z)
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_override.obj) : error LNK2001: unresolved external symbol _Init_thread_epoch
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_impl.obj) : error LNK2019: unresolved external symbol _Init_thread_header referenced in function "__int64 (__cdecl*__cdecl embedded_browser_webview::internal::`anonymous namespace'::ResolveVersionInfoFunction(char const *))(void)" (?ResolveVersionInfoFunction@?A0xF367DDF2@internal@embedded_browser_webview@@YAP6A_JXZPEBD@Z)
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_override.obj) : error LNK2001: unresolved external symbol _Init_thread_header
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_impl.obj) : error LNK2019: unresolved external symbol _Init_thread_footer referenced in function "__int64 (__cdecl*__cdecl embedded_browser_webview::internal::`anonymous namespace'::ResolveVersionInfoFunction(char const *))(void)" (?ResolveVersionInfoFunction@?A0xF367DDF2@internal@embedded_browser_webview@@YAP6A_JXZPEBD@Z)
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_override.obj) : error LNK2001: unresolved external symbol _Init_thread_footer
+          libwebview2_com_sys-bee7de91a1b70523.rlib(loader_impl.obj) : error LNK2019: unresolved external symbol "void * __cdecl operator new(unsigned __int64,struct std::nothrow_t const &)" (??2@YAPEAX_KAEBUnothrow_t@std@@@Z) referenced in function CreateCoreWebView2EnvironmentWithOptions
+          libstd-ad7efb1bc85901be.rlib(std-ad7efb1bc85901be.std.fc79cc53f84b73ec-cgu.0.rcgu.o) : error LNK2019: unresolved external symbol _tls_used referenced in function _RNvMNtNtNtNtCslFVcyoAu48q_3std3sys12thread_local6native5eagerINtB2_7StorageINtNtCs55qC6OcLGgs_4core4cell4CellINtNtB1g_6option6OptionINtNtCs8oYkXk2gzQW_5alloc4sync3ArcINtNtNtNtBa_4sync6poison5mutex5MutexINtNtB2b_3vec3VechEEEEEE10initializeBa_
+          libvcruntime.lib(memcpy.obj) : error LNK2019: unresolved external symbol __favor referenced in function memmove
+          libvcruntime.lib(memset.obj) : error LNK2001: unresolved external symbol __favor
+          libvcruntime.lib(memcpy.obj) : error LNK2019: unresolved external symbol __isa_available referenced in function memmove
+          libvcruntime.lib(memset.obj) : error LNK2001: unresolved external symbol __isa_available
+          libvcruntime.lib(wcsrchr.obj) : error LNK2001: unresolved external symbol __isa_available
+          libvcruntime.lib(memset.obj) : error LNK2019: unresolved external symbol __memset_nt_threshold referenced in function memset
+          libvcruntime.lib(memset.obj) : error LNK2019: unresolved external symbol __memset_fast_string_threshold referenced in function memset
+          libvcruntime.lib(frame.obj) : error LNK2001: unresolved external symbol __GSHandlerCheck_SEH
+          libvcruntime.lib(riscchandler.obj) : error LNK2019: unresolved external symbol _IsNonwritableInCurrentImage referenced in function __C_specific_handler
+          libvcruntime.lib(jbcxrval.obj) : error LNK2001: unresolved external symbol __guard_check_icall_fptr
+          C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\src-tauri\target\debug\deps\transcribe_lib.dll : fatal error LNK1120: 26 unresolved externals
+          
+
+error: could not compile `transcribe` (lib) due to 1 previous error
+failed to build app: failed to build app
+       Error failed to build app: failed to build app
