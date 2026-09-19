@@ -1,0 +1,5 @@
+# Collapse auto-generated lockfiles in diff views (GitHub + local git).
+# The files stay tracked so installs remain reproducible; only their
+# diff output is suppressed.
+package-lock.json -diff linguist-generated
+src-tauri/Cargo.lock -diff linguist-generated
