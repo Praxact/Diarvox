@@ -780,7 +780,8 @@ fn ensure_single_instance() -> bool {
     }
 }
 
-fn main() {
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
     // Test mode: run the Qwen cleaner directly on sample2 transcripts and exit.
     // Usage: transcribe --qwen-test "raw transcript..."
     if std::env::args().any(|a| a == "--qwen-test") {

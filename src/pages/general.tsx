@@ -1,8 +1,8 @@
 "use client"
 
-import General from '@/components/general/hotkey'
-import Audio from '@/components/general/audio'
-import System from '@/components/general/system'
+import General from '@/components/general/Hotkey'
+import Audio from '@/components/general/Audio'
+import System from '@/components/general/System'
 import type { DictationSettings } from '@/lib/tauri'
 
 export default function GeneralPage({

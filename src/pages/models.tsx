@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from 'react'
-import Model from '@/components/model/stt/stt-model'
+import Model from '@/components/model/stt/STT-Model'
 import type { DictationSettings } from '@/lib/tauri'
 
 export default function ModelsPage({

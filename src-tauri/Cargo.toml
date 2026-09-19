@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 description = "Local dictation daemon: whisper-base.en (ggml-vulkan) -> SmolLM-135M (candle) with hotkey, tray, overlay (Tauri shell)"
 
+[lib]
+name = "transcribe_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
 [[bin]]
 name = "transcribe"
 path = "src/main.rs"

@@ -19,13 +19,14 @@ fn watch_directory(path: &Path) {
 
 fn main() {
     // Tauri embeds frontendDist into the executable, but tauri-build only
-    // watches tauri.conf.json / capabilities — NOT src/ui/dist. Without the
+    // watches tauri.conf.json / capabilities — NOT ../dist. Without the
     // explicit watch below, `npm run build` + `cargo build --release` reuses
     // the previous build's embedded assets and the exe ships a stale UI
     // (e.g. an old Save handler while the browser dev server works fine).
     // Cargo stats a watched directory's own mtime only, so recurse and watch
     // every file: content edits trigger via file mtimes, add/remove/rename
     // via the directory mtimes.
-    watch_directory(Path::new("src/ui/dist"));
+    // NOTE: path is relative to src-tauri/ (this manifest's directory).
+    watch_directory(Path::new("../dist"));
     tauri_build::build()
 }

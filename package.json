@@ -36,6 +36,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10",
+    "@tauri-apps/cli": "^2.11.4",
     "@types/color": "^4.2.1",
     "@types/node": "^24",
     "@types/react": "^19",

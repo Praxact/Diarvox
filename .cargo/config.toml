@@ -9,10 +9,12 @@ incremental = false
 pipelining = false
 
 [target.'cfg(target_os = "windows")']
-# Silence LNK4098: some C dependency pulls static-CRT LIBCMT while the rest of
-# the link uses the dynamic CRT. The linker already resolves this by ignoring
-# LIBCMT (that choice IS the warning); excluding it explicitly keeps the exact
-# same resolution without the diagnostic. If an unresolved-external error ever
-# appears here instead, revert the link-args entry — it means something truly
-# needs LIBCMT.
-rustflags = ["-C", "debuginfo=0", "-C", "codegen-units=1", "-C", "link-args=/NODEFAULTLIB:LIBCMT"]
+# 2026-09-19: `/NODEFAULTLIB:LIBCMT` reverted per this file's own guidance
+# ("If an unresolved-external error ever appears here instead, revert the
+# link-args entry"). The Tauri standard-layout migration added a
+# `[lib] crate-type = ["staticlib", "cdylib", "rlib"]` target, and the cdylib
+# link (transcribe_lib.dll) needs the CRT definitions that excluding LIBCMT
+# strips (LNK2001/LNK2019: __isa_available, __GSHandlerCheck_SEH, ...).
+# Without the exclusion the linker keeps the same resolution and only re-emits
+# the benign LNK4098 diagnostic.
+rustflags = ["-C", "debuginfo=0", "-C", "codegen-units=1"]

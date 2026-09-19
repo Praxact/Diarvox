@@ -1,11 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useEffectEvent, useState } from 'react'
-import Readiness from '@/components/dashboard/readiness'
+import Readiness from '@/components/dashboard/Readiness'
 import LastError from '@/components/dashboard/last-error'
 import QuickActions from '@/components/dashboard/quick-actions'
-import History from '@/components/dashboard/history'
-import Stats from '@/components/dashboard/stats'
+import History from '@/components/dashboard/History'
+import Stats from '@/components/dashboard/Stats'
 import {
   clearHistory,
   getHealth,

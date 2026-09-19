@@ -1,12 +1,13 @@
 {
-  "$schema": "https://schema.tauri.app/config/2",
+  "$schema": "./gen/schemas/desktop-schema.json",
   "productName": "Local Dictation",
   "version": "0.1.0",
   "identifier": "com.local.dictation",
   "build": {
-    "frontendDist": "src/ui/dist",
-    "beforeDevCommand": "npm run dev --prefix src/ui",
-    "beforeBuildCommand": "npm run build --prefix src/ui"
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../dist",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
   },
   "app": {
     "windows": [
@@ -37,7 +38,8 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "capabilities": ["default"]
     }
   },
   "bundle": {

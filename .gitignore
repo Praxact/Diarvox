@@ -1,6 +1,14 @@
 models/
 target/
-src/ui/node_modules/
-src/ui/dist/
+src-tauri/target/
+node_modules/
+dist/
+# Local env files (may contain API keys — never commit)
+*.local
+.env
+.env.local
 .DS_Store
 .project
+# Stale pre-migration frontend output (removed in Phase 6)
+src/ui/dist/
+src/ui/node_modules/
