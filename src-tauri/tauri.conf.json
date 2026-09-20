@@ -1,8 +1,8 @@
 {
   "$schema": "./gen/schemas/desktop-schema.json",
-  "productName": "Local Dictation",
+  "productName": "OffRecord",
   "version": "0.1.0",
-  "identifier": "com.local.dictation",
+  "identifier": "com.offrecord.app",
   "build": {
     "devUrl": "http://localhost:5173",
     "frontendDist": "../dist",
@@ -13,18 +13,20 @@
     "windows": [
       {
         "label": "settings",
-        "title": "Local Dictation",
+        "title": "OffRecord",
         "width": 900,
         "height": 720,
+        "minWidth": 600,
+        "minHeight": 600,
         "resizable": true,
         "visible": true,
-        "decorations": false,
-        "transparent": true,
+        "decorations": true,
+        "transparent": false,
         "shadow": true
       },
       {
         "label": "overlay",
-        "title": "Dictation Overlay",
+        "title": "OffRecord Overlay",
         "width": 220,
         "height": 90,
         "transparent": true,

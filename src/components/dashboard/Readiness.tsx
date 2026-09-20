@@ -133,7 +133,7 @@ export function Readiness({
         <ReadinessHeader />
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            Live status needs the app — open this page in Local Dictation, not the browser.
+            Live status needs the app — open this page in OffRecord, not the browser.
           </p>
         </CardContent>
       </Card>

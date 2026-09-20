@@ -9,10 +9,7 @@ import {
 } from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { WindowControls } from '@/components/shared/caption-buttons'
-import { useTheme } from '@/components/shared/theme-provider'
-import { useWindowControls } from '@/hooks/use-window-controls'
-import { Moon, RotateCcw, Save, Sun } from 'lucide-react'
+import { RotateCcw, Save } from 'lucide-react'
 
 function titleForPath(path: string) {
   switch (path) {
@@ -48,24 +45,16 @@ export function MainHeader({
   onReset,
   onSave,
 }: MainHeaderProps) {
-  const { theme, setTheme } = useTheme()
-  const { handleToggleMaximize } = useWindowControls()
+  const showSettingsActions = route === '/general' || route === '/models' || route === '/visualizer'
 
   return (
-    <header
-      data-tauri-drag-region
-      onDoubleClick={(event) => {
-        if ((event.target as HTMLElement).closest('button, a, input')) return
-        handleToggleMaximize()
-      }}
-      className="sticky top-0 z-10 flex h-16 shrink-0 select-none items-center gap-2 border-b bg-background px-4"
-    >
-      <div className="flex items-center gap-2" data-tauri-drag-region="false">
+    <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4">
+      <div className="flex items-center gap-2">
         <SidebarTrigger className="-ml-1" />
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem className="hidden md:block">
-              <BreadcrumbLink href="#">Dictation</BreadcrumbLink>
+              <BreadcrumbLink href="#">OffRecord</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator className="hidden md:block" />
             <BreadcrumbItem>
@@ -74,8 +63,9 @@ export function MainHeader({
           </BreadcrumbList>
         </Breadcrumb>
       </div>
-      <div className="ml-auto flex items-center gap-2" data-tauri-drag-region="false">
-        <TooltipProvider>
+      {showSettingsActions && (
+        <div className="ml-auto flex items-center gap-2">
+          <TooltipProvider>
           <Tooltip>
             <TooltipTrigger
               render={
@@ -114,35 +104,9 @@ export function MainHeader({
               {isSaving ? 'Saving…' : hasChanges ? 'Save changes' : 'No unsaved changes'}
             </TooltipContent>
           </Tooltip>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="relative"
-                  aria-label="Toggle theme"
-                  onClick={() => {
-                    const resolved =
-                      theme === 'system'
-                        ? window.matchMedia('(prefers-color-scheme: dark)').matches
-                          ? 'dark'
-                          : 'light'
-                        : theme
-                    setTheme(resolved === 'dark' ? 'light' : 'dark')
-                  }}
-                >
-                  <Sun className="h-[1.2rem] w-[1.2rem] rotate-0 opacity-100 transition-transform dark:-rotate-90 dark:opacity-0" />
-                  <Moon className="absolute h-[1.2rem] w-[1.2rem] rotate-90 opacity-0 transition-transform dark:rotate-0 dark:opacity-100" />
-                  <span className="sr-only">Toggle theme</span>
-                </Button>
-              }
-            />
-            <TooltipContent side="bottom">Toggle theme</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      </div>
-      <WindowControls className="-mr-2" />
+          </TooltipProvider>
+        </div>
+      )}
     </header>
   )
 }

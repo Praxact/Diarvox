@@ -68,7 +68,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .menu(&menu)
-        .tooltip("Local Dictation — hold Ctrl+Win to dictate");
+        .tooltip("OffRecord — hold Ctrl+Win to dictate");
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     } else {
@@ -84,6 +84,17 @@ pub struct AppState {
     pub settings: parking_lot::Mutex<DictationSettings>,
     /// Most recent daemon failure, surfaced on the dashboard (cleared on success).
     pub last_error: parking_lot::Mutex<Option<LastError>>,
+    /// GPU self-test verdict for this run: None = probe pending (CPU-safe
+    /// default applies), Some(ok) = probe completed or cached verdict loaded.
+    pub gpu_verified: parking_lot::Mutex<Option<bool>>,
+}
+
+impl AppState {
+    /// Whether local transcription may use the GPU path. Fail-closed:
+    /// unknown/pending/failed verification all resolve to CPU.
+    pub(crate) fn local_gpu_allowed(&self) -> bool {
+        (*self.gpu_verified.lock()).unwrap_or(false)
+    }
 }
 
 /// A daemon failure for the dashboard. Message only — never secrets or audio.
@@ -149,7 +160,7 @@ pub fn run() {
 
     // Single-instance enforcement first (spec §7: one daemon only).
     if !ensure_single_instance() {
-        eprintln!("Local Dictation is already running — exiting.");
+        eprintln!("OffRecord is already running — exiting.");
         std::process::exit(0);
     }
 
@@ -158,6 +169,9 @@ pub fn run() {
     let state = Arc::new(AppState {
         settings: parking_lot::Mutex::new(settings),
         last_error: parking_lot::Mutex::new(None),
+        // Fail-closed: stays None (→ CPU) until the background probe thread
+        // below records a verdict.
+        gpu_verified: parking_lot::Mutex::new(None),
     });
     let state_for_setup = Arc::clone(&state);
 
@@ -214,6 +228,50 @@ pub fn run() {
                 .name("dictation-daemon".into())
                 .spawn(move || daemon::run_daemon(handle, overlay, tray_status, daemon_state))
                 .expect("failed to spawn daemon thread");
+
+            // GPU self-test canary (background, non-blocking): reuse a cached
+            // verdict when the whisper binary is unchanged, otherwise
+            // transcribe the embedded probe clip on the GPU path. Until a
+            // verdict lands, local transcription defaults to CPU (safe).
+            let probe_state = Arc::clone(&state_for_setup);
+            std::thread::Builder::new()
+                .name("gpu-probe".into())
+                .spawn(move || {
+                    let version = whisper::whisper_cli_version();
+                    let cached: Option<bool> = {
+                        let settings = probe_state.settings.lock();
+                        if !version.is_empty()
+                            && version != "unknown"
+                            && settings.gpu_probe.whisper_version == version
+                            && settings.gpu_probe.probe_rev == whisper::GPU_PROBE_REV
+                        {
+                            Some(settings.gpu_probe.verified_ok)
+                        } else {
+                            None
+                        }
+                    };
+                    if let Some(ok) = cached {
+                        eprintln!(
+                            "gpu probe: cached verdict for whisper {version}: gpu_ok={ok}"
+                        );
+                        *probe_state.gpu_verified.lock() = Some(ok);
+                        return;
+                    }
+                    let ok = whisper::run_gpu_probe();
+                    {
+                        let mut settings = probe_state.settings.lock();
+                        settings.gpu_probe = crate::settings::GpuProbeVerdict {
+                            verified_ok: ok,
+                            whisper_version: version.clone(),
+                            probe_rev: whisper::GPU_PROBE_REV,
+                        };
+                        if let Err(e) = settings.save() {
+                            eprintln!("gpu probe: failed to persist verdict ({e:#})");
+                        }
+                    }
+                    *probe_state.gpu_verified.lock() = Some(ok);
+                })
+                .expect("failed to spawn gpu probe thread");
             Ok(())
         })
         .run(tauri::generate_context!())
