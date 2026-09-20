@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,7 +18,6 @@ export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) 
     ;(async () => {
       if (whisperProvider === 'local') return
       try {
-        const { invoke } = await import('@tauri-apps/api/core')
         const hasKey = await invoke<boolean>('get_api_key_status', { provider: whisperProvider })
         if (!cancelled) setApiKeyStatus((prev) => ({ ...prev, [whisperProvider]: hasKey }))
       } catch {
@@ -31,7 +31,6 @@ export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) 
 
   const handleApiKeySave = async () => {
     try {
-      const { invoke } = await import('@tauri-apps/api/core')
       await invoke('set_api_key', { provider: whisperProvider, key: apiKey })
       setApiKeyStatus((prev) => ({ ...prev, [whisperProvider]: apiKey.length > 0 }))
       setApiKey('')
@@ -70,7 +69,6 @@ export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) 
           variant="ghost"
           size="sm"
           onClick={async () => {
-            const { invoke } = await import('@tauri-apps/api/core')
             await invoke('set_api_key', { provider: whisperProvider, key: '' })
             setApiKey('')
             setApiKeyStatus((prev) => ({ ...prev, [whisperProvider]: false }))

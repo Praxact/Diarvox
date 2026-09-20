@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useState } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import Model from '@/components/model/stt/STT-Model'
 import type { DictationSettings } from '@/lib/tauri'
 
@@ -21,7 +23,6 @@ export default function ModelsPage({
     let cancelled = false
     ;(async () => {
       try {
-        const { invoke } = await import('@tauri-apps/api/core')
         const models = await invoke<
           { file: string; label: string; params: string; size_mb: number; hint: string; is_downloaded: boolean }[]
         >('list_whisper_models')
@@ -39,7 +40,6 @@ export default function ModelsPage({
     let unlisten: (() => void) | undefined
     ;(async () => {
       try {
-        const { listen } = await import('@tauri-apps/api/event')
         unlisten = await listen<{ file: string; downloaded: number; total: number }>(
           'whisper:download-progress',
           (e) => {
@@ -47,13 +47,11 @@ export default function ModelsPage({
             setDownloadProgress((prev) => ({ ...prev, [file]: { downloaded, total } }))
             if (total > 0 && downloaded >= total) {
               setIsDownloading(null)
-              import('@tauri-apps/api/core').then(({ invoke }) =>
-                invoke<
-                  { file: string; label: string; params: string; size_mb: number; hint: string; is_downloaded: boolean }[]
-                >('list_whisper_models')
-                  .then(setWhisperModels)
-                  .catch(() => {}),
-              )
+              invoke<
+                { file: string; label: string; params: string; size_mb: number; hint: string; is_downloaded: boolean }[]
+              >('list_whisper_models')
+                .then(setWhisperModels)
+                .catch(() => {})
             }
           },
         )
@@ -67,7 +65,6 @@ export default function ModelsPage({
   const handleDownload = async (file: string) => {
     setIsDownloading(file)
     try {
-      const { invoke } = await import('@tauri-apps/api/core')
       await invoke('download_whisper_model', { file })
     } catch (e) {
       console.error('download failed', e)
