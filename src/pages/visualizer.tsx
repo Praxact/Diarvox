@@ -29,12 +29,6 @@ export default function VisualizerPage({
         {/* Preview header for visualizer */}
         <div className="bg-transparent">
           <div className="mx-auto flex max-w-4xl flex-col gap-3 p-0">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-semibold tracking-tight">Visualizer</h2>
-                <p className="text-xs text-muted-foreground">Wave color and overlay appearance. Preview updates live.</p>
-              </div>
-            </div>
             <BackgroundGradient
               containerClassName="rounded-2xl"
               className="relative flex h-40 w-full items-center justify-center overflow-hidden rounded-2xl p-0"

@@ -1,24 +1,37 @@
 "use client"
 
 import * as React from "react"
-import { AudioLines, AudioWaveform, Cpu, FileAudio, LayoutDashboard, Settings2 } from "lucide-react"
+import { AudioLines, AudioWaveform, Cpu, FileAudio, LayoutDashboard, Moon, Settings2, Sun } from "lucide-react"
 
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar"
+import { useTheme } from "@/components/shared/theme-provider"
 
-const navItems = [
+const mainItems = [
   {
     title: "Dashboard",
     url: "/dashboard",
     icon: LayoutDashboard,
   },
+  {
+    title: "Workspace",
+    url: "/workspace",
+    icon: FileAudio,
+  },
+]
+
+const settingsItems = [
   {
     title: "General",
     url: "/general",
@@ -34,11 +47,6 @@ const navItems = [
     url: "/visualizer",
     icon: AudioLines,
   },
-  {
-    title: "Workspace",
-    url: "/workspace",
-    icon: FileAudio,
-  },
 ]
 
 export function AppSidebar({
@@ -49,18 +57,24 @@ export function AppSidebar({
   activeRoute: string
   onNavigate: (path: string) => void
 }) {
+  const { theme, setTheme } = useTheme()
+  const isDark =
+    theme === "dark" ||
+    (theme === "system" &&
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches)
+
   return (
     <Sidebar collapsible="icon" {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="pointer-events-none">
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-black text-sidebar-primary-foreground">
                 <AudioWaveform className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">Dictation</span>
-                <span className="truncate text-xs text-muted-foreground">Local daemon</span>
+                <span className="truncate font-medium">OffRecord</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -69,7 +83,7 @@ export function AppSidebar({
 
       <SidebarContent>
         <SidebarMenu className="gap-1 p-2">
-          {navItems.map((item) => (
+          {mainItems.map((item) => (
             <SidebarMenuItem key={item.title}>
               <SidebarMenuButton
                 tooltip={item.title}
@@ -82,7 +96,41 @@ export function AppSidebar({
             </SidebarMenuItem>
           ))}
         </SidebarMenu>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Settings</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-1">
+              {settingsItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton
+                    tooltip={item.title}
+                    isActive={activeRoute === item.url}
+                    onClick={() => onNavigate(item.url)}
+                  >
+                    <item.icon />
+                    <span>{item.title}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
+
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip="Toggle theme"
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+            >
+              {isDark ? <Sun /> : <Moon />}
+              <span>Theme</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
 
       <SidebarRail />
     </Sidebar>

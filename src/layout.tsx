@@ -9,6 +9,7 @@ import ModelsPage from '@/pages/models'
 import WorkspacePage from '@/pages/workspace'
 import { DEFAULT_SETTINGS, getSettings, saveSettings, getDevices } from '@/lib/tauri'
 import type { DictationSettings } from '@/lib/tauri'
+import { useIsMobile } from '@/hooks/use-breakpoint'
 import { ScrollArea } from '@/components/ui/scroll-area'
 
 export default function Root() {
@@ -21,6 +22,10 @@ export default function Root() {
   const [isLoaded, setIsLoaded] = useState(false)
   const [micDevices, setMicDevices] = useState<{ id: string; label: string }[]>([])
   const [isSaving, setIsSaving] = useState(false)
+  // Below the sidebar breakpoint the sidebar is a locked icon rail —
+  // never the Sheet overlay (see ui/sidebar).
+  const isNarrow = useIsMobile()
+  const [sidebarOpen, setSidebarOpen] = useState(true)
 
   useEffect(() => {
     const onPop = () => setRoute(window.location.pathname || '/')
@@ -121,7 +126,11 @@ export default function Root() {
 
 
   return (
-    <SidebarProvider className="h-svh overflow-hidden">
+    <SidebarProvider
+      open={isNarrow ? false : sidebarOpen}
+      onOpenChange={setSidebarOpen}
+      className="h-svh overflow-hidden"
+    >
       <AppSidebar activeRoute={route} onNavigate={navigate} />
       <SidebarInset className="min-h-0 overflow-hidden">
         <MainHeader
