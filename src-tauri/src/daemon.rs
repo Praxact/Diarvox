@@ -184,7 +184,7 @@ pub(crate) fn run_daemon(
 
                 let t0 = Instant::now();
                 let raw = match (|| -> anyhow::Result<String> {
-                    let p = whisper::provider_for(&provider, &model_file)?;
+                    let p = whisper::provider_for(&provider, &model_file, state.local_gpu_allowed())?;
                     p.transcribe(&samples, None, initial_prompt.as_deref())
                 })() {
                     Ok(t) => t,

@@ -140,7 +140,7 @@ mod tests {
         let chunks = chunk_samples(&samples, CHUNK_SECS);
         assert_eq!(chunks.len(), 1, "short fixture must be one chunk");
         let provider =
-            crate::whisper::provider_for("local", "ggml-base.en.bin").expect("local provider");
+            crate::whisper::provider_for("local", "ggml-base.en.bin", true).expect("local provider");
         let parts: Vec<String> = chunks
             .iter()
             .map(|chunk| provider.transcribe(chunk, None, None).expect("transcribe"))

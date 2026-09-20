@@ -30,6 +30,8 @@ pub(crate) async fn transcribe_audio_file(
     let history_model = model_file.clone();
     let initial_prompt = (!settings.initial_prompt.trim().is_empty())
         .then_some(settings.initial_prompt.clone());
+    // Snapshot here (see dictation.rs): the blocking closure requires 'static.
+    let use_gpu = state.local_gpu_allowed();
     let job_id = format!(
         "file-{}-{}",
         std::path::Path::new(&path)
@@ -46,7 +48,7 @@ pub(crate) async fn transcribe_audio_file(
                 audio_decode::decode_to_16k_mono(std::path::Path::new(&path))?;
             let chunks = workspace::chunk_samples(&samples, workspace::CHUNK_SECS);
             let total = chunks.len();
-            let provider = whisper::provider_for(&provider_name, &model_file)?;
+            let provider = whisper::provider_for(&provider_name, &model_file, use_gpu)?;
             let mut parts: Vec<String> = Vec::with_capacity(total);
             for (index, chunk) in chunks.iter().enumerate() {
                 let _ = window.emit(

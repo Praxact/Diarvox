@@ -81,6 +81,9 @@ pub struct DictationSettings {
     /// Whisper provider: "local" | "groq" | "openai" | "openrouter"
     #[serde(default = "default_provider")]
     pub whisper_provider: String,
+    /// GPU self-test verdict (see `run_gpu_probe`). Absent on legacy installs
+    /// → deserializes to fail-closed default via the struct-level `default`.
+    pub gpu_probe: GpuProbeVerdict,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,6 +91,30 @@ pub struct DictationSettings {
 pub struct OverlayPosition {
     pub x: i32,
     pub y: i32,
+}
+
+/// Persisted GPU self-test verdict. Fail-closed: a fresh or legacy install
+/// deserializes to `verified_ok: false`, so local inference uses CPU until
+/// `run_gpu_probe` proves the GPU path on this machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GpuProbeVerdict {
+    pub verified_ok: bool,
+    pub whisper_version: String,
+    /// Self-test logic revision (see `GPU_PROBE_REV` in whisper.rs). A cached
+    /// verdict from an older probe revision is discarded and re-probed, so a
+    /// buggy probe can never permanently whitelist a broken GPU.
+    pub probe_rev: u32,
+}
+
+impl Default for GpuProbeVerdict {
+    fn default() -> Self {
+        Self {
+            verified_ok: false,
+            whisper_version: String::new(),
+            probe_rev: 0,
+        }
+    }
 }
 
 impl Default for DictationSettings {
@@ -109,6 +136,7 @@ impl Default for DictationSettings {
             initial_prompt: default_initial_prompt(),
             whisper_model: default_whisper_model(),
             whisper_provider: default_provider(),
+            gpu_probe: GpuProbeVerdict::default(),
         }
     }
 }

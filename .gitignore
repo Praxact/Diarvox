@@ -12,3 +12,4 @@ dist/
 # Stale pre-migration frontend output (removed in Phase 6)
 src/ui/dist/
 src/ui/node_modules/
+tem-file

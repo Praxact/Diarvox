@@ -3,6 +3,10 @@ name = "transcribe"
 version = "0.1.0"
 edition = "2021"
 description = "Local dictation daemon: whisper-base.en (ggml-vulkan) -> SmolLM-135M (candle) with hotkey, tray, overlay (Tauri shell)"
+# `tauri dev` runs plain `cargo run`: with two binaries in the package
+# (`transcribe` + auto-discovered `src/bin/df_denoise`), cargo needs to know
+# which one launches the app.
+default-run = "transcribe"
 
 [lib]
 name = "transcribe_lib"

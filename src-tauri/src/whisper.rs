@@ -284,6 +284,194 @@ fn transcribe_timeout(clip_secs: f32) -> Duration {
     Duration::from_secs_f32((clip_secs * 4.0).max(30.0))
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// GPU verification + coverage guard — a GPU backend can initialize correctly
+// yet compute wrong transcripts with exit 0 (observed: Vulkan0 on AMD Vega 8
+// truncates 6.5s clips to 2s and substitutes sentences, while `-ng` CPU output
+// is exact). Init checks can't catch that, so the GPU path is verified by
+// OUTPUT: a bundled probe clip plus per-job segment coverage.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Model used for the GPU self-test canary (smallest = fastest + most fragile,
+/// so a pass here generalizes to larger models sharing the same kernels).
+pub(crate) const GPU_PROBE_MODEL: &str = "ggml-tiny.bin";
+/// Distinctive phrase from the probe clip's CPU reference transcript.
+/// Normalized matching (lowercase alphanumeric words) — robust to
+/// punctuation/casing drift, strict enough to reject truncated output.
+pub(crate) const GPU_PROBE_NEEDLE: &str = "dictation pipeline";
+/// Self-test logic revision, persisted alongside the verdict (see
+/// `GpuProbeVerdict::probe_rev`). Bump when the probe or its matching rule
+/// changes so stale verdicts from older logic are re-probed instead of
+/// trusted. History: 1 = guarded wrapper (bug: coverage retry laundered
+/// broken-GPU output into a pass); 2 = raw inner output.
+pub(crate) const GPU_PROBE_REV: u32 = 2;
+/// Probe audio, embedded at compile time so no runtime fixture file is needed.
+const GPU_PROBE_WAV: &[u8] = include_bytes!("test/speech_test.wav");
+
+/// Minimum clip length (secs) for the coverage guard — short utterances can
+/// legitimately cover a fraction of their window; only long clips with sparse
+/// coverage are suspicious.
+const COVERAGE_MIN_AUDIO_SECS: f32 = 6.0;
+/// Segment-coverage floor: retry on CPU when timestamped segments cover less
+/// than half of a long clip (observed failure: 2.0s of segments from 6.5s).
+const COVERAGE_MIN_RATIO: f32 = 0.5;
+/// RMS below this counts as digital silence (skip the coverage retry — an
+/// empty transcript is the correct answer for silence).
+const SILENCE_RMS_THRESHOLD: f32 = 0.01;
+
+/// Lowercase alphanumeric-word normalization for transcript comparison.
+pub(crate) fn normalize_for_match(text: &str) -> String {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// True when GPU probe output contains the reference phrase.
+pub(crate) fn probe_text_matches(output: &str) -> bool {
+    normalize_for_match(output).contains(GPU_PROBE_NEEDLE)
+}
+
+/// End timestamp (secs) of one `[HH:MM:SS.mmm --> HH:MM:SS.mmm]` segment line.
+fn parse_segment_end(line: &str) -> Option<f32> {
+    let t = line.trim().strip_prefix('[')?;
+    let (_, end) = t.split_once("-->")?;
+    // Cut at the first `]` — transcript text follows it on the same line.
+    let end = end.split(']').next()?.trim();
+    let mut it = end.split(':');
+    let h: f32 = it.next()?.parse().ok()?;
+    let m: f32 = it.next()?.parse().ok()?;
+    let s: f32 = it.next()?.parse().ok()?;
+    if it.next().is_some() {
+        return None;
+    }
+    Some(h * 3600.0 + m * 60.0 + s)
+}
+
+/// Fraction of the clip covered by timestamped segments (0.0 when none).
+fn segment_coverage(stdout: &str, audio_secs: f32) -> f32 {
+    if audio_secs <= 0.0 {
+        return 0.0;
+    }
+    let max_end = stdout
+        .lines()
+        .filter_map(parse_segment_end)
+        .fold(0.0f32, f32::max);
+    (max_end / audio_secs).min(1.0)
+}
+
+/// True when the samples carry real signal (not digital silence).
+fn audio_is_audible(samples: &[f32]) -> bool {
+    if samples.is_empty() {
+        return false;
+    }
+    let mean_sq = samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32;
+    mean_sq.sqrt() > SILENCE_RMS_THRESHOLD
+}
+
+/// `whisper-cli --version` → e.g. `"1.9.4-dev"`, or `"unknown"` when the
+/// binary is missing, hangs, or prints an unparsable banner.
+pub(crate) fn whisper_cli_version() -> String {
+    const UNKNOWN: &str = "unknown";
+    let cli = find_whisper_cli_path();
+    if !cli.exists() {
+        return UNKNOWN.into();
+    }
+    let mut child = match Command::new(&cli)
+        .arg("--version")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+    {
+        Ok(child) => child,
+        Err(_) => return UNKNOWN.into(),
+    };
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let ok = child
+        .wait_timeout(Duration::from_secs(15))
+        .ok()
+        .flatten()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !ok {
+        let _ = child.kill();
+        let _ = child.wait();
+        return UNKNOWN.into();
+    }
+    let mut combined = String::new();
+    if let Some(mut p) = stdout {
+        let _ = std::io::Read::read_to_string(&mut p, &mut combined);
+    }
+    if let Some(mut p) = stderr {
+        let _ = std::io::Read::read_to_string(&mut p, &mut combined);
+    }
+    combined
+        .lines()
+        .find_map(|l| l.split("whisper.cpp version:").nth(1))
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(UNKNOWN)
+        .to_string()
+}
+
+/// GPU self-test canary: transcribes the embedded probe clip on the GPU path
+/// and checks for the reference phrase. Returns true when GPU output is
+/// trusted (pass) OR when the probe cannot run (missing binary/model — keep
+/// today's permissive behavior); false only on a definitive mismatch or GPU
+/// execution error. Runs once per binary version from a background thread.
+pub(crate) fn run_gpu_probe() -> bool {
+    let cli = find_whisper_cli_path();
+    if !cli.exists() {
+        eprintln!("gpu probe: whisper-cli missing — GPU allowed (nothing to verify against)");
+        return true;
+    }
+    if !find_whisper_model_path_for_file(GPU_PROBE_MODEL).exists() {
+        eprintln!(
+            "gpu probe: {GPU_PROBE_MODEL} missing — GPU allowed (nothing to verify against)"
+        );
+        return true;
+    }
+    // Decode through the real preprocessing path so the probe exercises what
+    // production transcriptions exercise.
+    let tmp = unique_temp_path("probe.wav");
+    let _guard = scopeguard::guard(tmp.clone(), |p| {
+        let _ = std::fs::remove_file(&p);
+    });
+    if let Err(e) = std::fs::write(&tmp, GPU_PROBE_WAV) {
+        eprintln!("gpu probe: cannot stage probe wav ({e:#}) — GPU allowed");
+        return true;
+    }
+    let samples = match crate::audio_decode::decode_to_16k_mono(&tmp) {
+        Ok((samples, _)) => samples,
+        Err(e) => {
+            eprintln!("gpu probe: cannot decode probe wav ({e:#}) — GPU allowed");
+            return true;
+        }
+    };
+    // NOTE: calls the INNER function deliberately — the probe must judge the
+    // raw GPU output. The verified wrapper would retry on CPU and launder a
+    // broken-GPU result into a pass.
+    match transcribe_via_cli_inner(&samples, GPU_PROBE_MODEL, None, None, true)
+        .map(|(text, _)| text)
+    {
+        Err(e) => {
+            eprintln!("gpu probe: GPU transcription errored ({e:#}) — falling back to CPU");
+            false
+        }
+        Ok(text) => {
+            if probe_text_matches(&text) {
+                eprintln!("gpu probe: PASS (GPU output contains reference phrase) — GPU enabled");
+                true
+            } else {
+                eprintln!("gpu probe: FAIL (GPU output {text:?} lacks reference phrase) — falling back to CPU");
+                false
+            }
+        }
+    }
+}
+
 /// Runs `whisper-cli` on the given 16k mono samples and returns the transcript.
 ///
 /// Design notes:
@@ -294,15 +482,19 @@ fn transcribe_timeout(clip_secs: f32) -> Duration {
 ///   push a 2.8s clip past the old 15s floor — a legitimate dictation was killed
 ///   mid-encode. The floor is a safety net against true hangs, not a performance
 ///   budget, so it must clear the slowest realistic contention case.
+/// - `use_gpu` selects `--device 0` (GPU) vs `-ng` (CPU). The GPU path is
+///   trusted only after `run_gpu_probe` verifies output correctness; the
+///   coverage guard retries once on CPU when GPU segments under-cover audio.
 /// - `--device 0` is gated on the `Vulkan0 backend` log line: on this hardware
 ///   the CPU fallback is ~30× slower, so a silent fallback would look like a hang.
 /// - All temp files are removed on every exit path via scopeguard.
-pub(crate) fn transcribe_via_cli(
+fn transcribe_via_cli_inner(
     samples: &[f32],
     model_file: &str,
     language: Option<&str>,
     initial_prompt: Option<&str>,
-) -> Result<String> {
+    use_gpu: bool,
+) -> Result<(String, f32)> {
     let cli = find_whisper_cli_path();
     if !cli.exists() {
         anyhow::bail!(
@@ -339,11 +531,13 @@ pub(crate) fn transcribe_via_cli(
 
     let clip_secs = samples.len() as f32 / 16000.0;
     let timeout = transcribe_timeout(clip_secs);
+    let device_desc = if use_gpu { "--device 0" } else { "-ng (CPU)" };
     println!(
-        "whisper-cli: spawning {} -m {} -f {} --device 0 (clip {:.1}s, timeout {:.0}s)",
+        "whisper-cli: spawning {} -m {} -f {} {} (clip {:.1}s, timeout {:.0}s)",
         cli.display(),
         model.display(),
         temp_wav.display(),
+        device_desc,
         clip_secs,
         timeout.as_secs_f32()
     );
@@ -357,7 +551,13 @@ pub(crate) fn transcribe_via_cli(
     cmd.arg("-m").arg(&model);
     cmd.arg("-f").arg(&temp_wav);
     cmd.arg("-t").arg("4");
-    cmd.arg("--device").arg("0");
+    if use_gpu {
+        cmd.arg("--device").arg("0");
+    } else {
+        // Verified-fallback path (see run_gpu_probe): CPU inference is slow
+        // but correct where a GPU backend silently degrades output.
+        cmd.arg("-ng");
+    }
     // Greedy decoding (best_of=1, beam=1) + no temperature fallback. CRITICAL:
     // whisper-cli's defaults (beam 5 + fallback) take ~20s AND hallucinate on
     // real speech on this Vega 8; greedy matches the old in-process path and
@@ -404,10 +604,12 @@ pub(crate) fn transcribe_via_cli(
     let stderr = std::fs::read_to_string(&temp_err).unwrap_or_default();
 
     // Vulkan log-gate: whisper.cpp prints `using Vulkan0 backend` on stderr when
-    // --device 0 succeeds. If absent, this is a CPU fallback (≈130s on this
-    // hardware) — surface a visible warning instead of silently regressing.
+    // `--device 0` succeeds. If absent on the GPU path, this is a CPU fallback
+    // (≈130s on this hardware) — surface a visible warning instead of silently
+    // regressing. (Skipped on the verified-fallback CPU path, where absence
+    // is expected.)
     let saw_vulkan = stderr_has_vulkan_backend(&stderr);
-    if !saw_vulkan {
+    if use_gpu && !saw_vulkan {
         eprintln!(
             "WARN: whisper-cli stderr did not contain Vulkan backend line — possible CPU fallback (will be ~30× slower). stderr tail:\n{}",
             &stderr[stderr.len().saturating_sub(2000)..]
@@ -425,7 +627,46 @@ pub(crate) fn transcribe_via_cli(
         );
     }
 
-    Ok(parse_whisper_output(&stdout, &stderr))
+    let transcript = parse_whisper_output(&stdout, &stderr);
+    let coverage = segment_coverage(&stdout, clip_secs);
+    Ok((transcript, coverage))
+}
+
+/// Verified entry point for local transcription: runs the raw CLI call, then
+/// applies the coverage guard (GPU path only). Returns the transcript; the
+/// guard retries once on CPU when GPU segments under-cover audible audio.
+/// Use `transcribe_via_cli_inner` directly only when the RAW backend output
+/// is needed (e.g. `run_gpu_probe`, which must see un-laundered GPU output).
+pub(crate) fn transcribe_via_cli(
+    samples: &[f32],
+    model_file: &str,
+    language: Option<&str>,
+    initial_prompt: Option<&str>,
+    use_gpu: bool,
+) -> Result<String> {
+    let clip_secs = samples.len() as f32 / 16000.0;
+    let (transcript, coverage) =
+        transcribe_via_cli_inner(samples, model_file, language, initial_prompt, use_gpu)?;
+    // Coverage guard (GPU path only): a silently-degraded GPU backend returns
+    // exit 0 with truncated output (observed: 2.0s of segments from a 6.5s
+    // clip). Timestamped-segment coverage far below the audio length on
+    // audible, non-trivial audio means the transcript can't be trusted —
+    // retry once on CPU. False positives cost one extra CLI call and still
+    // return a transcript; they never corrupt output (the retry calls the
+    // inner function directly, so it cannot recurse).
+    if use_gpu
+        && clip_secs >= COVERAGE_MIN_AUDIO_SECS
+        && audio_is_audible(samples)
+        && coverage < COVERAGE_MIN_RATIO
+    {
+        eprintln!(
+            "whisper-cli: low segment coverage on GPU path — retrying once on CPU"
+        );
+        let (cpu_transcript, _) =
+            transcribe_via_cli_inner(samples, model_file, language, initial_prompt, false)?;
+        return Ok(cpu_transcript);
+    }
+    Ok(transcript)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -443,6 +684,7 @@ pub(crate) trait WhisperProvider: Send + Sync {
 
 pub(crate) struct LocalProvider {
     pub model_file: String,
+    pub use_gpu: bool,
 }
 
 impl WhisperProvider for LocalProvider {
@@ -452,7 +694,7 @@ impl WhisperProvider for LocalProvider {
         language: Option<&str>,
         prompt: Option<&str>,
     ) -> Result<String> {
-        transcribe_via_cli(samples, &self.model_file, language, prompt)
+        transcribe_via_cli(samples, &self.model_file, language, prompt, self.use_gpu)
     }
 }
 
@@ -593,10 +835,12 @@ impl WhisperProvider for OpenRouterProvider {
 pub(crate) fn provider_for(
     provider: &str,
     model_file: &str,
+    use_gpu: bool,
 ) -> Result<Box<dyn WhisperProvider>> {
     match provider {
         "local" => Ok(Box::new(LocalProvider {
             model_file: model_file.to_string(),
+            use_gpu,
         })),
         "groq" => {
             let key = get_api_key("groq").context("No API key for groq — set it in Settings")?;
@@ -647,6 +891,11 @@ mod tests {
     #[test] fn parse_whisper_output_should_keep_two_paren_spans_with_speech_between() { let out = "[00:00:00.000 --> 00:00:05.000]   (coughing) hello (sneezing)\n"; assert_eq!(parse_whisper_output(out, ""), "(coughing) hello (sneezing)"); }
     #[test] fn parse_whisper_output_should_fallback_to_stderr_when_stdout_empty() { let out = ""; let err = "whisper_print_timings: total time = 3.0s\n[00:00:00.000 --> 00:00:02.000]   From stderr\n"; assert_eq!(parse_whisper_output(out, err), "From stderr"); }
     #[test] fn transcribe_timeout_should_never_below_30s_floor() { assert_eq!(transcribe_timeout(1.0), Duration::from_secs(30)); assert_eq!(transcribe_timeout(2.8), Duration::from_secs(30)); assert_eq!(transcribe_timeout(7.0), Duration::from_secs(30)); }
+    #[test] fn normalize_for_match_should_lowercase_and_strip_punctuation() { assert_eq!(normalize_for_match("Hello, THIS is a test... of the Dictation Pipeline!"), "hello this is a test of the dictation pipeline"); }
+    #[test] fn probe_text_matches_should_accept_cpu_reject_truncated() { assert!(probe_text_matches("Hello this is a test of the Dictation Pipeline. Please transcribe this sentence correctly.")); assert!(!probe_text_matches("Hello, this test is a test.")); assert!(!probe_text_matches("")); }
+    #[test] fn parse_segment_end_should_parse_valid_reject_garbage() { assert_eq!(parse_segment_end("[00:00:00.000 --> 00:00:03.600]   Hello"), Some(3.6)); assert_eq!(parse_segment_end("[00:01:02.500 --> 00:01:05.680]   x"), Some(65.68)); assert_eq!(parse_segment_end("no timestamp here"), None); assert_eq!(parse_segment_end("[00:00:03.600]   missing arrow"), None); assert_eq!(parse_segment_end("whisper_print_timings: total time = 3.0s"), None); }
+    #[test] fn segment_coverage_should_measure_span() { let out = "[00:00:00.000 --> 00:00:02.000]   Hello, this test is a test.\n"; assert!((segment_coverage(out, 6.5) - 2.0 / 6.5).abs() < 0.001); let full = "[00:00:00.000 --> 00:00:03.600]   a\n[00:00:03.600 --> 00:00:06.500]   b\n"; assert!((segment_coverage(full, 6.5) - 1.0).abs() < 0.001); assert_eq!(segment_coverage("", 6.5), 0.0); assert_eq!(segment_coverage(full, 0.0), 0.0); }
+    #[test] fn audio_is_audible_should_reject_silence_and_empty() { assert!(!audio_is_audible(&[])); assert!(!audio_is_audible(&vec![0.0f32; 16000])); assert!(!audio_is_audible(&vec![0.001f32; 16000])); assert!(audio_is_audible(&vec![0.1f32; 16000])); }
     #[test] fn transcribe_timeout_should_scale_with_clip_length() { assert_eq!(transcribe_timeout(10.0), Duration::from_secs(40)); assert_eq!(transcribe_timeout(30.0), Duration::from_secs(120)); assert_eq!(transcribe_timeout(60.0), Duration::from_secs(240)); }
     #[test] fn stderr_has_vulkan_backend_should_detect_gpu_usage() { let gpu = "whisper_backend_init_gpu: using Vulkan0 backend\nwhisper_print_timings: total time = 3.0s\n"; assert!(stderr_has_vulkan_backend(gpu)); let cpu = "whisper_backend_init_cpu: using CPU backend\nwhisper_print_timings: total time = 130.0s\n"; assert!(!stderr_has_vulkan_backend(cpu)); let empty = ""; assert!(!stderr_has_vulkan_backend(empty)); }
     #[test] fn wait_timeout_should_detect_and_kill_hung_child() { let mut child = std::process::Command::new("ping").arg("-n").arg("31").arg("127.0.0.1").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().expect("spawn ping sleep"); let started = std::time::Instant::now(); let waited = child.wait_timeout(Duration::from_secs(2)).unwrap(); assert!(waited.is_none(), "ping child should not exit in 2s"); child.kill().unwrap(); child.wait().unwrap(); assert!(started.elapsed() < Duration::from_secs(5), "kill should be prompt, took {:?}", started.elapsed()); }
@@ -664,7 +913,7 @@ mod tests {
     }
     #[test] #[ignore] fn transcribe_via_cli_should_transcribe_sample_wav() { let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test"); let speech = test_dir.join("speech_test.wav"); if !speech.exists() { eprintln!("SKIP: speech_test.wav missing"); return; }         let samples = load_test_wav_16k(&speech).expect("load speech_test.wav");
         let t0 = std::time::Instant::now();
-        let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None).expect("transcribe_via_cli"); let elapsed = t0.elapsed().as_secs_f32(); println!("transcribe_via_cli: {elapsed:.2}s -> \"{text}\""); assert!(!text.trim().is_empty(), "transcript must not be empty"); assert!(!text.contains('['), "bracket non-speech tags should be stripped: {text}"); assert!(elapsed < 15.0, "too slow for Vulkan path: {elapsed:.2}s"); }
+        let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None, true).expect("transcribe_via_cli"); let elapsed = t0.elapsed().as_secs_f32(); println!("transcribe_via_cli: {elapsed:.2}s -> \"{text}\""); assert!(!text.trim().is_empty(), "transcript must not be empty"); assert!(!text.contains('['), "bracket non-speech tags should be stripped: {text}"); assert!(elapsed < 15.0, "too slow for Vulkan path: {elapsed:.2}s"); }
     #[test] #[ignore] fn transcribe_via_cli_should_return_empty_for_noise() { let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test"); for name in ["noise_loud.wav", "noise_crackle.wav", "silence.wav"] { let p = test_dir.join(name); if !p.exists() { eprintln!("SKIP: {name} missing"); continue; }             let samples = load_test_wav_16k(&p).expect("load noise sample");
-            let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None).expect("transcribe_via_cli"); println!("{name}: -> \"{text}\""); assert!(text.trim().is_empty(), "{name} should yield empty transcript, got \"{text}\""); } }
+            let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None, true).expect("transcribe_via_cli"); println!("{name}: -> \"{text}\""); assert!(text.trim().is_empty(), "{name} should yield empty transcript, got \"{text}\""); } }
 }

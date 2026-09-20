@@ -27,6 +27,10 @@ pub(crate) async fn test_dictation(
         .then_some(settings.initial_prompt.clone());
     let model_file = settings.whisper_model.clone();
     let provider = settings.whisper_provider.clone();
+    // Snapshot the GPU verdict outside `spawn_blocking`: `state` is borrowed
+    // for the command lifetime, but the blocking closure requires 'static.
+    // A plain bool is Copy + 'static, so it crosses freely.
+    let use_gpu = state.local_gpu_allowed();
     let (transcript, latency_ms) =
         tokio::task::spawn_blocking(move || -> anyhow::Result<(String, u64)> {
             let stop = Arc::new(AtomicBool::new(false));
@@ -37,7 +41,7 @@ pub(crate) async fn test_dictation(
             });
             let t0 = Instant::now();
             let samples = capture_until_stopped(stop, mic, |_| {})?;
-            let p = whisper::provider_for(&provider, &model_file)?;
+            let p = whisper::provider_for(&provider, &model_file, use_gpu)?;
             let transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;
             Ok((transcript.trim().to_string(), t0.elapsed().as_millis() as u64))
         })

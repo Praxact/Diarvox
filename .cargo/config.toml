@@ -17,4 +17,9 @@ pipelining = false
 # strips (LNK2001/LNK2019: __isa_available, __GSHandlerCheck_SEH, ...).
 # Without the exclusion the linker keeps the same resolution and only re-emits
 # the benign LNK4098 diagnostic.
-rustflags = ["-C", "debuginfo=0", "-C", "codegen-units=1"]
+# 2026-09-19: silence that diagnostic WITHOUT changing resolution via
+# link.exe `/IGNORE:4098` (suppresses only warning 4098). Do NOT go back to
+# `/NODEFAULTLIB:LIBCMT` — it changes which CRT gets linked and breaks the
+# cdylib link (LNK2001/LNK2019, Phase 6). If a *different* unresolved-external
+# ever appears, investigate which dependency pulls a conflicting CRT instead.
+rustflags = ["-C", "debuginfo=0", "-C", "codegen-units=1", "-C", "link-args=/IGNORE:4098"]
