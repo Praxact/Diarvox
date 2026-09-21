@@ -1,0 +1,10 @@
+
+> vite-app@0.0.1 dev
+> vite
+
+[33mPort 5173 is in use on a wildcard address, but localhost:5173 is available. There may be another server running on a wildcard IP on port 5173.[39m
+
+  [32m[1mVITE[22m v8.2.2[39m  [2mready in [0m[1m2284[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5173[22m/[39m
+[2m  [32m➜[39m  [1mNetwork[22m[2m: use [22m[1m--host[22m[2m to expose[22m

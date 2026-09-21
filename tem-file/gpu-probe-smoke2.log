@@ -1,0 +1,4 @@
+checking whisper provider and model ...
+whisper provider: local  model: ggml-tiny.bin  cli: C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\vendor/whisper/whisper-cli.exe  key present: n/a (offline)
+hotkey active: HotkeyCombo { ctrl: true, alt: true, shift: false, win: false, key: None } (mode: Hold)
+gpu probe: cached verdict for whisper 1.9.3-dev: gpu_ok=true

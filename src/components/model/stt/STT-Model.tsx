@@ -9,6 +9,7 @@ import { ModelSection } from './model-section'
 import { PromptSection } from './prompt-section'
 import type { WhisperModelOption } from './options'
 import { NO_DOWNLOAD_PROGRESS, NO_WHISPER_MODELS } from './options'
+import { FEATURES } from '@/config/features'
 
 export function Model({
   initialPrompt,
@@ -35,25 +36,30 @@ export function Model({
   isDownloading?: string | null
   className?: string
 }) {
+  // Local-only mode: the provider picker is hidden and everything downstream
+  // sees `local`. Flip FEATURES.localOnlyTranscription to restore providers.
+  const effectiveProvider = FEATURES.localOnlyTranscription ? 'local' : whisperProvider
   return (
     <Card className={cn(className)}>
       <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-2 text-base">
           <Cpu className="size-4 text-muted-foreground" />
-          STT Provider & Model
+          STT Model
         </CardTitle>
-        <CardDescription>Speech to text models for local and cloud.</CardDescription>
+        <CardDescription>Speech-to-text models for local and cloud.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        <ProviderSection
-          whisperProvider={whisperProvider}
-          onWhisperProviderChange={onWhisperProviderChange}
-          whisperModel={whisperModel}
-          onWhisperModelChange={onWhisperModelChange}
-        />
-        {whisperProvider !== 'local' && <ApiKeySection whisperProvider={whisperProvider} />}
+        {!FEATURES.localOnlyTranscription && (
+          <ProviderSection
+            whisperProvider={whisperProvider}
+            onWhisperProviderChange={onWhisperProviderChange}
+            whisperModel={whisperModel}
+            onWhisperModelChange={onWhisperModelChange}
+          />
+        )}
+        {effectiveProvider !== 'local' && <ApiKeySection whisperProvider={effectiveProvider} />}
         <ModelSection
-          whisperProvider={whisperProvider}
+          whisperProvider={effectiveProvider}
           whisperModel={whisperModel}
           onWhisperModelChange={onWhisperModelChange}
           whisperModels={whisperModels}

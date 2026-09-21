@@ -44,7 +44,7 @@ export default function VisualizerSettings({
             <Palette className="h-4 w-4 text-muted-foreground" />
             Visualizer
           </CardTitle>
-          <CardDescription>Wave color and overlay appearance. Preview updates on save.</CardDescription>
+          <CardDescription>Wave color and overlay appearance.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6 md:flex-row">
           <div className="grid min-w-0 flex-1 content-start gap-2">
@@ -53,7 +53,7 @@ export default function VisualizerSettings({
               <ColorSwatchPicker value={visualizerColor} onChange={onChangeVisualizerColor} label="Pick wave color" />
               <Input value={visualizerColor} onChange={(e) => onChangeVisualizerColor(e.target.value)} className="flex-1" />
             </div>
-            <p className="text-xs text-muted-foreground">Hex color for the overlay wave. The preview above reflects this after save — or live if you wire it to the visualizer.</p>
+            <p className="text-xs text-muted-foreground">Hex color for the overlay wave.</p>
           </div>
 
           <div className="grid min-w-0 flex-1 content-start gap-2">
@@ -62,7 +62,7 @@ export default function VisualizerSettings({
               <ColorSwatchPicker value={visualizerBackground} onChange={onChangeVisualizerBackground} label="Pick background color" />
               <Input value={visualizerBackground} onChange={(e) => onChangeVisualizerBackground(e.target.value)} className="flex-1" />
             </div>
-            <p className="text-xs text-muted-foreground">Background for the overlay. White grid dots are faint — dark backgrounds show best, light needs dark wave.</p>
+            <p className="text-xs text-muted-foreground">Background for the overlay. Dark backgrounds show best; on light ones, use a dark wave.</p>
           </div>
 
           <div className="grid min-w-0 flex-1 content-start gap-2">
@@ -112,7 +112,7 @@ export default function VisualizerSettings({
                 ))}
               </div>
             )}
-            <p className="text-xs text-muted-foreground">Animated border around the overlay — four corner glows, or one flat color.</p>
+            <p className="text-xs text-muted-foreground">Animated border around the overlay. Four corner glows, or one flat color.</p>
           </div>
         </CardContent>
       </Card>

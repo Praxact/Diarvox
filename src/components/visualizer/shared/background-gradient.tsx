@@ -29,6 +29,7 @@ export const BackgroundGradient = ({
   colors = DEFAULT_GRADIENT_COLORS,
   mode = 'gradient',
   solidColor = DEFAULT_SOLID_COLOR,
+  pill = false,
 }: {
   children?: React.ReactNode;
   className?: string;
@@ -41,6 +42,8 @@ export const BackgroundGradient = ({
   mode?: GradientMode;
   /** Frame hex used when mode is 'solid'. */
   solidColor?: string;
+  /** Pill chip: fully-rounded ring that stays even at any size. Default matches rounded-2xl content. */
+  pill?: boolean;
 }) => {
   const isSolid = mode === 'solid';
   return (
@@ -75,7 +78,10 @@ export const BackgroundGradient = ({
         className={cn(
           // 18px = 16px content radius (rounded-2xl) + 2px ring padding:
           // matched radii keep the ring uniformly thick around corners.
-          "absolute inset-0 rounded-[18px] z-1 will-change-transform"
+          // Pill mode is self-matching at any size (50% everywhere).
+          pill
+            ? "absolute inset-0 rounded-full z-1 will-change-transform"
+            : "absolute inset-0 rounded-[18px] z-1 will-change-transform"
         )}
       />
 

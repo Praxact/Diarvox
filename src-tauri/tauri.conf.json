@@ -27,8 +27,8 @@
       {
         "label": "overlay",
         "title": "OffRecord Overlay",
-        "width": 220,
-        "height": 90,
+        "width": 140,
+        "height": 40,
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,

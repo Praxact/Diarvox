@@ -115,17 +115,17 @@ export function General({ hotkey, onHotkeyChange, hotkeyMode, onHotkeyModeChange
           <Keyboard className="h-4 w-4 text-muted-foreground" />
           Hotkey
         </CardTitle>
-        <CardDescription>Hold behavior. Transcription language is auto-detected per utterance.</CardDescription>
+        <CardDescription>The key that starts dictation. Language is auto-detected per utterance.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <div className="grid gap-2">
           <Label htmlFor="hotkey" className="flex items-center gap-1.5">
-            Global hotkey {hotkeyMode === 'toggle' ? '(press to start/stop)' : '(press & hold)'}
-            <span className="text-xs font-normal text-muted-foreground">— {hotkeyMode === 'toggle' ? 'press again to paste at cursor' : 'release to paste at cursor'}</span>
+            Global hotkey
+            <span className="text-xs font-normal text-muted-foreground">{hotkeyMode === 'toggle' ? '(press to start, press again to paste)' : '(hold to record, release to paste)'}</span>
           </Label>
           <HotkeyCapture value={hotkey} onChange={onHotkeyChange} />
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Uses <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">WH_KEYBOARD_LL</code> low-level hook. Must pump Win32 messages on a dedicated thread — not `RegisterHotKey`.
+            Listens system-wide, even when the app is in the background.
           </p>
         </div>
 
@@ -133,7 +133,7 @@ export function General({ hotkey, onHotkeyChange, hotkeyMode, onHotkeyModeChange
           <div className="space-y-1">
             <div className="text-sm font-medium">Toggle to record</div>
             <p className="text-xs text-muted-foreground">
-              Press once to start, press again to stop — no holding. Stops automatically after 5 minutes.
+              Press once to start, press again to stop. No holding. Stops by itself after 5 minutes.
             </p>
           </div>
           <Switch

@@ -83,8 +83,8 @@ export function ProviderSection({
         </DropdownMenuContent>
       </DropdownMenu>
       <p className="text-xs text-muted-foreground">
-        <code className="font-mono">local</code> = offline <code>whisper-cli --device 0</code> (no data leaves device). Cloud = audio
-        sent to provider.
+        Local runs offline on this device. Nothing leaves it. Cloud sends your audio to the
+        provider.
       </p>
     </div>
   )

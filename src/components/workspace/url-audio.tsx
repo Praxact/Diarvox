@@ -49,7 +49,7 @@ export function UrlAudio({ className }: { className?: string }) {
             id="url-audio-input"
             inputMode="url"
             autoComplete="off"
-            placeholder="https://cdn.whisperweb.dev/assets/samples/ted_60_16k.wav"
+            placeholder="Enter a direct link to an audio or video file"
             value={url}
             aria-invalid={error ? true : undefined}
             onChange={(event) => {
@@ -76,9 +76,9 @@ export function UrlAudio({ className }: { className?: string }) {
 
         {notice && (
           <Alert>
-            <AlertTitle>URL import isn&apos;t wired yet</AlertTitle>
+            <AlertTitle>URL import isn&apos;t ready yet</AlertTitle>
             <AlertDescription>
-              The link looks good. Downloading and transcribing from URL is the next step.
+              The link looks good. Downloading and transcribing from a link is coming next.
             </AlertDescription>
           </Alert>
         )}

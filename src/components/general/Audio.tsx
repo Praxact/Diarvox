@@ -41,7 +41,7 @@ export function Audio({
           <Mic className="h-4 w-4 text-muted-foreground" />
           Audio
         </CardTitle>
-        <CardDescription>Live capture via `cpal` (WASAPI). Auto-resampled to 16kHz mono via `rubato`.</CardDescription>
+        <CardDescription>Captures live audio and resamples it to 16kHz mono.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="grid gap-2">
@@ -71,14 +71,14 @@ export function Audio({
             </DropdownMenuContent>
           </DropdownMenu>
           <p className="text-xs text-muted-foreground">
-            Native rate (44.1/48kHz) is resampled on key-up — unlike batch `input.wav`, live input is never hard-rejected.
+            Works with any mic sample rate. Live audio is never rejected.
           </p>
         </div>
 
         <div className="flex items-center gap-2 rounded-lg border border-dashed bg-muted/20 p-3">
           <div className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
           <span className="text-xs text-muted-foreground">
-            Hold your hotkey anywhere (Notion, VS Code, Chrome) — audio streams to warm Whisper.
+            Use your hotkey in any app, from Notion to Chrome.
           </span>
         </div>
       </CardContent>

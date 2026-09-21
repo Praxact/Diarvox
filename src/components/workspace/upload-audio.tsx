@@ -83,7 +83,7 @@ export function UploadAudio({ className }: { className?: string }) {
     }
     setNotice(
       rejected > 0
-        ? `Skipped ${rejected} unsupported file(s) — use: ${AUDIO_EXTENSIONS.join(', ')}`
+        ? `Skipped ${rejected} unsupported ${rejected === 1 ? 'file' : 'files'}. Use: ${AUDIO_EXTENSIONS.join(', ')}`
         : null,
     )
   }
@@ -193,7 +193,7 @@ export function UploadAudio({ className }: { className?: string }) {
           disabled={busy}
           onDrop={(files) => {
             if (!isTauri() && files.length > 0) {
-              setNotice('File import runs in the desktop app — open the app to transcribe files.')
+              setNotice('File import runs in the desktop app. Open the app to transcribe files.')
             }
           }}
           className={cn('border-dashed', dragging && 'border-primary bg-muted/40')}
@@ -233,7 +233,7 @@ export function UploadAudio({ className }: { className?: string }) {
 
         {items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No files yet — drop files above or browse to add more anytime.
+            No files yet. Drop files above or browse.
           </p>
         ) : (
           <ScrollArea viewportClassName="max-h-64">

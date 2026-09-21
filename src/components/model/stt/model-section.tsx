@@ -91,7 +91,7 @@ function DownloadStatus({
           {isDownloading === whisperModel ? 'Downloading…' : `Download ${currentLabel}`}
         </Button>
         <span className="text-xs text-muted-foreground">
-          Not yet downloaded — {currentSize ?? '??'} download on click
+          Not downloaded yet{currentSize ? ` (${currentSize})` : ''}.
         </span>
       </div>
       {pct !== null && isDownloading === whisperModel && (
@@ -132,7 +132,7 @@ export function ModelSection({
       (o) => o.value === whisperModel,
     ) ??
     WHISPER_MODEL_OPTIONS.find((o) => o.value === whisperModel) ??
-    WHISPER_MODEL_OPTIONS.find((o) => o.value === 'ggml-base.en.bin')!
+    WHISPER_MODEL_OPTIONS.find((o) => o.value === 'ggml-base.bin')!
   const modelInfo = whisperModels.find((m) => m.value === whisperModel) as WhisperModelOption | undefined
   const isDownloaded = isLocal ? (modelInfo?.is_downloaded ?? false) : true
 
@@ -140,9 +140,9 @@ export function ModelSection({
     <div className="grid gap-2">
       <Label htmlFor="whisperModel" className="flex items-center gap-2">
         <Cpu className="size-4 text-muted-foreground" />
-        Whisper model
+        Model
         <Badge variant="outline" className="text-xs">
-          {isLocal ? (isDownloaded ? '✓ Downloaded' : '↓ Download needed') : 'Cloud — no download'}
+          {isLocal ? (isDownloaded ? '✓ Downloaded' : '↓ Download needed') : 'No download needed'}
         </Badge>
       </Label>
       <DropdownMenu>
@@ -166,7 +166,7 @@ export function ModelSection({
         <DropdownMenuContent align="start" className="w-[--anchor-width] overflow-y-hidden p-0">
           <div className="p-1 pb-0">
             <DropdownMenuGroup>
-              <DropdownMenuLabel>{isLocal ? 'Whisper model (download to use)' : `Model for ${whisperProvider}`}</DropdownMenuLabel>
+              <DropdownMenuLabel>{isLocal ? 'STT model (download to use)' : `Model for ${whisperProvider}`}</DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
           </div>
@@ -203,7 +203,8 @@ export function ModelSection({
         />
       )}
       <p className="text-xs text-muted-foreground">
-        Pick any model that fits your machine — next dictation uses it. Large models need 1.5-3GB download and are slower on Vega 8.
+        Pick any model that fits your machine. The next dictation uses it. Large models need a
+        1.5 to 3GB download.
       </p>
     </div>
   )

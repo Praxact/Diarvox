@@ -146,7 +146,7 @@ export default function Root() {
             {(() => {
               switch (route) {
                 case '/dashboard':
-                  return <DashboardPage onNavigate={navigate} />
+                  return <DashboardPage />
                 case '/general':
                   return <GeneralPage settings={settings} onUpdate={update} micDevices={micDevices} />
                 case '/visualizer':
@@ -154,9 +154,9 @@ export default function Root() {
                 case '/models':
                   return <ModelsPage settings={settings} onUpdate={update} />
                 case '/workspace':
-                  return <WorkspacePage onNavigate={navigate} />
+                  return <WorkspacePage />
                 default:
-                  return <DashboardPage onNavigate={navigate} />
+                  return <DashboardPage />
               }
             })()}
           </div>

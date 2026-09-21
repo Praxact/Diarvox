@@ -181,7 +181,7 @@ export const FlickeringGrid: React.FC<FlickeringGridProps> = ({
   return (
     <div
       ref={containerRef}
-      className={cn(`h-full w-full ${className}`)}
+      className={cn(`h-full w-full overflow-hidden rounded-full ${className}`)}
       {...props}
     >
       <canvas

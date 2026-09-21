@@ -16,7 +16,7 @@ fn default_initial_prompt() -> String {
 }
 
 fn default_whisper_model() -> String {
-    "ggml-base.en.bin".into()
+    "ggml-base.bin".into()
 }
 
 fn default_provider() -> String {

@@ -7,6 +7,7 @@ import {
   DEFAULT_SOLID_COLOR,
   type GradientMode,
 } from './gradient';
+import { FEATURES } from '@/config/features';
 
 /** UI-side settings shape (frontend types — mirrors Rust serde camelCase). */
 export type DtypeOption = 'f32' | 'f16' | 'bf16';
@@ -50,7 +51,7 @@ export const DEFAULT_SETTINGS: DictationSettings = {
   gradientMode: DEFAULT_GRADIENT_MODE,
   gradientSolidColor: DEFAULT_SOLID_COLOR,
   initialPrompt: '',
-  whisperModel: 'ggml-base.en.bin',
+  whisperModel: 'ggml-base.bin',
   whisperProvider: 'local',
 };
 
@@ -99,6 +100,10 @@ export async function getSettings(): Promise<DictationSettingsPayload> {
     if (out.initialPrompt === BAD_PROMPT) out = { ...out, initialPrompt: '' };
     if (!(out as unknown as { whisperProvider: string }).whisperProvider)
       out = { ...out, whisperProvider: 'local' };
+    if (FEATURES.localOnlyTranscription) out = { ...out, whisperProvider: 'local' };
+    // Heal stale cloud-era model ids (e.g. whisper-large-v3): local files end with .bin.
+    if (FEATURES.localOnlyTranscription && !out.whisperModel.endsWith('.bin'))
+      out = { ...out, whisperModel: 'ggml-base.bin' };
     if (
       !Array.isArray(out.gradientColors) ||
       out.gradientColors.length !== 4 ||
@@ -126,11 +131,14 @@ export async function getSettings(): Promise<DictationSettingsPayload> {
 
 /** Saves settings. Applies hotkey + startup toggle in the daemon via invoke. */
 export async function saveSettings(settings: DictationSettingsPayload): Promise<DictationSettingsPayload> {
+  const payload = FEATURES.localOnlyTranscription
+    ? { ...settings, whisperProvider: 'local' }
+    : settings;
   if (isTauri()) {
-    return invoke<DictationSettingsPayload>('save_settings', { settings });
+    return invoke<DictationSettingsPayload>('save_settings', { settings: payload });
   } else {
-    localStorage.setItem(LS_KEY, JSON.stringify(settings));
-    return settings;
+    localStorage.setItem(LS_KEY, JSON.stringify(payload));
+    return payload;
   }
 }
 

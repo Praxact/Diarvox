@@ -30,8 +30,9 @@ export default function VisualizerPage({
         <div className="bg-transparent">
           <div className="mx-auto flex max-w-4xl flex-col gap-3 p-0">
             <BackgroundGradient
-              containerClassName="rounded-2xl"
-              className="relative flex h-40 w-full items-center justify-center overflow-hidden rounded-2xl p-0"
+              pill
+              containerClassName="rounded-full"
+              className="relative flex h-40 w-full items-center justify-center overflow-hidden rounded-full p-0"
               style={{ backgroundColor: visualizerBackground } as React.CSSProperties}
               animate={true}
               colors={settings.gradientColors}
@@ -53,7 +54,7 @@ export default function VisualizerPage({
                 colorShift={0.08}
                 lineWidth={2}
                 blur={0.7}
-                className="w-full relative max-w-3xl"
+                className="w-[85%] relative"
               />
             </BackgroundGradient>
           </div>

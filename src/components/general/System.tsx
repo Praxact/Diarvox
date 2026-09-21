@@ -23,13 +23,13 @@ export function System({
     <Card className={cn('w-full', className)}>
       <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-2 text-base">System</CardTitle>
-        <CardDescription>Tray, startup, and injection behavior.</CardDescription>
+        <CardDescription>Tray, startup, and pasting.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex items-center justify-between rounded-lg border p-4">
           <div>
             <Label className="mb-1">Launch at login</Label>
-            <p className="text-xs text-muted-foreground">Registers HKCU\\...\\Run (no admin). Starts with --minimized to tray.</p>
+            <p className="text-xs text-muted-foreground">Starts with Windows, minimized to the tray. No admin needed.</p>
           </div>
           <Switch checked={launchAtLogin} onCheckedChange={(v) => onLaunchChange?.(Boolean(v))} />
         </div>
@@ -37,12 +37,12 @@ export function System({
         <div className="flex items-center justify-between rounded-lg border p-4">
           <div>
             <Label className="mb-1">Restore clipboard after paste</Label>
-            <p className="text-xs text-muted-foreground">Save → arbboard set → Ctrl+V via enigo/SendInput → 250ms → restore. Matches Wispr Flow.</p>
+            <p className="text-xs text-muted-foreground">Your clipboard is put back after pasting.</p>
           </div>
           <Switch checked={restoreClipboard} onCheckedChange={(v) => onRestoreChange?.(Boolean(v))} />
         </div>
 
-        <div className="text-sm text-muted-foreground">Single-instance enforced via CreateMutexW — second launch focuses existing window.</div>
+        <div className="text-sm text-muted-foreground">Only one copy runs. Opening the app again focuses the window.</div>
       </CardContent>
     </Card>
   )

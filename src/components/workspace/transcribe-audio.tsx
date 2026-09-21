@@ -1,36 +1,13 @@
 "use client"
 
-import { useEffect, useState } from 'react'
-import { ArrowRight, FolderOpen, Link2, Mic } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { FolderOpen, Link2, Mic } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { RecordAudio } from './record-audio'
 import { UploadAudio } from './upload-audio'
 import { UrlAudio } from './url-audio'
-import { listHistory } from '@/lib/tauri'
 import { cn } from '@/lib/utils'
 
-export function TranscribeAudio({
-  onNavigate,
-  className,
-}: {
-  onNavigate: (path: string) => void
-  className?: string
-}) {
-  const [savedCount, setSavedCount] = useState<number | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    listHistory()
-      .then((entries) => {
-        if (!cancelled) setSavedCount(entries.length)
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
+export function TranscribeAudio({ className }: { className?: string }) {
   return (
     <div className={cn('flex flex-col gap-4', className)}>
       <Tabs defaultValue="file">
@@ -48,25 +25,6 @@ export function TranscribeAudio({
             From URL
           </TabsTrigger>
         </TabsList>
-        <div
-          className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0 text-center text-sm text-muted-foreground"
-          aria-live="polite"
-        >
-          <span>
-            {savedCount === null
-              ? 'Loading saved transcripts…'
-              : `You have ${savedCount} saved transcript${savedCount === 1 ? '' : 's'}.`}
-          </span>
-          <Button
-            variant="link"
-            size="sm"
-            className="gap-1 px-1"
-            onClick={() => onNavigate('/dashboard')}
-          >
-            View Dashboard
-            <ArrowRight />
-          </Button>
-        </div>
         <TabsContent value="file">
           <UploadAudio />
         </TabsContent>

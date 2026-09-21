@@ -14,7 +14,7 @@ export function LastError({
     <Card className="w-full">
       <CardHeader className="pb-4">
         <CardTitle className="text-base">Last error</CardTitle>
-        <CardDescription>Most recent dictation failure, if any.</CardDescription>
+        <CardDescription>Latest dictation failure.</CardDescription>
       </CardHeader>
       <CardContent>
         {checking ? (
@@ -27,7 +27,7 @@ export function LastError({
             </span>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">None — all clear.</p>
+          <p className="text-sm text-muted-foreground">None. All clear.</p>
         )}
       </CardContent>
     </Card>

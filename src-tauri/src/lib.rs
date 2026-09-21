@@ -59,6 +59,30 @@ fn fallback_tray_icon() -> tauri::image::Image<'static> {
     tauri::image::Image::new_owned(rgba, S as u32, S as u32)
 }
 
+/// Tooltip text reflecting the configured hotkey + press behavior.
+pub(crate) fn tray_tooltip_text(hotkey: &str, hotkey_mode: &str) -> String {
+    if hotkey_mode == "toggle" {
+        format!("OffRecord — press {hotkey} to dictate")
+    } else {
+        format!("OffRecord — hold {hotkey} to dictate")
+    }
+}
+
+/// Pushes the current hotkey/mode from settings onto the tray tooltip.
+/// Best-effort: logs and continues when the tray is unavailable.
+pub(crate) fn refresh_tray_tooltip(app: &AppHandle) {
+    let (hotkey, mode) = {
+        let state: tauri::State<Arc<AppState>> = app.state();
+        let settings = state.settings.lock();
+        (settings.hotkey.clone(), settings.hotkey_mode.clone())
+    };
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        if let Err(error) = tray.set_tooltip(Some(tray_tooltip_text(&hotkey, &mode))) {
+            eprintln!("failed to update tray tooltip: {error:#}");
+        }
+    }
+}
+
 /// Creates the tray (status line + Quit). Returns the status MenuItem so the
 /// daemon thread can update it per state. Menu events handled via on_menu_event.
 fn build_tray(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
@@ -68,7 +92,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .menu(&menu)
-        .tooltip("OffRecord — hold Ctrl+Win to dictate");
+        .tooltip("OffRecord — hold Ctrl+Alt to dictate");
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
     } else {
@@ -205,6 +229,7 @@ pub fn run() {
         .setup(move |app| {
             let handle = app.handle().clone();
             let tray_status = build_tray(&handle).expect("failed to create tray");
+            refresh_tray_tooltip(&handle);
 
             // `--minimized` (login autostart) hides the settings window at launch.
             if std::env::args().any(|a| a == "--minimized") {

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import type { HealthSnapshot } from '@/lib/tauri'
+import { FEATURES } from '@/config/features'
 
 function ReadinessRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -81,9 +82,11 @@ function ReadinessRows({ health }: { health: HealthSnapshot }) {
       <ReadinessRow label="Microphone">
         <span className="truncate">{health.mic ?? 'System default'}</span>
       </ReadinessRow>
-      <ReadinessRow label="API key">
-        <KeyStatus health={health} />
-      </ReadinessRow>
+      {!FEATURES.localOnlyTranscription && (
+        <ReadinessRow label="API key">
+          <KeyStatus health={health} />
+        </ReadinessRow>
+      )}
       <ReadinessRow label="Stt Engine">
         <Badge variant={health.cli_present ? 'secondary' : 'destructive'} className="text-xs">
           {health.cli_present ? '✓ Ready' : '✗ Missing'}
@@ -133,7 +136,7 @@ export function Readiness({
         <ReadinessHeader />
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            Live status needs the app — open this page in OffRecord, not the browser.
+            Live status needs the app. Open this page in OffRecord, not the browser.
           </p>
         </CardContent>
       </Card>

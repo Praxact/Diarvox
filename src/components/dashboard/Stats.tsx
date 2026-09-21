@@ -78,7 +78,7 @@ export function Stats({ entries }: { entries: HistoryEntry[] }) {
       <StatTile
         label="Cloud audio used"
         value={`${cloudMinutes.toFixed(1)} min`}
-        sub={`${cloudRows.length} cloud rows`}
+        sub={`${cloudRows.length} cloud utterances`}
       />
       <StatTile
         label="Errors 24h"

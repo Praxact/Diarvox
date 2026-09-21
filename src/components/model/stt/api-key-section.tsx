@@ -77,7 +77,7 @@ export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) 
           Delete
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">Stored in OS keychain (Windows Credential Manager) — never in settings.json.</p>
+      <p className="text-xs text-muted-foreground">Stored in the OS keychain (Windows Credential Manager). Never in settings.json.</p>
     </div>
   )
 }

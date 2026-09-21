@@ -69,13 +69,16 @@ pub(crate) fn capture_until_stopped(
     on_level: impl Fn(f32),
 ) -> Result<Vec<f32>> {
     let host = cpal::default_host();
-    let device = match mic_device_id {
-        Some(name) => host
+    // The settings file may carry the legacy sentinel "default" (or an empty
+    // string) instead of null — both mean the system default device, never a
+    // literal device name to search for.
+    let device = match mic_device_id.as_deref() {
+        Some(name) if !name.is_empty() && name != "default" => host
             .input_devices()
             .context("failed to enumerate input devices")?
             .find(|d| d.name().map(|n| n == name).unwrap_or(false))
             .with_context(|| format!("mic device not found: {name}")),
-        None => host
+        _ => host
             .default_input_device()
             .context("no input device available — check mic permissions and that a mic is connected"),
     }?;

@@ -14,7 +14,7 @@ export function PromptSection({
   return (
     <div className="grid gap-2">
       <Label htmlFor="initialPrompt">
-        Whisper initial prompt <Badge variant="outline" className="text-xs">domain hint</Badge>
+        Model prompt <Badge variant="outline" className="text-xs">domain hint</Badge>
       </Label>
       <Input
         id="initialPrompt"
@@ -24,7 +24,7 @@ export function PromptSection({
         placeholder="The user is dictating in English. Transcribe clearly with proper punctuation."
         className="font-mono text-sm"
       />
-      <p className="text-xs text-muted-foreground">Optional hint for whisper — e.g. knife sharpening, kitchen tools. Empty = no prompt.</p>
+      <p className="text-xs text-muted-foreground">Optional hint for the model, like knife sharpening or kitchen tools. Leave it empty for no prompt.</p>
     </div>
   )
 }

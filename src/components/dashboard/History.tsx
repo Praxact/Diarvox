@@ -64,12 +64,12 @@ export function History({
     <Card className="w-full">
       <CardHeader className="pb-4">
         <CardTitle className="text-base">History</CardTitle>
-        <CardDescription>Recent utterances, newest first. Stored only on this machine.</CardDescription>
+        <CardDescription>Recent utterances, newest first.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {/* List is capped at ~5 entries; the scrollbar appears only on overflow. */}
         {entries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No utterances yet — dictate something.</p>
+          <p className="text-sm text-muted-foreground">No utterances yet. Dictate something.</p>
         ) : (
           <ScrollArea viewportClassName="max-h-[340px]">
             <div className="flex flex-col divide-y divide-border rounded-md border">

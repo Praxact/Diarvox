@@ -18,7 +18,7 @@ import {
   type TestDictationResult,
 } from '@/lib/tauri'
 
-export default function DashboardPage({ onNavigate }: { onNavigate: (path: string) => void }) {
+export default function DashboardPage() {
   const [health, setHealth] = useState<HealthSnapshot | null>(null)
   const [lastError, setLastError] = useState<LastErrorInfo | null>(null)
   const [checking, setChecking] = useState(true)
@@ -108,7 +108,6 @@ export default function DashboardPage({ onNavigate }: { onNavigate: (path: strin
           testResult={testResult}
           testError={testError}
           onTest={() => void runTest()}
-          onNavigate={onNavigate}
         />
         <Readiness health={health} checking={checking} onRefresh={() => void refresh()} />
         <LastError lastError={lastError} checking={checking} />
