@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
 import type { DropEvent, DropzoneOptions, FileRejection } from "react-dropzone";
 import { useDropzone } from "react-dropzone";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type DropzoneContextType = {
@@ -81,20 +80,21 @@ export const Dropzone = ({
       key={JSON.stringify(src)}
       value={{ src, accept, maxSize, minSize, maxFiles }}
     >
-      <Button
+      {/* Plain div root (not a Button): children may contain interactive
+          controls like the Browse button, and buttons cannot nest. */}
+      <div
         className={cn(
-          "relative h-auto w-full flex-col overflow-hidden p-8",
+          "relative flex h-auto w-full flex-col overflow-hidden rounded-lg border border-border bg-background p-8 dark:border-input dark:bg-input/30",
           isDragActive && "outline-none ring-1 ring-ring",
+          disabled && "pointer-events-none opacity-50",
           className
         )}
-        disabled={disabled}
-        type="button"
-        variant="outline"
+        aria-disabled={disabled || undefined}
         {...getRootProps()}
       >
         <input {...getInputProps()} disabled={disabled} />
         {children}
-      </Button>
+      </div>
     </DropzoneContext.Provider>
   );
 };
