@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { AudioLines, AudioWaveform, Cpu, FileAudio, LayoutDashboard, Moon, Settings2, Sun } from "lucide-react"
+import { AudioLines, AudioWaveform, Cpu, FileAudio, LayoutDashboard, Moon, Settings2, Sun, type LucideIcon } from "lucide-react"
 
 import {
   Sidebar,
@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/sidebar"
 import { useTheme } from "@/components/shared/theme-provider"
 
-const mainItems = [
+const mainItems: NavItem[] = [
   {
     title: "Dashboard",
     url: "/dashboard",
@@ -31,7 +31,7 @@ const mainItems = [
   },
 ]
 
-const settingsItems = [
+const settingsItems: NavItem[] = [
   {
     title: "General",
     url: "/general",
@@ -48,6 +48,39 @@ const settingsItems = [
     icon: AudioLines,
   },
 ]
+
+type NavItem = {
+  title: string
+  url: string
+  icon: LucideIcon
+}
+
+function NavMenuItems({
+  items,
+  activeRoute,
+  onNavigate,
+}: {
+  items: NavItem[]
+  activeRoute: string
+  onNavigate: (path: string) => void
+}) {
+  return (
+    <>
+      {items.map((item) => (
+        <SidebarMenuItem key={item.title}>
+          <SidebarMenuButton
+            tooltip={item.title}
+            isActive={activeRoute === item.url}
+            onClick={() => onNavigate(item.url)}
+          >
+            <item.icon />
+            <span>{item.title}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+    </>
+  )
+}
 
 export function AppSidebar({
   activeRoute,
@@ -83,36 +116,14 @@ export function AppSidebar({
 
       <SidebarContent>
         <SidebarMenu className="gap-1 p-2">
-          {mainItems.map((item) => (
-            <SidebarMenuItem key={item.title}>
-              <SidebarMenuButton
-                tooltip={item.title}
-                isActive={activeRoute === item.url}
-                onClick={() => onNavigate(item.url)}
-              >
-                <item.icon />
-                <span>{item.title}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
+          <NavMenuItems items={mainItems} activeRoute={activeRoute} onNavigate={onNavigate} />
         </SidebarMenu>
 
         <SidebarGroup>
           <SidebarGroupLabel>Settings</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {settingsItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton
-                    tooltip={item.title}
-                    isActive={activeRoute === item.url}
-                    onClick={() => onNavigate(item.url)}
-                  >
-                    <item.icon />
-                    <span>{item.title}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              <NavMenuItems items={settingsItems} activeRoute={activeRoute} onNavigate={onNavigate} />
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
