@@ -22,6 +22,87 @@ pub(crate) async fn transcribe_audio_file(
     audio_decode::validate_audio_file(std::path::Path::new(&path))
         .map_err(|e| e.to_string())?;
 
+    transcribe_file_job(window, state, path).await
+}
+
+/// Downloads audio from an http(s) URL to a temp file, then runs the same
+/// file pipeline. Extension comes from the URL path (decode needs it);
+/// downloads are capped at the file size limit.
+#[tauri::command]
+pub(crate) async fn transcribe_audio_url(
+    window: tauri::Window,
+    state: State<'_, Arc<AppState>>,
+    url: String,
+) -> Result<FileTranscriptionResult, String> {
+    use futures_util::StreamExt;
+    use std::io::Write;
+
+    let parsed: reqwest::Url =
+        url.parse().map_err(|_| "Enter a valid http(s) URL.".to_string())?;
+    if parsed.scheme() != "http" && parsed.scheme() != "https" {
+        return Err("Enter a valid http(s) URL.".to_string());
+    }
+    let ext = parsed
+        .path()
+        .rsplit('.')
+        .next()
+        .unwrap_or("")
+        .split(['?', '#'])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if !audio_decode::extension_allowed(std::path::Path::new(&format!("x.{ext}"))) {
+        return Err(format!(
+            "URL must end in a supported audio type — use one of: wav, mp3, m4a, ogg, mp4, aac, flac"
+        ));
+    }
+
+    let client = reqwest::Client::new();
+    let resp = client
+        .get(parsed)
+        .send()
+        .await
+        .map_err(|e| format!("Download failed: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("Download failed: HTTP {}", resp.status()));
+    }
+    if resp.content_length().is_some_and(|len| len > audio_decode::MAX_FILE_BYTES) {
+        return Err("Download too large (max 500 MB).".to_string());
+    }
+
+    let tmp = std::env::temp_dir().join(format!(
+        "offrecord-url-{}.{}",
+        crate::now_unix_ms(),
+        ext
+    ));
+    let mut file_out =
+        std::fs::File::create(&tmp).map_err(|e| format!("Failed to stage download: {e}"))?;
+    let mut downloaded: u64 = 0;
+    let mut stream = resp.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(|e| format!("Download failed: {e}"))?;
+        downloaded += chunk.len() as u64;
+        if downloaded > audio_decode::MAX_FILE_BYTES {
+            drop(file_out);
+            let _ = std::fs::remove_file(&tmp);
+            return Err("Download too large (max 500 MB).".to_string());
+        }
+        file_out
+            .write_all(&chunk)
+            .map_err(|e| format!("Failed to stage download: {e}"))?;
+    }
+    drop(file_out);
+
+    let result = transcribe_file_job(window, state, tmp.to_string_lossy().into_owned()).await;
+    let _ = std::fs::remove_file(&tmp);
+    result
+}
+
+async fn transcribe_file_job(
+    window: tauri::Window,
+    state: State<'_, Arc<AppState>>,
+    path: String,
+) -> Result<FileTranscriptionResult, String> {
     let settings = state.settings.lock().clone();
     let provider_name = settings.whisper_provider.clone();
     let model_file = settings.whisper_model.clone();

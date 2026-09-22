@@ -1,4 +1,4 @@
-//! Decode audio files (wav/mp3/m4a/ogg) to 16kHz mono `f32` for Whisper.
+//! Decode audio files (wav/mp3/m4a/ogg/mp4/aac/flac) to 16kHz mono `f32` for Whisper.
 //!
 //! The Whisper input contract is 16kHz mono samples (`whisper::transcribe_via_cli`).
 //! WAV goes through `hound`; everything else goes through `symphonia` (pure Rust,
@@ -24,7 +24,8 @@ use crate::audio::resample_to_16k_mono;
 pub(crate) const TARGET_SAMPLE_RATE: u32 = 16000;
 
 /// v1 allow-list (SEC-001). Extension match is ASCII case-insensitive.
-const ALLOWED_EXTENSIONS: &[&str] = &["wav", "mp3", "m4a", "ogg"];
+/// mp4 relies on the isomp4 demuxer (audio track); video-only files error out.
+const ALLOWED_EXTENSIONS: &[&str] = &["wav", "mp3", "m4a", "ogg", "mp4", "aac", "flac"];
 
 /// v1 guard against multi-hundred-MB files over the pipeline (RISK-005).
 pub(crate) const MAX_FILE_BYTES: u64 = 500 * 1024 * 1024;
@@ -45,7 +46,7 @@ pub(crate) fn validate_audio_file(path: &Path) -> Result<()> {
     }
     if !extension_allowed(path) {
         anyhow::bail!(
-            "unsupported audio type '{}' — use one of: wav, mp3, m4a, ogg",
+            "unsupported audio type '{}' — use one of: wav, mp3, m4a, ogg, mp4, aac, flac",
             path.extension().and_then(|e| e.to_str()).unwrap_or("?")
         );
     }
@@ -260,13 +261,13 @@ mod tests {
 
     #[test]
     fn extension_allowlist_should_accept_wav_mp3_m4a_ogg_and_reject_others() {
-        for ext in ["wav", "mp3", "m4a", "ogg", "WAV", "MP3"] {
+        for ext in ["wav", "mp3", "m4a", "ogg", "mp4", "aac", "flac", "WAV", "MP3"] {
             assert!(
                 extension_allowed(&PathBuf::from(format!("clip.{ext}"))),
                 "{ext} should be allowed"
             );
         }
-        for ext in ["txt", "mp4", "webm", "flac", ""] {
+        for ext in ["txt", "webm", "opus", ""] {
             assert!(
                 !extension_allowed(&PathBuf::from(format!("clip.{ext}"))),
                 "{ext} should be rejected"

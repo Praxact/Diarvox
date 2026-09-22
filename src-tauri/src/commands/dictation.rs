@@ -7,7 +7,10 @@ use serde::Serialize;
 use tauri::State;
 use crate::AppState;
 use crate::audio::capture_until_stopped;
+use crate::history;
+use crate::history::HistoryEntry;
 use crate::whisper;
+use crate::workspace::{FileTranscriptionResult, SAMPLE_RATE};
 /// Result of a dashboard test dictation (3s capture, transcribed, never pasted).
 #[derive(Debug, Clone, Serialize)]
 pub struct TestDictationResult {
@@ -51,5 +54,58 @@ pub(crate) async fn test_dictation(
     Ok(TestDictationResult {
         transcript,
         latency_ms,
+    })
+}
+
+/// Transcribes browser-captured 16k mono samples (Record tab): the frontend
+/// decodes + resamples with Web Audio, then hands the samples over invoke.
+/// Same transcription + history path as the file flow, never pastes.
+#[tauri::command]
+pub(crate) async fn transcribe_samples(
+    state: State<'_, Arc<AppState>>,
+    samples: Vec<f32>,
+) -> Result<FileTranscriptionResult, String> {
+    if samples.is_empty() {
+        return Err("no audio captured — record something first".to_string());
+    }
+    let settings = state.settings.lock().clone();
+    let initial_prompt = (!settings.initial_prompt.trim().is_empty())
+        .then_some(settings.initial_prompt.clone());
+    let model_file = settings.whisper_model.clone();
+    let provider = settings.whisper_provider.clone();
+    // Cloned for the history entry below; the originals move into the task.
+    let history_provider = provider.clone();
+    let history_model = model_file.clone();
+    let audio_secs = samples.len() as f32 / SAMPLE_RATE as f32;
+    // See test_dictation: snapshot the verdict outside `spawn_blocking`.
+    let use_gpu = state.local_gpu_allowed();
+    let (transcript, latency_ms) =
+        tokio::task::spawn_blocking(move || -> anyhow::Result<(String, u64)> {
+            let t0 = Instant::now();
+            let p = whisper::provider_for(&provider, &model_file, use_gpu)?;
+            let transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;
+            Ok((transcript.trim().to_string(), t0.elapsed().as_millis() as u64))
+        })
+        .await
+        .map_err(|e| format!("transcription task failed: {e}"))?
+        .map_err(|e| e.to_string())?;
+    let entry = HistoryEntry {
+        at_unix_ms: crate::now_unix_ms(),
+        provider: history_provider,
+        model: history_model,
+        audio_secs,
+        latency_ms,
+        chars: transcript.chars().count(),
+        transcript: transcript.clone(),
+        ok: !transcript.is_empty(),
+    };
+    if let Err(error) = history::append(entry) {
+        eprintln!("record: history append failed: {error:#}");
+    }
+    Ok(FileTranscriptionResult {
+        transcript: transcript.clone(),
+        audio_secs,
+        latency_ms,
+        chars: transcript.chars().count(),
     })
 }

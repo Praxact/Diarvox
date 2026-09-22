@@ -1,23 +1,29 @@
 "use client"
 
 import { useState } from 'react'
-import { Link2 } from 'lucide-react'
+import { Check, Copy, Link2 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
+import {
+  copyText,
+  transcribeAudioUrl,
+  type FileTranscriptionResult,
+} from '@/lib/tauri'
 
 export function UrlAudio({ className }: { className?: string }) {
   const [url, setUrl] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState(false)
+  const [result, setResult] = useState<FileTranscriptionResult | null>(null)
+  const [isImporting, setIsImporting] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   const trimmed = url.trim()
 
-  const handleImport = () => {
-    setNotice(false)
+  const handleImport = async () => {
     if (!trimmed) {
       setError('Paste a URL first.')
       return
@@ -30,7 +36,23 @@ export function UrlAudio({ className }: { className?: string }) {
       return
     }
     setError(null)
-    setNotice(true)
+    setResult(null)
+    setCopied(false)
+    setIsImporting(true)
+    try {
+      setResult(await transcribeAudioUrl(trimmed))
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setIsImporting(false)
+    }
+  }
+
+  const handleCopyResult = async () => {
+    if (!result || result.transcript.length === 0) return
+    await copyText(result.transcript)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1500)
   }
 
   return (
@@ -55,7 +77,6 @@ export function UrlAudio({ className }: { className?: string }) {
             onChange={(event) => {
               setUrl(event.target.value)
               if (error) setError(null)
-              if (notice) setNotice(false)
             }}
             onKeyDown={(event) => {
               if (event.key === 'Enter') handleImport()
@@ -70,17 +91,42 @@ export function UrlAudio({ className }: { className?: string }) {
           </Alert>
         )}
 
-        <Button size="lg" className="w-full" disabled={!trimmed} onClick={handleImport}>
-          Import
+        <Button
+          size="lg"
+          className="w-full"
+          disabled={!trimmed || isImporting}
+          onClick={() => void handleImport()}
+        >
+          {isImporting ? 'Transcribing…' : 'Transcribe'}
         </Button>
 
-        {notice && (
-          <Alert>
-            <AlertTitle>URL import isn&apos;t ready yet</AlertTitle>
-            <AlertDescription>
-              The link looks good. Downloading and transcribing from a link is coming next.
-            </AlertDescription>
-          </Alert>
+        {result && (
+          <div className="flex flex-col gap-1 rounded-md border bg-muted/30 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-sm">
+                {result.transcript || '(nothing heard)'}
+              </span>
+              {result.transcript && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Copy transcript"
+                  className="shrink-0"
+                  onClick={() => void handleCopyResult()}
+                >
+                  {copied ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              )}
+            </div>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {result.audio_secs.toFixed(1)}s transcribe
+            </span>
+          </div>
         )}
       </CardContent>
     </Card>

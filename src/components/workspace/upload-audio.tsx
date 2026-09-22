@@ -21,7 +21,7 @@ import {
 import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
 import { cn } from '@/lib/utils'
 
-const AUDIO_EXTENSIONS = ['wav', 'mp3', 'm4a', 'ogg'] as const
+const AUDIO_EXTENSIONS = ['wav', 'mp3', 'm4a', 'ogg', 'mp4', 'aac', 'flac'] as const
 const MAX_FILE_LABEL = 'Up to 500 MB per file'
 
 type QueueStatus = 'queued' | 'transcribing' | 'done' | 'error'
@@ -181,8 +181,7 @@ export function UploadAudio({ className }: { className?: string }) {
           New transcription
         </CardTitle>
         <CardDescription>
-          Drop audio files or browse your files. {AUDIO_EXTENSIONS.join(', ').toUpperCase()}{' '}
-          supported.
+          Drop audio files or browse your files.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -198,15 +197,15 @@ export function UploadAudio({ className }: { className?: string }) {
           }}
           className={cn('border-dashed', dragging && 'border-primary bg-muted/40')}
         >
-          <div className="flex flex-col items-center justify-center py-2 text-center">
-            <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <Upload className="size-5" />
+          <div className="flex flex-col items-center justify-center py-1 text-center">
+            <div className="flex size-8 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <Upload className="size-4" />
             </div>
-            <p className="mt-3 font-semibold">Drag &amp; drop</p>
+            <p className="mt-2 text-sm font-semibold">Drag &amp; drop</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {AUDIO_EXTENSIONS.join(', ').toUpperCase()}
             </p>
-            <div className="my-4 flex w-full items-center gap-3" aria-hidden="true">
+            <div className="my-3 flex w-full items-center gap-3" aria-hidden="true">
               <Separator className="flex-1" />
               <span className="text-xs text-muted-foreground">OR</span>
               <Separator className="flex-1" />
@@ -220,7 +219,7 @@ export function UploadAudio({ className }: { className?: string }) {
               <FolderOpen className="h-3.5 w-3.5" />
               {isPicking ? 'Picking…' : 'Browse files'}
             </Button>
-            <p className="mt-3 text-xs text-muted-foreground">{MAX_FILE_LABEL}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{MAX_FILE_LABEL}</p>
           </div>
         </Dropzone>
 

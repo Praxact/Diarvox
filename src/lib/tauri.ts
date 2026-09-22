@@ -252,7 +252,7 @@ export async function pickAudioFiles(): Promise<string[]> {
   const selected = await open({
     multiple: true,
     directory: false,
-    filters: [{ name: 'Audio', extensions: ['wav', 'mp3', 'm4a', 'ogg'] }],
+    filters: [{ name: 'Audio', extensions: ['wav', 'mp3', 'm4a', 'ogg', 'mp4', 'aac', 'flac'] }],
   });
   if (Array.isArray(selected)) return selected;
   return typeof selected === 'string' ? [selected] : [];
@@ -262,6 +262,18 @@ export async function pickAudioFiles(): Promise<string[]> {
 export async function transcribeAudioFile(path: string): Promise<FileTranscriptionResult> {
   if (!isTauri()) throw new Error('File transcription runs in the app, not the browser');
   return invoke<FileTranscriptionResult>('transcribe_audio_file', { path });
+}
+
+/** Transcribes browser-captured 16k mono samples (Record tab). Throws in plain browser dev. */
+export async function transcribeRecordedSamples(samples: number[]): Promise<FileTranscriptionResult> {
+  if (!isTauri()) throw new Error('Transcription runs in the app, not the browser');
+  return invoke<FileTranscriptionResult>('transcribe_samples', { samples });
+}
+
+/** Downloads audio from a URL and transcribes it. Throws in plain browser dev. */
+export async function transcribeAudioUrl(url: string): Promise<FileTranscriptionResult> {
+  if (!isTauri()) throw new Error('URL transcription runs in the app, not the browser');
+  return invoke<FileTranscriptionResult>('transcribe_audio_url', { url });
 }
 
 /** Subscribes to `workspace:transcribe-progress`. No-op unlisten in browser dev. */

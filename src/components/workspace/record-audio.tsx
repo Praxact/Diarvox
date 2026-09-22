@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Info, Mic, Pause, Play, RotateCcw } from "lucide-react"
+import { Check, Copy, Mic, Pause, Play, RotateCcw } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -18,6 +18,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+import {
+  copyText,
+  transcribeRecordedSamples,
+  type FileTranscriptionResult,
+} from "@/lib/tauri"
 
 const BAR_COUNT = 96
 const SILENCE_FLOOR = 0.04
@@ -53,9 +58,14 @@ export function RecordAudio({ className }: { className?: string }) {
   )
   const [elapsedMs, setElapsedMs] = useState(0)
   const [micError, setMicError] = useState<string | null>(null)
-  const [notice, setNotice] = useState(false)
+  const [result, setResult] = useState<FileTranscriptionResult | null>(null)
+  const [transcribeError, setTranscribeError] = useState<string | null>(null)
+  const [isTranscribing, setIsTranscribing] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   const streamRef = useRef<MediaStream | null>(null)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const chunksRef = useRef<Blob[]>([])
   const ctxRef = useRef<AudioContext | null>(null)
   const analyserRef = useRef<AnalyserNode | null>(null)
   const rafRef = useRef(0)
@@ -65,6 +75,14 @@ export function RecordAudio({ className }: { className?: string }) {
 
   const stopGraph = useCallback(() => {
     cancelAnimationFrame(rafRef.current)
+    if (recorderRef.current && recorderRef.current.state !== "inactive") {
+      try {
+        recorderRef.current.stop()
+      } catch {
+        // already stopped; teardown continues below
+      }
+    }
+    recorderRef.current = null
     streamRef.current?.getTracks().forEach((track) => track.stop())
     streamRef.current = null
     if (ctxRef.current) {
@@ -114,7 +132,10 @@ export function RecordAudio({ className }: { className?: string }) {
     if (status === "recording" || starting) return
     setStarting(true)
     setMicError(null)
-    setNotice(false)
+    setResult(null)
+    setTranscribeError(null)
+    setCopied(false)
+    chunksRef.current = []
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true },
@@ -132,6 +153,12 @@ export function RecordAudio({ className }: { className?: string }) {
       streamRef.current = stream
       ctxRef.current = ctx
       analyserRef.current = analyser
+      const recorder = new MediaRecorder(stream)
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunksRef.current.push(event.data)
+      }
+      recorderRef.current = recorder
+      recorder.start()
       activeSinceRef.current = Date.now()
       pausedTotalRef.current = 0
       pausedAtRef.current = 0
@@ -150,6 +177,11 @@ export function RecordAudio({ className }: { className?: string }) {
   const pauseRecording = () => {
     if (status !== "recording") return
     pausedAtRef.current = Date.now()
+    try {
+      if (recorderRef.current?.state === "recording") recorderRef.current.pause()
+    } catch {
+      // pause is best-effort; the timer still freezes below
+    }
     streamRef.current?.getTracks().forEach((track) => {
       track.enabled = false
     })
@@ -159,6 +191,11 @@ export function RecordAudio({ className }: { className?: string }) {
 
   const resumeRecording = () => {
     if (status !== "paused") return
+    try {
+      if (recorderRef.current?.state === "paused") recorderRef.current.resume()
+    } catch {
+      // resume is best-effort; the timer restarts below regardless
+    }
     streamRef.current?.getTracks().forEach((track) => {
       track.enabled = true
     })
@@ -169,11 +206,93 @@ export function RecordAudio({ className }: { className?: string }) {
 
   const discardRecording = () => {
     stopGraph()
+    chunksRef.current = []
+    recorderRef.current = null
     pausedTotalRef.current = 0
     pausedAtRef.current = 0
     setElapsedMs(0)
     setLevels(new Array(BAR_COUNT).fill(0))
+    setResult(null)
+    setTranscribeError(null)
+    setCopied(false)
     setStatus("idle")
+  }
+
+  // Browser blob -> 16kHz mono samples via Web Audio (same contract as the
+  // backend file path, which normalizes everything to 16k mono for Whisper).
+  const decodeTo16kMono = async (blob: Blob): Promise<number[]> => {
+    const buffer = await blob.arrayBuffer()
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext
+    if (!Ctor) throw new Error("Web Audio is not available in this window.")
+    const ctx = new Ctor()
+    try {
+      const decoded = await ctx.decodeAudioData(buffer)
+      const offline = new OfflineAudioContext(
+        1,
+        Math.max(1, Math.ceil(decoded.duration * 16000)),
+        16000
+      )
+      const src = offline.createBufferSource()
+      src.buffer = decoded
+      src.connect(offline.destination)
+      src.start()
+      const rendered = await offline.startRendering()
+      return Array.from(rendered.getChannelData(0))
+    } finally {
+      void ctx.close().catch(() => {})
+    }
+  }
+
+  const handleTranscribe = async () => {
+    if (isTranscribing) return
+    setIsTranscribing(true)
+    setTranscribeError(null)
+    setResult(null)
+    setCopied(false)
+    try {
+      const recorder = recorderRef.current
+      if (recorder && recorder.state !== "inactive") {
+        await new Promise<void>((resolve) => {
+          const done = () => resolve()
+          recorder.addEventListener("stop", done, { once: true })
+          try {
+            recorder.stop()
+          } catch {
+            resolve()
+          }
+        })
+      }
+      const blob = new Blob(chunksRef.current, {
+        type: recorderRef.current?.mimeType || "audio/webm",
+      })
+      if (blob.size === 0) throw new Error("Nothing recorded yet.")
+      // Freeze capture now — the clip is sealed in the blob. Kill the mic
+      // tracks, timer, and level pump so recording visibly stops here,
+      // not minutes later when transcription finishes.
+      stopGraph()
+      setStatus("idle")
+      const samples = await decodeTo16kMono(blob)
+      if (samples.length === 0) throw new Error("Nothing recorded yet.")
+      setResult(await transcribeRecordedSamples(samples))
+    } catch (error: unknown) {
+      setTranscribeError(error instanceof Error ? error.message : String(error))
+    } finally {
+      chunksRef.current = []
+      stopGraph()
+      setElapsedMs(0)
+      setStatus("idle")
+      setIsTranscribing(false)
+    }
+  }
+
+  const handleCopyResult = async () => {
+    if (!result || result.transcript.length === 0) return
+    await copyText(result.transcript)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1500)
   }
 
   const recording = status === "recording"
@@ -301,7 +420,11 @@ export function RecordAudio({ className }: { className?: string }) {
           </Alert>
         )}
 
-        {status === "idle" || status === "denied" ? (
+        {isTranscribing ? (
+          <Button size="lg" className="w-full" disabled>
+            Transcribing…
+          </Button>
+        ) : status === "idle" || status === "denied" ? (
           <Button
             size="lg"
             className="w-full gap-1.5"
@@ -315,22 +438,44 @@ export function RecordAudio({ className }: { className?: string }) {
           <Button
             size="lg"
             className="w-full"
-            disabled={!hasClip}
-            onClick={() => setNotice(true)}
+            disabled={!hasClip || isTranscribing}
+            onClick={() => void handleTranscribe()}
           >
-            Transcribe
+            {isTranscribing ? "Transcribing…" : "Transcribe"}
           </Button>
         )}
 
-        {notice && (
-          <Alert>
-            <Info className="size-4" />
-            <AlertTitle>Transcription isn&apos;t ready yet</AlertTitle>
-            <AlertDescription>
-              Recording works. Sending the clip for transcription is coming
-              next.
-            </AlertDescription>
-          </Alert>
+        {transcribeError && (
+          <span className="text-xs text-destructive">{transcribeError}</span>
+        )}
+
+        {result && (
+          <div className="flex flex-col gap-1 rounded-md border bg-muted/30 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-sm">
+                {result.transcript || "(nothing heard)"}
+              </span>
+              {result.transcript && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Copy transcript"
+                  className="shrink-0"
+                  onClick={() => void handleCopyResult()}
+                >
+                  {copied ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </Button>
+              )}
+            </div>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {result.audio_secs.toFixed(1)}s transcribe
+            </span>
+          </div>
         )}
       </CardContent>
     </Card>
