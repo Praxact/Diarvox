@@ -115,9 +115,21 @@ pub struct AppState {
 
 impl AppState {
     /// Whether local transcription may use the GPU path. Fail-closed:
-    /// unknown/pending/failed verification all resolve to CPU.
+    /// unknown/pending/failed verification all resolve to CPU, unless the
+    /// user explicitly forced `"gpu"` in settings (their override wins, and
+    /// the UI warns when the self-test disagrees).
     pub(crate) fn local_gpu_allowed(&self) -> bool {
-        (*self.gpu_verified.lock()).unwrap_or(false)
+        let compute = self.settings.lock().compute.clone();
+        match compute.as_str() {
+            "cpu" => false,
+            "gpu" => {
+                if !self.gpu_verified.lock().unwrap_or(false) {
+                    eprintln!("compute override: GPU forced although self-test did not pass");
+                }
+                true
+            }
+            _ => (*self.gpu_verified.lock()).unwrap_or(false),
+        }
     }
 }
 
@@ -228,6 +240,11 @@ pub fn run() {
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
+            // Installed layout: sidecars live in the resource dir. Dev layout
+            // has no resources, so resolution falls back to exe-adjacent/vendor.
+            if let Ok(dir) = handle.path().resource_dir() {
+                whisper::set_resource_dir(dir);
+            }
             let tray_status = build_tray(&handle).expect("failed to create tray");
             refresh_tray_tooltip(&handle);
 

@@ -45,8 +45,21 @@
     }
   },
   "bundle": {
-    "active": false,
-    "targets": "all",
-    "icon": []
+    "active": true,
+    "targets": "nsis",
+    "icon": [
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "resources": [
+      "../vendor/whisper/whisper-cli.exe",
+      "../vendor/whisper/whisper.dll",
+      "../vendor/whisper/ggml.dll",
+      "../vendor/whisper/ggml-base.dll",
+      "../vendor/whisper/ggml-cpu.dll",
+      "../vendor/whisper/ggml-vulkan.dll",
+      "../models/ggml-base.bin"
+    ]
   }
 }

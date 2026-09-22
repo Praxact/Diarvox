@@ -36,6 +36,12 @@ export const WHISPER_PROVIDER_OPTIONS: { value: WhisperProviderOption; label: st
   { value: 'openrouter', label: 'OpenRouter', hint: 'cloud, proxy' },
 ]
 
+export const COMPUTE_OPTIONS: { value: 'auto' | 'cpu' | 'gpu'; label: string; hint: string }[] = [
+  { value: 'auto', label: 'Auto (recommended)', hint: 'self-test picks GPU or CPU' },
+  { value: 'cpu', label: 'CPU only', hint: 'slower, always correct' },
+  { value: 'gpu', label: 'GPU only', hint: 'fastest, ignores the self-test' },
+]
+
 /** Stable empty defaults (module scope — inline `[]`/`{}` literals would break memoization). */
 export const NO_WHISPER_MODELS: WhisperModelOption[] = []
 export const NO_DOWNLOAD_PROGRESS: Record<string, { downloaded: number; total: number }> = {}

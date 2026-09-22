@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import Model from '@/components/model/stt/STT-Model'
-import type { DictationSettings } from '@/lib/tauri'
+import { getHealth, type DictationSettings } from '@/lib/tauri'
 
 export default function ModelsPage({
   settings,
@@ -18,6 +18,19 @@ export default function ModelsPage({
   >([])
   const [downloadProgress, setDownloadProgress] = useState<Record<string, { downloaded: number; total: number }>>({})
   const [isDownloading, setIsDownloading] = useState<string | null>(null)
+  const [gpuVerified, setGpuVerified] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    getHealth()
+      .then((health) => {
+        if (!cancelled) setGpuVerified(health?.gpu_verified ?? null)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -98,6 +111,9 @@ export default function ModelsPage({
           onDownloadModel={handleDownload}
           downloadProgress={downloadProgress}
           isDownloading={isDownloading}
+          compute={settings.compute}
+          onComputeChange={(c) => onUpdate('compute', c as unknown as DictationSettings['compute'])}
+          gpuVerified={gpuVerified}
         />
       </div>
     </div>

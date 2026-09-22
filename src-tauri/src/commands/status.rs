@@ -16,6 +16,7 @@ pub struct HealthSnapshot {
     pub cli_present: bool,
     pub hotkey: String,
     pub hotkey_mode: String,
+    pub gpu_verified: Option<bool>,
 }
 
 #[tauri::command]
@@ -40,6 +41,7 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
         cli_present: find_whisper_cli_path().exists(),
         hotkey: settings.hotkey.clone(),
         hotkey_mode: settings.hotkey_mode.clone(),
+        gpu_verified: *state.gpu_verified.lock(),
     }
 }
 

@@ -1,7 +1,9 @@
 use anyhow::{Context, Result};
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::Ordering;
+use std::sync::OnceLock;
 use std::time::Duration;
 use wait_timeout::ChildExt;
 
@@ -91,6 +93,9 @@ pub(crate) fn set_api_key(provider: &str, key: &str) -> Result<(), String> {
 /// Finds the given `file` under `models/` next to the exe or walking up to repo root.
 pub(crate) fn find_whisper_model_path_for_file(file: &str) -> std::path::PathBuf {
     let rel = format!("models/{file}");
+    if let Some(p) = resource_candidate(&rel) {
+        return p;
+    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             let p = dir.join(&rel);
@@ -115,11 +120,33 @@ pub(crate) fn find_whisper_model_path() -> std::path::PathBuf {
     find_whisper_model_path_for_file(WHISPER_MODEL_PATH)
 }
 
-/// Resolves `whisper-cli.exe` at runtime. Shippable location is alongside
-/// `transcribe.exe` (placed there by `bundle-whisper-cli.ps1`); dev fallback
-/// walks up from the exe to find the repo's vendored `vendor/whisper/` copy.
+/// Resolves `whisper-cli.exe` at runtime. Order: installed resource dir
+/// (set once from setup via [`set_resource_dir`]), alongside `transcribe.exe`
+/// (placed there by `bundle-whisper-cli.ps1`); dev fallback walks up from
+/// the exe to find the repo's vendored `vendor/whisper/` copy.
 /// Returns a path even if it doesn't exist — caller decides how to report.
+static RESOURCE_DIR: OnceLock<std::path::PathBuf> = OnceLock::new();
+
+/// Records the installed resource dir for sidecar resolution. Called once
+/// from setup; later calls are ignored. Never fails.
+pub(crate) fn set_resource_dir(dir: std::path::PathBuf) {
+    let _ = RESOURCE_DIR.set(dir);
+}
+
+/// Probes `rel` inside the installed resource dir. Tauri maps a
+/// `../vendor/x` resource entry to `_up_/vendor/x`, so both the flat and
+/// the `_up_`-prefixed layouts are tried. Returns None in dev (no files).
+fn resource_candidate(rel: &str) -> Option<PathBuf> {
+    let dir = RESOURCE_DIR.get()?;
+    [dir.join(rel), dir.join("_up_").join(rel)]
+        .into_iter()
+        .find(|p| p.exists())
+}
+
 pub(crate) fn find_whisper_cli_path() -> PathBuf {
+    if let Some(p) = resource_candidate("vendor/whisper/whisper-cli.exe") {
+        return p;
+    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             let p = dir.join("whisper-cli.exe");
@@ -295,16 +322,24 @@ fn transcribe_timeout(clip_secs: f32) -> Duration {
 /// Model used for the GPU self-test canary (smallest = fastest + most fragile,
 /// so a pass here generalizes to larger models sharing the same kernels).
 pub(crate) const GPU_PROBE_MODEL: &str = "ggml-tiny.bin";
-/// Distinctive phrase from the probe clip's CPU reference transcript.
-/// Normalized matching (lowercase alphanumeric words) — robust to
-/// punctuation/casing drift, strict enough to reject truncated output.
-pub(crate) const GPU_PROBE_NEEDLE: &str = "dictation pipeline";
+/// Ground-truth transcript of the embedded probe clip (`test/speech_test.wav`)
+/// as transcribed on CPU. The GPU candidate must resemble the whole sentence,
+/// not merely contain a phrase — a broken Vulkan backend confabulates fluent,
+/// full-length text that sails past substring checks.
+pub(crate) const GPU_PROBE_REFERENCE: &str =
+    "Hello this is a test of the dictation pipeline. Please transcribe this sentence correctly.";
+/// Minimum word-level similarity for a GPU probe pass. 0.8 tolerates
+/// tiny-model filler drift while rejecting fluent confabulations.
+pub(crate) const GPU_PROBE_MIN_SIMILARITY: f32 = 0.8;
 /// Self-test logic revision, persisted alongside the verdict (see
 /// `GpuProbeVerdict::probe_rev`). Bump when the probe or its matching rule
 /// changes so stale verdicts from older logic are re-probed instead of
 /// trusted. History: 1 = guarded wrapper (bug: coverage retry laundered
-/// broken-GPU output into a pass); 2 = raw inner output.
-pub(crate) const GPU_PROBE_REV: u32 = 2;
+/// broken-GPU output into a pass); 2 = raw inner output; 3 = fail-closed
+/// skips (bug: missing probe model returned GPU-allowed, poisoning the
+/// cache and every later run, including dev); 4 = similarity threshold
+/// (bug: phrase-contains passed fluent GPU confabulations).
+pub(crate) const GPU_PROBE_REV: u32 = 4;
 /// Probe audio, embedded at compile time so no runtime fixture file is needed.
 const GPU_PROBE_WAV: &[u8] = include_bytes!("test/speech_test.wav");
 
@@ -328,9 +363,36 @@ pub(crate) fn normalize_for_match(text: &str) -> String {
         .join(" ")
 }
 
-/// True when GPU probe output contains the reference phrase.
+/// Word-level similarity in [0,1] after `normalize_for_match`: 1 minus the
+/// Levenshtein distance over words, normalized by the longer side. Empty
+/// output scores 0 (a silent GPU backend must never pass).
+pub(crate) fn word_similarity(output: &str, reference: &str) -> f32 {
+    // Bind both normalized strings first so the word slices stay alive.
+    let output_norm = normalize_for_match(output);
+    let reference_norm = normalize_for_match(reference);
+    let a: Vec<&str> = output_norm.split(' ').filter(|w| !w.is_empty()).collect();
+    let b: Vec<&str> = reference_norm.split(' ').filter(|w| !w.is_empty()).collect();
+    if a.is_empty() || b.is_empty() {
+        return if a.is_empty() && b.is_empty() { 1.0 } else { 0.0 };
+    }
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    let mut curr = vec![0usize; b.len() + 1];
+    for x in &a {
+        curr[0] = prev[0] + 1;
+        for (j, y) in b.iter().enumerate() {
+            let cost = usize::from(x != y);
+            curr[j + 1] = (prev[j + 1] + 1).min(curr[j] + 1).min(prev[j] + cost);
+        }
+        std::mem::swap(&mut prev, &mut curr);
+    }
+    let distance = prev[b.len()];
+    1.0 - distance as f32 / a.len().max(b.len()) as f32
+}
+
+/// True when GPU probe output resembles the reference transcript.
+/// Replaces the old phrase-contains check, which passed fluent confabulations.
 pub(crate) fn probe_text_matches(output: &str) -> bool {
-    normalize_for_match(output).contains(GPU_PROBE_NEEDLE)
+    word_similarity(output, GPU_PROBE_REFERENCE) >= GPU_PROBE_MIN_SIMILARITY
 }
 
 /// End timestamp (secs) of one `[HH:MM:SS.mmm --> HH:MM:SS.mmm]` segment line.
@@ -370,6 +432,16 @@ fn audio_is_audible(samples: &[f32]) -> bool {
     mean_sq.sqrt() > SILENCE_RMS_THRESHOLD
 }
 
+/// whisper-cli.exe is a console-subsystem binary: spawned plainly, every run
+/// pops a visible console window — and users close it, killing transcription
+/// mid-flight. Hide it (stdout/stderr are redirected to files everywhere).
+fn hidden_whisper_command(cli: &PathBuf) -> Command {
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let mut cmd = Command::new(cli);
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    cmd
+}
+
 /// `whisper-cli --version` → e.g. `"1.9.4-dev"`, or `"unknown"` when the
 /// binary is missing, hangs, or prints an unparsable banner.
 pub(crate) fn whisper_cli_version() -> String {
@@ -378,7 +450,7 @@ pub(crate) fn whisper_cli_version() -> String {
     if !cli.exists() {
         return UNKNOWN.into();
     }
-    let mut child = match Command::new(&cli)
+    let mut child = match hidden_whisper_command(&cli)
         .arg("--version")
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
@@ -424,14 +496,14 @@ pub(crate) fn whisper_cli_version() -> String {
 pub(crate) fn run_gpu_probe() -> bool {
     let cli = find_whisper_cli_path();
     if !cli.exists() {
-        eprintln!("gpu probe: whisper-cli missing — GPU allowed (nothing to verify against)");
-        return true;
+        eprintln!("gpu probe: whisper-cli missing — GPU denied (nothing to verify against)");
+        return false;
     }
     if !find_whisper_model_path_for_file(GPU_PROBE_MODEL).exists() {
         eprintln!(
-            "gpu probe: {GPU_PROBE_MODEL} missing — GPU allowed (nothing to verify against)"
+            "gpu probe: {GPU_PROBE_MODEL} missing — GPU denied (nothing to verify against)"
         );
-        return true;
+        return false;
     }
     // Decode through the real preprocessing path so the probe exercises what
     // production transcriptions exercise.
@@ -440,14 +512,14 @@ pub(crate) fn run_gpu_probe() -> bool {
         let _ = std::fs::remove_file(&p);
     });
     if let Err(e) = std::fs::write(&tmp, GPU_PROBE_WAV) {
-        eprintln!("gpu probe: cannot stage probe wav ({e:#}) — GPU allowed");
-        return true;
+        eprintln!("gpu probe: cannot stage probe wav ({e:#}) — GPU denied");
+        return false;
     }
     let samples = match crate::audio_decode::decode_to_16k_mono(&tmp) {
         Ok((samples, _)) => samples,
         Err(e) => {
-            eprintln!("gpu probe: cannot decode probe wav ({e:#}) — GPU allowed");
-            return true;
+            eprintln!("gpu probe: cannot decode probe wav ({e:#}) — GPU denied");
+            return false;
         }
     };
     // NOTE: calls the INNER function deliberately — the probe must judge the
@@ -547,7 +619,7 @@ fn transcribe_via_cli_inner(
     let err_file = std::fs::File::create(&temp_err)
         .with_context(|| format!("failed to create {} for stderr redirect", temp_err.display()))?;
 
-    let mut cmd = Command::new(&cli);
+    let mut cmd = hidden_whisper_command(&cli);
     cmd.arg("-m").arg(&model);
     cmd.arg("-f").arg(&temp_wav);
     cmd.arg("-t").arg("4");
@@ -893,6 +965,9 @@ mod tests {
     #[test] fn transcribe_timeout_should_never_below_30s_floor() { assert_eq!(transcribe_timeout(1.0), Duration::from_secs(30)); assert_eq!(transcribe_timeout(2.8), Duration::from_secs(30)); assert_eq!(transcribe_timeout(7.0), Duration::from_secs(30)); }
     #[test] fn normalize_for_match_should_lowercase_and_strip_punctuation() { assert_eq!(normalize_for_match("Hello, THIS is a test... of the Dictation Pipeline!"), "hello this is a test of the dictation pipeline"); }
     #[test] fn probe_text_matches_should_accept_cpu_reject_truncated() { assert!(probe_text_matches("Hello this is a test of the Dictation Pipeline. Please transcribe this sentence correctly.")); assert!(!probe_text_matches("Hello, this test is a test.")); assert!(!probe_text_matches("")); }
+    #[test] fn probe_text_matches_should_accept_minor_drift() { assert!(probe_text_matches("Hello this is a test of the dictation pipeline. Transcribe this sentence correctly.")); }
+    #[test] fn probe_text_matches_should_reject_fluent_confabulation() { assert!(!probe_text_matches("Hello, this is Tessa Blime. Please subscribe and send it quickly.")); }
+    #[test] fn word_similarity_should_score_identical_empty_and_partial() { assert_eq!(word_similarity("hello world", "hello world"), 1.0); assert_eq!(word_similarity("", "hello world"), 0.0); assert_eq!(word_similarity("", ""), 1.0); assert!(word_similarity("hello world", "hello there world") > 0.6); }
     #[test] fn parse_segment_end_should_parse_valid_reject_garbage() { assert_eq!(parse_segment_end("[00:00:00.000 --> 00:00:03.600]   Hello"), Some(3.6)); assert_eq!(parse_segment_end("[00:01:02.500 --> 00:01:05.680]   x"), Some(65.68)); assert_eq!(parse_segment_end("no timestamp here"), None); assert_eq!(parse_segment_end("[00:00:03.600]   missing arrow"), None); assert_eq!(parse_segment_end("whisper_print_timings: total time = 3.0s"), None); }
     #[test] fn segment_coverage_should_measure_span() { let out = "[00:00:00.000 --> 00:00:02.000]   Hello, this test is a test.\n"; assert!((segment_coverage(out, 6.5) - 2.0 / 6.5).abs() < 0.001); let full = "[00:00:00.000 --> 00:00:03.600]   a\n[00:00:03.600 --> 00:00:06.500]   b\n"; assert!((segment_coverage(full, 6.5) - 1.0).abs() < 0.001); assert_eq!(segment_coverage("", 6.5), 0.0); assert_eq!(segment_coverage(full, 0.0), 0.0); }
     #[test] fn audio_is_audible_should_reject_silence_and_empty() { assert!(!audio_is_audible(&[])); assert!(!audio_is_audible(&vec![0.0f32; 16000])); assert!(!audio_is_audible(&vec![0.001f32; 16000])); assert!(audio_is_audible(&vec![0.1f32; 16000])); }

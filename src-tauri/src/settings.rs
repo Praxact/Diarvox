@@ -23,6 +23,10 @@ fn default_provider() -> String {
     "local".into()
 }
 
+fn default_compute() -> String {
+    "auto".into()
+}
+
 fn default_hotkey_mode() -> String {
     "hold".into()
 }
@@ -81,6 +85,9 @@ pub struct DictationSettings {
     /// Whisper provider: "local" | "groq" | "openai" | "openrouter"
     #[serde(default = "default_provider")]
     pub whisper_provider: String,
+    /// Local compute device: "auto" (self-test decides) | "cpu" | "gpu" (forced).
+    #[serde(default = "default_compute")]
+    pub compute: String,
     /// GPU self-test verdict (see `run_gpu_probe`). Absent on legacy installs
     /// → deserializes to fail-closed default via the struct-level `default`.
     pub gpu_probe: GpuProbeVerdict,
@@ -136,6 +143,7 @@ impl Default for DictationSettings {
             initial_prompt: default_initial_prompt(),
             whisper_model: default_whisper_model(),
             whisper_provider: default_provider(),
+            compute: default_compute(),
             gpu_probe: GpuProbeVerdict::default(),
         }
     }

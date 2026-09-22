@@ -13,6 +13,7 @@ import { FEATURES } from '@/config/features';
 export type DtypeOption = 'f32' | 'f16' | 'bf16';
 export type WhisperProviderOption = 'local' | 'groq' | 'openai' | 'openrouter';
 export type HotkeyModeOption = 'hold' | 'toggle';
+export type ComputeOption = 'auto' | 'cpu' | 'gpu';
 
 export interface OverlayPosition {
   x: number;
@@ -35,6 +36,7 @@ export interface DictationSettings {
   initialPrompt: string; // domain hint for whisper, empty = no prompt
   whisperModel: string; // e.g. "ggml-base.en.bin" under models/
   whisperProvider: WhisperProviderOption; // local vs cloud
+  compute: ComputeOption; // local compute device: auto (self-test) vs forced cpu/gpu
 }
 
 export const DEFAULT_SETTINGS: DictationSettings = {
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS: DictationSettings = {
   initialPrompt: '',
   whisperModel: 'ggml-base.bin',
   whisperProvider: 'local',
+  compute: 'auto',
 };
 
 /** Matches the Rust `DictationSettings` (serde camelCase over invoke). */
@@ -73,6 +76,7 @@ export type DictationSettingsPayload = {
   initialPrompt: string;
   whisperModel: string;
   whisperProvider: string;
+  compute: string;
 };
 
 // Derived from DEFAULT_SETTINGS: the wire format differs only in micDeviceId
@@ -104,6 +108,8 @@ export async function getSettings(): Promise<DictationSettingsPayload> {
     // Heal stale cloud-era model ids (e.g. whisper-large-v3): local files end with .bin.
     if (FEATURES.localOnlyTranscription && !out.whisperModel.endsWith('.bin'))
       out = { ...out, whisperModel: 'ggml-base.bin' };
+    if (out.compute !== 'auto' && out.compute !== 'cpu' && out.compute !== 'gpu')
+      out = { ...out, compute: 'auto' };
     if (
       !Array.isArray(out.gradientColors) ||
       out.gradientColors.length !== 4 ||
@@ -164,6 +170,7 @@ export interface HealthSnapshot {
   cli_present: boolean;
   hotkey: string;
   hotkey_mode: string;
+  gpu_verified: boolean | null;
 }
 
 export interface LastErrorInfo {

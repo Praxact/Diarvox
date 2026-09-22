@@ -107,6 +107,7 @@ export default function Root() {
             initialPrompt: defaults.initialPrompt,
             whisperModel: defaults.whisperModel,
             whisperProvider: defaults.whisperProvider,
+            compute: defaults.compute,
           }
         case '/visualizer':
           return {
