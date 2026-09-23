@@ -4109,6 +4109,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "offrecord"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "arboard",
+ "async-trait",
+ "candle-core",
+ "candle-nn",
+ "candle-transformers",
+ "cpal",
+ "deep_filter",
+ "enigo",
+ "futures-util",
+ "hf-hub",
+ "hound",
+ "keyring",
+ "ndarray",
+ "parking_lot",
+ "reqwest 0.12.28",
+ "rubato 0.15.0",
+ "scopeguard",
+ "serde",
+ "serde_json",
+ "symphonia",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tokenizers",
+ "tokio",
+ "wait-timeout",
+ "windows 0.54.0",
+]
+
+[[package]]
 name = "ogg"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6946,40 +6980,6 @@ dependencies = [
  "downcast-rs",
  "lazy_static",
  "tract-nnef",
-]
-
-[[package]]
-name = "transcribe"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "arboard",
- "async-trait",
- "candle-core",
- "candle-nn",
- "candle-transformers",
- "cpal",
- "deep_filter",
- "enigo",
- "futures-util",
- "hf-hub",
- "hound",
- "keyring",
- "ndarray",
- "parking_lot",
- "reqwest 0.12.28",
- "rubato 0.15.0",
- "scopeguard",
- "serde",
- "serde_json",
- "symphonia",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tokenizers",
- "tokio",
- "wait-timeout",
- "windows 0.54.0",
 ]
 
 [[package]]

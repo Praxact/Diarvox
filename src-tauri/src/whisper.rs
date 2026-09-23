@@ -113,7 +113,7 @@ pub(crate) fn find_whisper_model_path_for_file(file: &str) -> std::path::PathBuf
     std::path::PathBuf::from(rel)
 }
 
-/// Finds `ggml-base.bin` next to the exe (for `target/release/transcribe.exe` double-click),
+/// Finds `ggml-base.bin` next to the exe (for `target/release/OffRecord.exe` double-click),
 /// or in the project root (repo layout), or at `WHISPER_MODEL_PATH` from cwd.
 #[allow(dead_code)]
 pub(crate) fn find_whisper_model_path() -> std::path::PathBuf {
@@ -121,7 +121,7 @@ pub(crate) fn find_whisper_model_path() -> std::path::PathBuf {
 }
 
 /// Resolves `whisper-cli.exe` at runtime. Order: installed resource dir
-/// (set once from setup via [`set_resource_dir`]), alongside `transcribe.exe`
+/// (set once from setup via [`set_resource_dir`]), alongside `OffRecord.exe`
 /// (placed there by `bundle-whisper-cli.ps1`); dev fallback walks up from
 /// the exe to find the repo's vendored `vendor/whisper/` copy.
 /// Returns a path even if it doesn't exist — caller decides how to report.
@@ -570,7 +570,7 @@ fn transcribe_via_cli_inner(
     let cli = find_whisper_cli_path();
     if !cli.exists() {
         anyhow::bail!(
-            "whisper-cli not found at {} — build it per BUILD_WHISPER_CLI.md or place whisper-cli.exe next to transcribe.exe",
+            "whisper-cli not found at {} — build it per BUILD_WHISPER_CLI.md or place whisper-cli.exe next to OffRecord.exe",
             cli.display()
         );
     }

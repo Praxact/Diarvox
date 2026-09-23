@@ -1,4 +1,4 @@
-# Bundles whisper-cli.exe + its required DLLs + models next to transcribe.exe
+# Bundles whisper-cli.exe + its required DLLs + models next to OffRecord.exe
 # inside the repo's own src-tauri/target/release (NOT an external C:/ dir).
 # Run after `cargo build --release --manifest-path src-tauri/Cargo.toml`. See BUILD_WHISPER_CLI.md for details.
 $ErrorActionPreference = "Stop"
@@ -39,4 +39,4 @@ foreach ($m in @("ggml-base.en.bin", "ggml-base.bin", "ggml-small.en.bin", "ggml
     }
 }
 
-Write-Host "Done. Standalone bundle in $dst (6 whisper files + transcribe.exe + bundled models)."
+Write-Host "Done. Standalone bundle in $dst (6 whisper files + OffRecord.exe + bundled models)."
