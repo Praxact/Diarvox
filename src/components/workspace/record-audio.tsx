@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Check, Copy, Mic, Pause, Play, RotateCcw } from "lucide-react"
+import { Mic, Pause, Play, RotateCcw } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,10 +19,10 @@ import {
 } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import {
-  copyText,
   transcribeRecordedSamples,
   type FileTranscriptionResult,
 } from "@/lib/tauri"
+import { TranscriptionResultCard } from "./transcription-result"
 
 const BAR_COUNT = 96
 const SILENCE_FLOOR = 0.04
@@ -61,7 +61,6 @@ export function RecordAudio({ className }: { className?: string }) {
   const [result, setResult] = useState<FileTranscriptionResult | null>(null)
   const [transcribeError, setTranscribeError] = useState<string | null>(null)
   const [isTranscribing, setIsTranscribing] = useState(false)
-  const [copied, setCopied] = useState(false)
 
   const streamRef = useRef<MediaStream | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
@@ -134,7 +133,6 @@ export function RecordAudio({ className }: { className?: string }) {
     setMicError(null)
     setResult(null)
     setTranscribeError(null)
-    setCopied(false)
     chunksRef.current = []
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -214,7 +212,6 @@ export function RecordAudio({ className }: { className?: string }) {
     setLevels(new Array(BAR_COUNT).fill(0))
     setResult(null)
     setTranscribeError(null)
-    setCopied(false)
     setStatus("idle")
   }
 
@@ -251,7 +248,6 @@ export function RecordAudio({ className }: { className?: string }) {
     setIsTranscribing(true)
     setTranscribeError(null)
     setResult(null)
-    setCopied(false)
     try {
       const recorder = recorderRef.current
       if (recorder && recorder.state !== "inactive") {
@@ -286,13 +282,6 @@ export function RecordAudio({ className }: { className?: string }) {
       setStatus("idle")
       setIsTranscribing(false)
     }
-  }
-
-  const handleCopyResult = async () => {
-    if (!result || result.transcript.length === 0) return
-    await copyText(result.transcript)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
   }
 
   const recording = status === "recording"
@@ -449,34 +438,7 @@ export function RecordAudio({ className }: { className?: string }) {
           <span className="text-xs text-destructive">{transcribeError}</span>
         )}
 
-        {result && (
-          <div className="flex flex-col gap-1 rounded-md border bg-muted/30 p-3">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-sm">
-                {result.transcript || "(nothing heard)"}
-              </span>
-              {result.transcript && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Copy transcript"
-                  className="shrink-0"
-                  onClick={() => void handleCopyResult()}
-                >
-                  {copied ? (
-                    <Check className="h-3.5 w-3.5" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                </Button>
-              )}
-            </div>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {result.audio_secs.toFixed(1)}s transcribe
-            </span>
-          </div>
-        )}
+        {result && <TranscriptionResultCard result={result} />}
       </CardContent>
     </Card>
   )

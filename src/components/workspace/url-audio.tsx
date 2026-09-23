@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from 'react'
-import { Check, Copy, Link2 } from 'lucide-react'
+import { Link2 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,17 +9,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import {
-  copyText,
   transcribeAudioUrl,
   type FileTranscriptionResult,
 } from '@/lib/tauri'
+import { TranscriptionResultCard } from './transcription-result'
 
 export function UrlAudio({ className }: { className?: string }) {
   const [url, setUrl] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<FileTranscriptionResult | null>(null)
   const [isImporting, setIsImporting] = useState(false)
-  const [copied, setCopied] = useState(false)
 
   const trimmed = url.trim()
 
@@ -37,7 +36,6 @@ export function UrlAudio({ className }: { className?: string }) {
     }
     setError(null)
     setResult(null)
-    setCopied(false)
     setIsImporting(true)
     try {
       setResult(await transcribeAudioUrl(trimmed))
@@ -46,13 +44,6 @@ export function UrlAudio({ className }: { className?: string }) {
     } finally {
       setIsImporting(false)
     }
-  }
-
-  const handleCopyResult = async () => {
-    if (!result || result.transcript.length === 0) return
-    await copyText(result.transcript)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
   }
 
   return (
@@ -100,34 +91,7 @@ export function UrlAudio({ className }: { className?: string }) {
           {isImporting ? 'Transcribing…' : 'Transcribe'}
         </Button>
 
-        {result && (
-          <div className="flex flex-col gap-1 rounded-md border bg-muted/30 p-3">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-sm">
-                {result.transcript || '(nothing heard)'}
-              </span>
-              {result.transcript && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Copy transcript"
-                  className="shrink-0"
-                  onClick={() => void handleCopyResult()}
-                >
-                  {copied ? (
-                    <Check className="h-3.5 w-3.5" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                </Button>
-              )}
-            </div>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {result.audio_secs.toFixed(1)}s transcribe
-            </span>
-          </div>
-        )}
+        {result && <TranscriptionResultCard result={result} />}
       </CardContent>
     </Card>
   )

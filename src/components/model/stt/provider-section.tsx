@@ -1,24 +1,14 @@
 "use client"
 
-import { Globe, ChevronDown } from 'lucide-react'
+import { Globe } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import {
   PROVIDER_MODEL_OPTIONS,
   WHISPER_PROVIDER_OPTIONS,
   type WhisperProviderOption,
 } from './options'
+import { OptionDropdown } from './option-dropdown'
 
 export function ProviderSection({
   whisperProvider,
@@ -40,48 +30,21 @@ export function ProviderSection({
           {whisperProvider === 'local' ? 'Offline' : 'Cloud'}
         </Badge>
       </Label>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          id="whisperProvider"
-          render={
-            <Button variant="outline" className="w-full justify-between font-normal">
-              <span className="font-medium">
-                {WHISPER_PROVIDER_OPTIONS.find((o) => o.value === whisperProvider)?.label ?? whisperProvider}
-              </span>
-              <ChevronDown className="size-4 shrink-0 opacity-50" />
-            </Button>
+      <OptionDropdown
+        id="whisperProvider"
+        menuLabel="Whisper provider"
+        value={whisperProvider}
+        options={WHISPER_PROVIDER_OPTIONS}
+        onChange={(v) => {
+          const provider = v as WhisperProviderOption
+          onWhisperProviderChange?.(provider)
+          const opts = PROVIDER_MODEL_OPTIONS[provider]
+          if (opts && opts.length > 0) {
+            const currentStillValid = opts.some((o) => o.value === whisperModel)
+            if (!currentStillValid) onWhisperModelChange?.(opts[0].value)
           }
-        />
-        <DropdownMenuContent align="start" className="w-[--anchor-width]">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Whisper provider</DropdownMenuLabel>
-          </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuRadioGroup
-            value={whisperProvider}
-            onValueChange={(v) => {
-              if (v) {
-                const provider = v as WhisperProviderOption
-                onWhisperProviderChange?.(provider)
-                const opts = PROVIDER_MODEL_OPTIONS[provider]
-                if (opts && opts.length > 0) {
-                  const currentStillValid = opts.some((o) => o.value === whisperModel)
-                  if (!currentStillValid) onWhisperModelChange?.(opts[0].value)
-                }
-              }
-            }}
-          >
-            {WHISPER_PROVIDER_OPTIONS.map((opt) => (
-              <DropdownMenuRadioItem key={opt.value} value={opt.value} className="gap-2">
-                <div className="flex flex-col items-start">
-                  <span className="font-medium">{opt.label}</span>
-                  <span className="text-xs text-muted-foreground">{opt.hint}</span>
-                </div>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+        }}
+      />
       <p className="text-xs text-muted-foreground">
         Local runs offline on this device. Nothing leaves it. Cloud sends your audio to the
         provider.

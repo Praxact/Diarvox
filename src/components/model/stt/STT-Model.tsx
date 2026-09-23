@@ -1,24 +1,14 @@
 "use client"
 
-import { Cpu, ChevronDown } from 'lucide-react'
+import { Cpu } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import { ProviderSection } from './provider-section'
 import { ApiKeySection } from './api-key-section'
 import { ModelSection } from './model-section'
+import { OptionDropdown } from './option-dropdown'
 import { PromptSection } from './prompt-section'
 import type { WhisperModelOption } from './options'
 import { COMPUTE_OPTIONS, NO_DOWNLOAD_PROGRESS, NO_WHISPER_MODELS } from './options'
@@ -101,40 +91,13 @@ export function Model({
               </Badge>
             )}
           </Label>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              id="compute"
-              render={
-                <Button variant="outline" className="w-full justify-between font-normal">
-                  <span className="font-medium">
-                    {COMPUTE_OPTIONS.find((o) => o.value === compute)?.label ?? compute}
-                  </span>
-                  <ChevronDown className="size-4 shrink-0 opacity-50" />
-                </Button>
-              }
-            />
-            <DropdownMenuContent align="start" className="w-[--anchor-width]">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Compute device</DropdownMenuLabel>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuRadioGroup
-                value={compute}
-                onValueChange={(v) => {
-                  if (v) onComputeChange?.(v)
-                }}
-              >
-                {COMPUTE_OPTIONS.map((opt) => (
-                  <DropdownMenuRadioItem key={opt.value} value={opt.value} className="gap-2">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">{opt.label}</span>
-                      <span className="text-xs text-muted-foreground">{opt.hint}</span>
-                    </div>
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <OptionDropdown
+            id="compute"
+            menuLabel="Compute device"
+            value={compute}
+            options={COMPUTE_OPTIONS}
+            onChange={(v) => onComputeChange?.(v)}
+          />
           <p className="text-xs text-muted-foreground">
             Auto follows the GPU self-test. Forcing GPU skips that safety check.
           </p>
