@@ -1,7 +1,0 @@
-checking whisper provider and model ...
-whisper provider: local  model: ggml-tiny.bin  cli: C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\vendor/whisper/whisper-cli.exe  key present: n/a (offline)
-hotkey active: HotkeyCombo { ctrl: true, alt: true, shift: false, win: false, key: None } (mode: Hold)
-whisper-cli: spawning C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\vendor/whisper/whisper-cli.exe -m C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\models/ggml-tiny.bin -f C:\Users\ADMINI~1\AppData\Local\Temp\whisper_6512_1789883601248762700_1.wav --device 0 (clip 6.5s, timeout 30s)
-whisper-cli: low segment coverage on GPU path — retrying once on CPU
-whisper-cli: spawning C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\vendor/whisper/whisper-cli.exe -m C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\models/ggml-tiny.bin -f C:\Users\ADMINI~1\AppData\Local\Temp\whisper_6512_1789883604318667400_4.wav -ng (CPU) (clip 6.5s, timeout 30s)
-gpu probe: PASS (GPU output contains reference phrase) — GPU enabled

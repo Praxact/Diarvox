@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from 'react'
-import { Check, Copy, FileAudio, FolderOpen, Upload, X } from 'lucide-react'
+import { Check, Copy, FileAudio, FolderOpen, RotateCcw, Upload, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -47,6 +47,119 @@ const isSupported = (path: string) => {
   return (AUDIO_EXTENSIONS as readonly string[]).includes(ext)
 }
 
+const exceptKnown = (paths: string[], known: ReadonlySet<string>): string[] => {
+  const seen = new Set(known)
+  return paths.filter((path) => {
+    if (seen.has(path)) return false
+    seen.add(path)
+    return true
+  })
+}
+
+const appendFreshItems = (prev: QueueItem[], valid: string[]): QueueItem[] => {
+  const fresh = exceptKnown(
+    valid,
+    new Set(prev.map((item) => item.path)),
+  ).map((path) => ({
+    id: newId(),
+    path,
+    name: basename(path),
+    status: 'queued' as const,
+    chunk: 0,
+    chunks: 0,
+  }))
+  return fresh.length > 0 ? [...prev, ...fresh] : prev
+}
+
+const unsupportedNotice = (rejected: number): string | null =>
+  rejected > 0
+    ? `Skipped ${rejected} unsupported ${rejected === 1 ? 'file' : 'files'}. Use: ${AUDIO_EXTENSIONS.join(', ')}`
+    : null
+
+function FileQueueRow({
+  item,
+  copiedId,
+  activeId,
+  busy,
+  onCopy,
+  onRemove,
+  onRetry,
+}: {
+  item: QueueItem
+  copiedId: string | null
+  activeId: string | null
+  busy: boolean
+  onCopy: (item: QueueItem) => void
+  onRemove: (id: string) => void
+  onRetry: (id: string) => void
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3">
+      <div className="flex items-center gap-2 text-sm">
+        <FileAudio className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate">{item.name}</span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {item.status === 'queued' && 'Queued'}
+          {item.status === 'transcribing' &&
+            (item.chunks > 0 ? `Chunk ${item.chunk} of ${item.chunks}` : 'Starting…')}
+          {item.status === 'done' &&
+            item.result &&
+            `${item.result.audio_secs.toFixed(1)}s · ${item.result.chars} chars`}
+          {item.status === 'error' && 'Failed'}
+        </span>
+        {item.status === 'done' && item.result && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0"
+            aria-label={`Copy transcript for ${item.name}`}
+            onClick={() => void onCopy(item)}
+          >
+            {copiedId === item.id ? <Check /> : <Copy />}
+          </Button>
+        )}
+        {item.status === 'error' && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0 gap-1"
+            aria-label={`Retry ${item.name}`}
+            onClick={() => void onRetry(item.id)}
+            disabled={busy}
+          >
+            <RotateCcw />
+            Retry
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0"
+          aria-label={`Remove ${item.name}`}
+          onClick={() => onRemove(item.id)}
+          disabled={item.id === activeId}
+        >
+          <X />
+        </Button>
+      </div>
+      {item.status === 'transcribing' && (
+        <Progress
+          value={item.chunks > 0 ? Math.round((item.chunk / item.chunks) * 100) : 0}
+          aria-label={`Transcription progress for ${item.name}`}
+        />
+      )}
+      {item.status === 'done' && item.result && (
+        <p className="text-sm whitespace-pre-wrap">
+          {item.result.transcript.length > 0 ? item.result.transcript : 'No speech detected.'}
+        </p>
+      )}
+      {item.status === 'error' && item.message && (
+        <p className="text-sm text-destructive">{item.message}</p>
+      )}
+    </div>
+  )
+}
+
 export function UploadAudio({ className }: { className?: string }) {
   const [isPicking, setIsPicking] = useState(false)
   const [isTranscribing, setIsTranscribing] = useState(false)
@@ -58,34 +171,17 @@ export function UploadAudio({ className }: { className?: string }) {
 
   const busy = isPicking || isTranscribing
   const queuedCount = items.filter((item) => item.status === 'queued').length
+  const completedCount = items.filter(
+    (item) => item.status === 'done' || item.status === 'error',
+  ).length
 
   const stagePaths = (paths: string[]) => {
     const valid = paths.filter(isSupported)
     const rejected = paths.length - valid.length
     if (valid.length > 0) {
-      setItems((prev) => {
-        const known = new Set(prev.map((item) => item.path))
-        const fresh = valid
-          .filter((path) => !known.has(path))
-          .map((path) => {
-            known.add(path)
-            return {
-              id: newId(),
-              path,
-              name: basename(path),
-              status: 'queued' as const,
-              chunk: 0,
-              chunks: 0,
-            }
-          })
-        return fresh.length > 0 ? [...prev, ...fresh] : prev
-      })
+      setItems((prev) => appendFreshItems(prev, valid))
     }
-    setNotice(
-      rejected > 0
-        ? `Skipped ${rejected} unsupported ${rejected === 1 ? 'file' : 'files'}. Use: ${AUDIO_EXTENSIONS.join(', ')}`
-        : null,
-    )
+    setNotice(unsupportedNotice(rejected))
   }
 
   // Progress events belong to the single in-flight file (runs are sequential).
@@ -149,6 +245,7 @@ export function UploadAudio({ className }: { className?: string }) {
         ),
       )
       try {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM and break progress routing
         const result = await transcribeAudioFile(target.path)
         setItems((prev) =>
           prev.map((item) => (item.id === target.id ? { ...item, status: 'done', result } : item)),
@@ -162,6 +259,42 @@ export function UploadAudio({ className }: { className?: string }) {
     }
     setActiveId(null)
     setIsTranscribing(false)
+  }
+
+  const handleRetry = async (id: string) => {
+    if (busy) return
+    const target = items.find((item) => item.id === id)
+    if (!target || target.status !== 'error') return
+    setIsTranscribing(true)
+    setNotice(null)
+    setActiveId(target.id)
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === target.id
+          ? { ...item, status: 'transcribing', chunk: 0, chunks: 0, message: undefined }
+          : item,
+      ),
+    )
+    try {
+      const result = await transcribeAudioFile(target.path)
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === target.id ? { ...item, status: 'done', result, message: undefined } : item,
+        ),
+      )
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      setItems((prev) =>
+        prev.map((item) => (item.id === target.id ? { ...item, status: 'error', message } : item)),
+      )
+    } finally {
+      setActiveId(null)
+      setIsTranscribing(false)
+    }
+  }
+
+  const handleClearCompleted = () => {
+    setItems((prev) => prev.filter((item) => item.status !== 'done' && item.status !== 'error'))
   }
 
   const handleCopy = async (item: QueueItem) => {
@@ -238,66 +371,25 @@ export function UploadAudio({ className }: { className?: string }) {
           <ScrollArea viewportClassName="max-h-64">
             <div className="flex flex-col gap-2">
               {items.map((item) => (
-                <div
+                <FileQueueRow
                   key={item.id}
-                  className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3"
-                >
-                  <div className="flex items-center gap-2 text-sm">
-                    <FileAudio className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {item.status === 'queued' && 'Queued'}
-                      {item.status === 'transcribing' &&
-                        (item.chunks > 0 ? `Chunk ${item.chunk} of ${item.chunks}` : 'Starting…')}
-                      {item.status === 'done' &&
-                        item.result &&
-                        `${item.result.audio_secs.toFixed(1)}s · ${item.result.chars} chars`}
-                      {item.status === 'error' && 'Failed'}
-                    </span>
-                    {item.status === 'done' && item.result && (
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="shrink-0"
-                        aria-label={`Copy transcript for ${item.name}`}
-                        onClick={() => void handleCopy(item)}
-                      >
-                        {copiedId === item.id ? <Check /> : <Copy />}
-                      </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="shrink-0"
-                      aria-label={`Remove ${item.name}`}
-                      onClick={() => handleRemove(item.id)}
-                      disabled={item.id === activeId}
-                    >
-                      <X />
-                    </Button>
-                  </div>
-                  {item.status === 'transcribing' && (
-                    <Progress
-                      value={
-                        item.chunks > 0 ? Math.round((item.chunk / item.chunks) * 100) : 0
-                      }
-                      aria-label={`Transcription progress for ${item.name}`}
-                    />
-                  )}
-                  {item.status === 'done' && item.result && (
-                    <p className="text-sm whitespace-pre-wrap">
-                      {item.result.transcript.length > 0
-                        ? item.result.transcript
-                        : 'No speech detected.'}
-                    </p>
-                  )}
-                  {item.status === 'error' && item.message && (
-                    <p className="text-sm text-destructive">{item.message}</p>
-                  )}
-                </div>
+                  item={item}
+                  copiedId={copiedId}
+                  activeId={activeId}
+                  busy={busy}
+                  onCopy={handleCopy}
+                  onRemove={handleRemove}
+                  onRetry={handleRetry}
+                />
               ))}
             </div>
           </ScrollArea>
+        )}
+
+        {completedCount > 0 && (
+          <Button variant="ghost" className="w-full" onClick={handleClearCompleted}>
+            Clear completed ({completedCount})
+          </Button>
         )}
 
         <Button

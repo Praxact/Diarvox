@@ -12,6 +12,7 @@ export type DictationStatus = 'idle' | 'recording' | 'processing';
 
 /* eslint-disable react-refresh/only-export-components -- isTauri/DictationStatus are co-located with their sole consumer on purpose; matches wave-visualizer */
 /** True when running inside the Tauri shell (vs plain browser dev at localhost). */
+// react-doctor-disable-next-line react-doctor/only-export-components -- isTauri/DictationStatus are co-located with their sole consumer on purpose; matches wave-visualizer
 export function isTauri(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
@@ -83,6 +84,7 @@ export function OverlayWindow({
   }, []);
 
   return (
+    // react-doctor-disable-next-line react-doctor/no-static-element-interactions -- Tauri drag region must be a plain div (buttons cannot host it); arrow-key move + tabIndex + aria-label already provide keyboard access
     <div
       data-tauri-overlay
       data-tauri-drag-region=""

@@ -1,12 +1,14 @@
 "use client"
 
 import { useState } from 'react'
-import { Link2 } from 'lucide-react'
+import { Link2, RotateCcw, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import {
   transcribeAudioUrl,
@@ -14,36 +16,168 @@ import {
 } from '@/lib/tauri'
 import { TranscriptionResultCard } from './transcription-result'
 
+const MAX_URLS = 10
+const URL_AUDIO_EXTENSIONS = ['wav', 'mp3', 'm4a', 'ogg', 'mp4', 'aac', 'flac'] as const
+
+type UrlQueueStatus = 'queued' | 'active' | 'done' | 'error'
+
+export type UrlQueueItem = {
+  id: string
+  url: string
+  status: UrlQueueStatus
+  result?: FileTranscriptionResult
+  message?: string
+}
+
+const newId = () =>
+  globalThis.crypto?.randomUUID?.() ?? `url-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
+
+const getUrlError = (candidate: string): string | null => {
+  let parsed: URL
+  try {
+    parsed = new URL(candidate)
+  } catch {
+    return 'Enter a valid http(s) URL.'
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return 'Enter a valid http(s) URL.'
+  }
+  const ext = parsed.pathname.split('.').pop()?.toLowerCase().split(/[?#]/)[0] ?? ''
+  if (!(URL_AUDIO_EXTENSIONS as readonly string[]).includes(ext)) {
+    return `URL must end in a supported audio type — use one of: ${URL_AUDIO_EXTENSIONS.join(', ')}`
+  }
+  return null
+}
+
+const splitCandidates = (raw: string): string[] =>
+  raw
+    .split(/[\s,]+/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+
 export function UrlAudio({ className }: { className?: string }) {
-  const [url, setUrl] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<FileTranscriptionResult | null>(null)
-  const [isImporting, setIsImporting] = useState(false)
+  const [input, setInput] = useState('')
+  const [items, setItems] = useState<UrlQueueItem[]>([])
+  const [notice, setNotice] = useState<string | null>(null)
+  const [isTranscribing, setIsTranscribing] = useState(false)
 
-  const trimmed = url.trim()
+  const trimmed = input.trim()
+  const queuedCount = items.filter((item) => item.status === 'queued').length
+  const completedCount = items.filter(
+    (item) => item.status === 'done' || item.status === 'error',
+  ).length
 
-  const handleImport = async () => {
-    if (!trimmed) {
-      setError('Paste a URL first.')
+  const handleAdd = () => {
+    const candidates = splitCandidates(input)
+    if (candidates.length === 0) {
+      setNotice('Paste a URL first.')
       return
     }
-    try {
-      const parsed = new URL(trimmed)
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error()
-    } catch {
-      setError('Enter a valid http(s) URL.')
+    if (items.length >= MAX_URLS) {
+      setNotice(`Queue is capped at ${MAX_URLS} URLs. Remove one to add another.`)
       return
     }
-    setError(null)
-    setResult(null)
-    setIsImporting(true)
+    const known = new Set(items.map((item) => item.url))
+    const fresh: string[] = []
+    let invalidCount = 0
+    let firstInvalid: string | null = null
+    for (const candidate of candidates) {
+      if (known.has(candidate)) continue
+      const err = getUrlError(candidate)
+      if (err) {
+        invalidCount += 1
+        if (!firstInvalid) firstInvalid = err
+        continue
+      }
+      known.add(candidate)
+      fresh.push(candidate)
+    }
+    const available = MAX_URLS - items.length
+    const capped = fresh.length > available
+    const toAdd = fresh.slice(0, available)
+    if (toAdd.length > 0) {
+      setItems((prev) => [
+        ...prev,
+        ...toAdd.map((url) => ({ id: newId(), url, status: 'queued' as const })),
+      ])
+      setInput('')
+    }
+    if (capped) {
+      setNotice(`Queue is capped at ${MAX_URLS} URLs. Only the first ${available} were added.`)
+    } else if (invalidCount > 0) {
+      setNotice(
+        candidates.length === 1 && firstInvalid
+          ? firstInvalid
+          : `Skipped ${invalidCount} invalid ${invalidCount === 1 ? 'URL' : 'URLs'}. ${firstInvalid ?? ''}`.trim(),
+      )
+    } else if (toAdd.length === 0) {
+      setNotice('Those URLs are already in the queue.')
+    } else {
+      setNotice(null)
+    }
+  }
+
+  const handleTranscribeAll = async () => {
+    const targets = items.filter((item) => item.status === 'queued')
+    if (targets.length === 0 || isTranscribing) return
+    setIsTranscribing(true)
+    setNotice(null)
+    for (const target of targets) {
+      setItems((prev) =>
+        prev.map((item) => (item.id === target.id ? { ...item, status: 'active' } : item)),
+      )
+      try {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM
+        const result = await transcribeAudioUrl(target.url)
+        setItems((prev) =>
+          prev.map((item) => (item.id === target.id ? { ...item, status: 'done', result } : item)),
+        )
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : String(e)
+        setItems((prev) =>
+          prev.map((item) =>
+            item.id === target.id ? { ...item, status: 'error', message } : item,
+          ),
+        )
+      }
+    }
+    setIsTranscribing(false)
+  }
+
+  const handleRemove = (id: string) => {
+    setItems((prev) => prev.filter((item) => item.id !== id))
+  }
+
+  const handleRetry = async (id: string) => {
+    if (isTranscribing) return
+    const target = items.find((item) => item.id === id)
+    if (!target || target.status !== 'error') return
+    setIsTranscribing(true)
+    setNotice(null)
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, status: 'active', message: undefined } : item,
+      ),
+    )
     try {
-      setResult(await transcribeAudioUrl(trimmed))
+      const result = await transcribeAudioUrl(target.url)
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, status: 'done', result, message: undefined } : item,
+        ),
+      )
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : String(e))
+      const message = e instanceof Error ? e.message : String(e)
+      setItems((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status: 'error', message } : item)),
+      )
     } finally {
-      setIsImporting(false)
+      setIsTranscribing(false)
     }
+  }
+
+  const handleClearCompleted = () => {
+    setItems((prev) => prev.filter((item) => item.status !== 'done' && item.status !== 'error'))
   }
 
   return (
@@ -58,40 +192,123 @@ export function UrlAudio({ className }: { className?: string }) {
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor="url-audio-input">Import from URL</Label>
-          <Input
-            id="url-audio-input"
-            inputMode="url"
-            autoComplete="off"
-            placeholder="Enter a direct link to an audio or video file"
-            value={url}
-            aria-invalid={error ? true : undefined}
-            onChange={(event) => {
-              setUrl(event.target.value)
-              if (error) setError(null)
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') handleImport()
-            }}
-          />
+          <div className="flex gap-2">
+            <Input
+              id="url-audio-input"
+              inputMode="url"
+              autoComplete="off"
+              placeholder="Enter a direct link to an audio or video file"
+              value={input}
+              aria-invalid={notice ? true : undefined}
+              onChange={(event) => {
+                setInput(event.target.value)
+                if (notice) setNotice(null)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') handleAdd()
+              }}
+              className="flex-1"
+            />
+            <Button
+              variant="outline"
+              onClick={handleAdd}
+              disabled={!trimmed || isTranscribing}
+              className="shrink-0"
+            >
+              Add
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Add one at a time, or paste several links separated by spaces or new lines. Up to{' '}
+            {MAX_URLS} URLs.
+          </p>
         </div>
 
-        {error && (
+        {notice && (
           <Alert variant="destructive">
             <AlertTitle>Can&apos;t use that URL</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{notice}</AlertDescription>
           </Alert>
+        )}
+
+        {items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No URLs yet. Add links above to build a batch.
+          </p>
+        ) : (
+          <ScrollArea viewportClassName="max-h-64">
+            <div className="flex flex-col gap-2">
+              {items.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3"
+                >
+                  <div className="flex items-center gap-2 text-sm">
+                    <Link2 className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate" title={item.url}>
+                      {item.url}
+                    </span>
+                    {item.status === 'queued' && <Badge variant="secondary">Queued</Badge>}
+                    {item.status === 'active' && <Badge variant="default">Active</Badge>}
+                    {item.status === 'done' && <Badge variant="outline">Done</Badge>}
+                    {item.status === 'error' && <Badge variant="destructive">Failed</Badge>}
+                    {item.status === 'error' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 gap-1"
+                        aria-label={`Retry ${item.url}`}
+                        onClick={() => void handleRetry(item.id)}
+                        disabled={isTranscribing}
+                      >
+                        <RotateCcw />
+                        Retry
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="shrink-0"
+                      aria-label={`Remove ${item.url}`}
+                      onClick={() => handleRemove(item.id)}
+                      disabled={item.status === 'active'}
+                    >
+                      <X />
+                    </Button>
+                  </div>
+                  {item.status === 'active' && (
+                    <p className="text-xs text-muted-foreground">Transcribing…</p>
+                  )}
+                  {item.status === 'done' && item.result && (
+                    <TranscriptionResultCard result={item.result} />
+                  )}
+                  {item.status === 'error' && item.message && (
+                    <p className="text-sm text-destructive">{item.message}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+        )}
+
+        {completedCount > 0 && (
+          <Button
+            variant="ghost"
+            className="w-full"
+            onClick={handleClearCompleted}
+          >
+            Clear completed ({completedCount})
+          </Button>
         )}
 
         <Button
           size="lg"
           className="w-full"
-          disabled={!trimmed || isImporting}
-          onClick={() => void handleImport()}
+          disabled={queuedCount === 0 || isTranscribing}
+          onClick={() => void handleTranscribeAll()}
         >
-          {isImporting ? 'Transcribing…' : 'Transcribe'}
+          {isTranscribing ? 'Transcribing…' : 'Transcribe'}
         </Button>
-
-        {result && <TranscriptionResultCard result={result} />}
       </CardContent>
     </Card>
   )

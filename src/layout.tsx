@@ -142,7 +142,7 @@ export default function Root() {
           onReset={() => void handleReset()}
           onSave={() => void handleSave()}
         />
-        <ScrollArea key={route} className="min-h-0 flex-1" viewportClassName="h-full w-full">
+        <ScrollArea key={route} className="min-h-0 flex-1" viewportClassName="h-full w-full overscroll-none">
           <div className="flex w-full min-w-0 flex-col overflow-x-hidden">
             {(() => {
               switch (route) {

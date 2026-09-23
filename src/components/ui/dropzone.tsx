@@ -2,7 +2,7 @@
 
 import { UploadIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 import type { DropEvent, DropzoneOptions, FileRejection } from "react-dropzone";
 import { useDropzone } from "react-dropzone";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,8 @@ const renderBytes = (bytes: number) => {
 
   return `${size.toFixed(2)}${units[unitIndex]}`;
 };
+
+const fileNameFormatter = new Intl.ListFormat("en");
 
 const DropzoneContext = createContext<DropzoneContextType | undefined>(
   undefined
@@ -75,10 +77,15 @@ export const Dropzone = ({
     ...props,
   });
 
+  const contextValue = useMemo(
+    () => ({ src, accept, maxSize, minSize, maxFiles }),
+    [src, accept, maxSize, minSize, maxFiles]
+  );
+
   return (
     <DropzoneContext.Provider
       key={JSON.stringify(src)}
-      value={{ src, accept, maxSize, minSize, maxFiles }}
+      value={contextValue}
     >
       {/* Plain div root (not a Button): children may contain interactive
           controls like the Browse button, and buttons cannot nest. */}
@@ -137,10 +144,10 @@ export const DropzoneContent = ({
       </div>
       <p className="my-2 w-full truncate font-medium text-sm">
         {src.length > maxLabelItems
-          ? `${new Intl.ListFormat("en").format(
+          ? `${fileNameFormatter.format(
               src.slice(0, maxLabelItems).map((file) => file.name)
             )} and ${src.length - maxLabelItems} more`
-          : new Intl.ListFormat("en").format(src.map((file) => file.name))}
+          : fileNameFormatter.format(src.map((file) => file.name))}
       </p>
       <p className="w-full text-wrap text-muted-foreground text-xs">
         Drag and drop or click to replace
@@ -172,7 +179,7 @@ export const DropzoneEmptyState = ({
 
   if (accept) {
     caption += "Accepts ";
-    caption += new Intl.ListFormat("en").format(Object.keys(accept));
+    caption += fileNameFormatter.format(Object.keys(accept));
   }
 
   if (minSize && maxSize) {

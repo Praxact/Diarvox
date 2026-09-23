@@ -77,4 +77,5 @@ function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
 }
 
 /* eslint-disable react-refresh/only-export-components -- CLI-generated barrel export (component + variants); toolchain-owned file */
+// react-doctor-disable-next-line react-doctor/only-export-components -- CLI-generated barrel export (component + variants); toolchain-owned file
 export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants }

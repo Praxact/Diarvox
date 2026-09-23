@@ -9,7 +9,9 @@
       /* Plain dark backdrop while React mounts (no splash screen). */
       html, body {
         margin: 0;
-        background: #0b0c11;
+        /* Pre-stylesheet fallback matching the dark theme; index.css
+           takes over with the theme-aware var(--background) after load. */
+        background: #09090b;
       }
     </style>
   </head>

@@ -145,3 +145,10 @@ html:has([data-tauri-overlay]),
 html:has([data-tauri-overlay]) body {
   background: transparent;
 }
+
+/* App window: no rubber-band travel past content edges (the page background
+   showing through reads as a stray band since no page sits behind it). */
+html,
+body {
+  overscroll-behavior: none;
+}

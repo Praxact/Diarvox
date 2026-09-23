@@ -1,5 +1,0 @@
-checking whisper provider and model ...
-whisper provider: local  model: ggml-base.en.bin  cli: C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\vendor/whisper/whisper-cli.exe  key present: n/a (offline)
-hotkey active: HotkeyCombo { ctrl: true, alt: true, shift: false, win: false, key: None } (mode: Hold)
-whisper-cli: spawning C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\vendor/whisper/whisper-cli.exe -m C:\Users\Administrator\Desktop\AI Folder\.project-hub\transcribe\models/ggml-tiny.bin -f C:\Users\ADMINI~1\AppData\Local\Temp\whisper_11484_1789884460556603600_1.wav --device 0 (clip 6.5s, timeout 30s)
-gpu probe: FAIL (GPU output "Hello, this test is a test." lacks reference phrase) — falling back to CPU

@@ -50,6 +50,201 @@ const friendlyMicError = (error: unknown) => {
   return error instanceof Error ? error.message : String(error)
 }
 
+// Browser blob -> 16kHz mono samples via Web Audio (same contract as the
+// backend file path, which normalizes everything to 16k mono for Whisper).
+async function decodeTo16kMono(blob: Blob): Promise<number[]> {
+  const buffer = await blob.arrayBuffer()
+  const Ctor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext
+  if (!Ctor) throw new Error("Web Audio is not available in this window.")
+  const ctx = new Ctor()
+  try {
+    const decoded = await ctx.decodeAudioData(buffer)
+    const offline = new OfflineAudioContext(
+      1,
+      Math.max(1, Math.ceil(decoded.duration * 16000)),
+      16000
+    )
+    const src = offline.createBufferSource()
+    src.buffer = decoded
+    src.connect(offline.destination)
+    src.start()
+    const rendered = await offline.startRendering()
+    return Array.from(rendered.getChannelData(0))
+  } finally {
+    void ctx.close().catch(() => {})
+  }
+}
+
+function RecordingWaveform({
+  levels,
+  recording,
+}: {
+  levels: number[]
+  recording: boolean
+}) {
+  return (
+    <div
+      className="flex h-28 items-center gap-0.75 overflow-hidden"
+      role="img"
+      aria-label={recording ? "Live microphone levels" : "Microphone levels"}
+    >
+      {levels.map((level, index) => (
+        <span
+          key={index}
+          className="min-w-0 flex-1 rounded-full bg-primary"
+          style={{
+            height: `${Math.max(SILENCE_FLOOR, Math.min(1, level)) * 100}%`,
+          }}
+        />
+      ))}
+    </div>
+  )
+}
+
+function RecordingStatusRow({
+  status,
+  elapsedMs,
+  onPause,
+  onResume,
+  onDiscard,
+}: {
+  status: RecStatus
+  elapsedMs: number
+  onPause: () => void
+  onResume: () => void
+  onDiscard: () => void
+}) {
+  const recording = status === "recording"
+  const paused = status === "paused"
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <TooltipProvider>
+        {recording ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={onPause}
+                >
+                  <Pause className="h-3.5 w-3.5" />
+                  Recording
+                </Button>
+              }
+            />
+            <TooltipContent>Pause recording</TooltipContent>
+          </Tooltip>
+        ) : paused ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={onResume}
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  Paused
+                </Button>
+              }
+            />
+            <TooltipContent>Resume recording</TooltipContent>
+          </Tooltip>
+        ) : (
+          <span className="flex items-center gap-1.5 text-muted-foreground">
+            <span
+              className="size-2 rounded-full bg-muted-foreground"
+              aria-hidden="true"
+            />
+            Idle
+          </span>
+        )}
+        {paused && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="gap-1.5 px-1 text-muted-foreground"
+                  onClick={onDiscard}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Restart
+                </Button>
+              }
+            />
+            <TooltipContent>Discard and start over</TooltipContent>
+          </Tooltip>
+        )}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span className="ml-auto cursor-default text-muted-foreground tabular-nums">
+                {formatClock(elapsedMs)}
+              </span>
+            }
+          />
+          <TooltipContent>Elapsed recording time</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    </div>
+  )
+}
+
+function RecordActionButton({
+  status,
+  starting,
+  hasClip,
+  isTranscribing,
+  onStart,
+  onTranscribe,
+}: {
+  status: RecStatus
+  starting: boolean
+  hasClip: boolean
+  isTranscribing: boolean
+  onStart: () => void
+  onTranscribe: () => void
+}) {
+  if (isTranscribing) {
+    return (
+      <Button size="lg" className="w-full" disabled>
+        Transcribing…
+      </Button>
+    )
+  }
+  if (status === "idle" || status === "denied") {
+    return (
+      <Button
+        size="lg"
+        className="w-full gap-1.5"
+        disabled={starting}
+        onClick={() => void onStart()}
+      >
+        <Mic className="h-3.5 w-3.5" />
+        {starting ? "Starting…" : "Start recording"}
+      </Button>
+    )
+  }
+  return (
+    <Button
+      size="lg"
+      className="w-full"
+      disabled={!hasClip || isTranscribing}
+      onClick={() => void onTranscribe()}
+    >
+      Transcribe
+    </Button>
+  )
+}
+
 export function RecordAudio({ className }: { className?: string }) {
   const [status, setStatus] = useState<RecStatus>("idle")
   const [starting, setStarting] = useState(false)
@@ -215,34 +410,6 @@ export function RecordAudio({ className }: { className?: string }) {
     setStatus("idle")
   }
 
-  // Browser blob -> 16kHz mono samples via Web Audio (same contract as the
-  // backend file path, which normalizes everything to 16k mono for Whisper).
-  const decodeTo16kMono = async (blob: Blob): Promise<number[]> => {
-    const buffer = await blob.arrayBuffer()
-    const Ctor =
-      window.AudioContext ??
-      (window as unknown as { webkitAudioContext?: typeof AudioContext })
-        .webkitAudioContext
-    if (!Ctor) throw new Error("Web Audio is not available in this window.")
-    const ctx = new Ctor()
-    try {
-      const decoded = await ctx.decodeAudioData(buffer)
-      const offline = new OfflineAudioContext(
-        1,
-        Math.max(1, Math.ceil(decoded.duration * 16000)),
-        16000
-      )
-      const src = offline.createBufferSource()
-      src.buffer = decoded
-      src.connect(offline.destination)
-      src.start()
-      const rendered = await offline.startRendering()
-      return Array.from(rendered.getChannelData(0))
-    } finally {
-      void ctx.close().catch(() => {})
-    }
-  }
-
   const handleTranscribe = async () => {
     if (isTranscribing) return
     setIsTranscribing(true)
@@ -299,98 +466,14 @@ export function RecordAudio({ className }: { className?: string }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
-          <div
-            className="flex h-28 items-center gap-0.75 overflow-hidden"
-            role="img"
-            aria-label={
-              recording ? "Live microphone levels" : "Microphone levels"
-            }
-          >
-            {levels.map((level, index) => (
-              <span
-                key={index}
-                className="min-w-0 flex-1 rounded-full bg-primary"
-                style={{
-                  height: `${Math.max(SILENCE_FLOOR, Math.min(1, level)) * 100}%`,
-                }}
-              />
-            ))}
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <TooltipProvider>
-              {recording ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="gap-1.5"
-                        onClick={pauseRecording}
-                      >
-                        <Pause className="h-3.5 w-3.5" />
-                        Recording
-                      </Button>
-                    }
-                  />
-                  <TooltipContent>Pause recording</TooltipContent>
-                </Tooltip>
-              ) : paused ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="gap-1.5"
-                        onClick={resumeRecording}
-                      >
-                        <Play className="h-3.5 w-3.5" />
-                        Paused
-                      </Button>
-                    }
-                  />
-                  <TooltipContent>Resume recording</TooltipContent>
-                </Tooltip>
-              ) : (
-                <span className="flex items-center gap-1.5 text-muted-foreground">
-                  <span
-                    className="size-2 rounded-full bg-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  Idle
-                </span>
-              )}
-              {paused && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="gap-1.5 px-1 text-muted-foreground"
-                        onClick={discardRecording}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        Restart
-                      </Button>
-                    }
-                  />
-                  <TooltipContent>Discard and start over</TooltipContent>
-                </Tooltip>
-              )}
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <span className="ml-auto cursor-default text-muted-foreground tabular-nums">
-                      {formatClock(elapsedMs)}
-                    </span>
-                  }
-                />
-                <TooltipContent>Elapsed recording time</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
+          <RecordingWaveform levels={levels} recording={recording} />
+          <RecordingStatusRow
+            status={status}
+            elapsedMs={elapsedMs}
+            onPause={pauseRecording}
+            onResume={resumeRecording}
+            onDiscard={discardRecording}
+          />
         </div>
 
         {micError && (
@@ -409,30 +492,14 @@ export function RecordAudio({ className }: { className?: string }) {
           </Alert>
         )}
 
-        {isTranscribing ? (
-          <Button size="lg" className="w-full" disabled>
-            Transcribing…
-          </Button>
-        ) : status === "idle" || status === "denied" ? (
-          <Button
-            size="lg"
-            className="w-full gap-1.5"
-            disabled={starting}
-            onClick={() => void startRecording()}
-          >
-            <Mic className="h-3.5 w-3.5" />
-            {starting ? "Starting…" : "Start recording"}
-          </Button>
-        ) : (
-          <Button
-            size="lg"
-            className="w-full"
-            disabled={!hasClip || isTranscribing}
-            onClick={() => void handleTranscribe()}
-          >
-            {isTranscribing ? "Transcribing…" : "Transcribe"}
-          </Button>
-        )}
+        <RecordActionButton
+          status={status}
+          starting={starting}
+          hasClip={hasClip}
+          isTranscribing={isTranscribing}
+          onStart={startRecording}
+          onTranscribe={handleTranscribe}
+        />
 
         {transcribeError && (
           <span className="text-xs text-destructive">{transcribeError}</span>
