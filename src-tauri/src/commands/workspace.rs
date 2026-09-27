@@ -6,6 +6,7 @@ use crate::now_unix_ms;
 use crate::audio_decode;
 use crate::history;
 use crate::history::HistoryEntry;
+use crate::nemotron;
 use crate::whisper;
 use crate::workspace;
 use crate::workspace::{FileTranscriptionResult, TranscribeProgress};
@@ -109,6 +110,7 @@ async fn transcribe_file_job(
     // Cloned for the history entry below; the originals move into the task.
     let history_provider = provider_name.clone();
     let history_model = model_file.clone();
+    let want_labels = settings.speaker_labels;
     let initial_prompt = (!settings.initial_prompt.trim().is_empty())
         .then_some(settings.initial_prompt.clone());
     // Snapshot here (see dictation.rs): the blocking closure requires 'static.
@@ -121,9 +123,13 @@ async fn transcribe_file_job(
             .unwrap_or("audio"),
         now_unix_ms()
     );
+    // Cloned up front: the transcribe closure below moves them.
+    let label_window = window.clone();
+    let label_job_id = job_id.clone();
+    let path_for_diar = path.clone();
 
-    let (transcript, audio_secs, latency_ms) =
-        tokio::task::spawn_blocking(move || -> anyhow::Result<(String, f32, u64)> {
+    let (transcript, segments, audio_secs, latency_ms) =
+        tokio::task::spawn_blocking(move || -> anyhow::Result<(String, Vec<whisper::WhisperSegment>, f32, u64)> {
             let t0 = Instant::now();
             let (samples, _) =
                 audio_decode::decode_to_16k_mono(std::path::Path::new(&path))?;
@@ -131,6 +137,7 @@ async fn transcribe_file_job(
             let total = chunks.len();
             let provider = whisper::provider_for(&provider_name, &model_file, use_gpu)?;
             let mut parts: Vec<String> = Vec::with_capacity(total);
+            let mut segments_all: Vec<whisper::WhisperSegment> = Vec::new();
             for (index, chunk) in chunks.iter().enumerate() {
                 let _ = window.emit(
                     "workspace:transcribe-progress",
@@ -141,7 +148,22 @@ async fn transcribe_file_job(
                         status: "transcribing".to_string(),
                     },
                 );
-                parts.push(provider.transcribe(chunk, None, initial_prompt.as_deref())?);
+                // Local CLI output carries `[START --> END]` times for the
+                // speaker merge; cloud providers post plain JSON (None).
+                match provider.transcribe_segments(chunk, None, initial_prompt.as_deref())? {
+                    Some((part, mut chunk_segments)) => {
+                        let offset = index as f32 * workspace::CHUNK_SECS as f32;
+                        for seg in chunk_segments.iter_mut() {
+                            seg.start_secs += offset;
+                            seg.end_secs += offset;
+                        }
+                        parts.push(part);
+                        segments_all.extend(chunk_segments);
+                    }
+                    None => {
+                        parts.push(provider.transcribe(chunk, None, initial_prompt.as_deref())?);
+                    }
+                }
             }
             let _ = window.emit(
                 "workspace:transcribe-progress",
@@ -154,13 +176,45 @@ async fn transcribe_file_job(
             );
             let transcript = workspace::join_transcripts(&parts);
             let audio_secs = samples.len() as f32 / workspace::SAMPLE_RATE as f32;
-            Ok((transcript, audio_secs, t0.elapsed().as_millis() as u64))
+            Ok((transcript, segments_all, audio_secs, t0.elapsed().as_millis() as u64))
         })
         .await
         .map_err(|e| format!("transcription task failed: {e}"))?
         .map_err(|e| e.to_string())?;
 
+    // Speaker-label pass: one whole-file diarization (never per chunk —
+    // arrival-ordered channels would reset identities), then merge.
+    // Labels are enrichment: any failure keeps the plain transcript.
+    let (transcript, label_error) = if want_labels && !transcript.is_empty() && !segments.is_empty() {
+        let _ = label_window.emit(
+            "workspace:transcribe-progress",
+            TranscribeProgress {
+                job_id: label_job_id.clone(),
+                chunk: 0,
+                chunks: 0,
+                status: "labeling".to_string(),
+            },
+        );
+        let diarized = tokio::task::spawn_blocking(move || {
+            nemotron::diarize_file(std::path::Path::new(&path_for_diar), audio_secs)
+        })
+        .await
+        .map_err(|e| format!("labeling task failed: {e}"))?;
+        match diarized {
+            Ok(speakers) => (nemotron::apply_speaker_labels(&segments, &speakers), None),
+            Err(error) => (transcript, Some(error.to_string())),
+        }
+    } else {
+        (transcript, None)
+    };
+
     let chars = transcript.chars().count();
+    // History logs the attempt honestly: the transcript as delivered, plus a
+    // provenance note when labels were requested but unavailable.
+    let history_transcript = match &label_error {
+        Some(message) => format!("{transcript}\n\n[Speaker labels unavailable: {message}]"),
+        None => transcript.clone(),
+    };
     let entry = HistoryEntry {
         at_unix_ms: now_unix_ms(),
         provider: history_provider,
@@ -168,7 +222,7 @@ async fn transcribe_file_job(
         audio_secs,
         latency_ms,
         chars,
-        transcript: transcript.clone(),
+        transcript: history_transcript,
         ok: !transcript.is_empty(),
     };
     if let Err(error) = history::append(entry) {
@@ -180,5 +234,43 @@ async fn transcribe_file_job(
         audio_secs,
         latency_ms,
         chars,
+        segments,
+        label_error,
+    })
+}
+
+/// Re-runs only the speaker-label pass for a previous transcription, reusing
+/// its timestamped segments — no re-download, no re-transcription. The staged
+/// file must still exist (file imports); URL retry re-runs the whole item
+/// instead because its temp download is already gone. No history append: this
+/// continues the original attempt rather than logging a new one.
+#[tauri::command]
+pub(crate) async fn relabel_transcription(
+    path: String,
+    segments: Vec<whisper::WhisperSegment>,
+    audio_secs: f32,
+) -> Result<FileTranscriptionResult, String> {
+    if segments.is_empty() {
+        return Err("nothing to label — transcribe first".to_string());
+    }
+    if !std::path::Path::new(&path).exists() {
+        return Err("audio file is gone — remove the item and re-add it".to_string());
+    }
+    let t0 = Instant::now();
+    let speakers = tokio::task::spawn_blocking(move || {
+        nemotron::diarize_file(std::path::Path::new(&path), audio_secs)
+    })
+    .await
+    .map_err(|e| format!("labeling task failed: {e}"))?
+    .map_err(|e| e.to_string())?;
+    let transcript = nemotron::apply_speaker_labels(&segments, &speakers);
+    let latency_ms = t0.elapsed().as_millis() as u64;
+    Ok(FileTranscriptionResult {
+        chars: transcript.chars().count(),
+        transcript,
+        audio_secs,
+        latency_ms,
+        segments,
+        label_error: None,
     })
 }

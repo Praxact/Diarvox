@@ -108,6 +108,7 @@ export default function Root() {
             whisperModel: defaults.whisperModel,
             whisperProvider: defaults.whisperProvider,
             compute: defaults.compute,
+            speakerLabels: defaults.speakerLabels,
           }
         case '/visualizer':
           return {

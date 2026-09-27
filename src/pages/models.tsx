@@ -114,6 +114,8 @@ export default function ModelsPage({
           compute={settings.compute}
           onComputeChange={(c) => onUpdate('compute', c as unknown as DictationSettings['compute'])}
           gpuVerified={gpuVerified}
+          speakerLabels={settings.speakerLabels}
+          onSpeakerLabelsChange={(v) => onUpdate('speakerLabels', v)}
         />
       </div>
     </div>

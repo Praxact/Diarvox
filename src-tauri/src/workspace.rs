@@ -6,6 +6,8 @@
 
 use serde::Serialize;
 
+use crate::whisper::WhisperSegment;
+
 /// 16kHz mono input rate, matching `audio_decode::TARGET_SAMPLE_RATE`.
 pub(crate) const SAMPLE_RATE: u32 = 16000;
 
@@ -34,10 +36,18 @@ pub struct FileTranscriptionResult {
     pub audio_secs: f32,
     pub latency_ms: u64,
     pub chars: usize,
+    /// Timestamped transcript segments (chunk-offset applied) for speaker
+    /// merging and label retries. Empty for cloud providers (plain-JSON
+    /// transcriptions carry no segment times in v1).
+    pub segments: Vec<WhisperSegment>,
+    /// Set when speaker labels were requested but the labeling pass failed.
+    /// The transcript is still the full plain text; the frontend offers a
+    /// labels-only retry. None on full success or when labels are off.
+    pub label_error: Option<String>,
 }
 
 /// Progress event payload for `workspace:transcribe-progress`.
-/// `status` is one of `transcribing` or `done`.
+/// `status` is one of `transcribing`, `labeling`, or `done`.
 #[derive(Debug, Clone, Serialize)]
 pub struct TranscribeProgress {
     pub job_id: String,

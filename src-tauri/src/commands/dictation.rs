@@ -107,5 +107,8 @@ pub(crate) async fn transcribe_samples(
         audio_secs,
         latency_ms,
         chars: transcript.chars().count(),
+        // Record tab is single-utterance: no diarization, no segments.
+        segments: Vec::new(),
+        label_error: None,
     })
 }

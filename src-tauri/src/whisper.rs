@@ -136,7 +136,7 @@ pub(crate) fn set_resource_dir(dir: std::path::PathBuf) {
 /// Probes `rel` inside the installed resource dir. Tauri maps a
 /// `../vendor/x` resource entry to `_up_/vendor/x`, so both the flat and
 /// the `_up_`-prefixed layouts are tried. Returns None in dev (no files).
-fn resource_candidate(rel: &str) -> Option<PathBuf> {
+pub(crate) fn resource_candidate(rel: &str) -> Option<PathBuf> {
     let dir = RESOURCE_DIR.get()?;
     [dir.join(rel), dir.join("_up_").join(rel)]
         .into_iter()
@@ -206,6 +206,46 @@ fn unique_temp_path(ext: &str) -> PathBuf {
         n,
         ext
     ))
+}
+
+/// One timestamped whisper-cli output line, kept for speaker-label merging.
+/// Times are seconds since clip start; `text` is the stripped segment text.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct WhisperSegment {
+    pub start_secs: f32,
+    pub end_secs: f32,
+    pub text: String,
+}
+
+/// Parses `HH:MM:SS.mmm` into seconds. Returns None on malformed input.
+fn parse_hms(s: &str) -> Option<f32> {
+    let s = s.trim();
+    let (hms, ms) = s.split_once('.')?;
+    let mut parts = hms.split(':');
+    let h: f32 = parts.next()?.parse().ok()?;
+    let m: f32 = parts.next()?.parse().ok()?;
+    let sec: f32 = parts.next()?.parse().ok()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    let ms: f32 = ms.parse().ok()?;
+    Some(h * 3600.0 + m * 60.0 + sec + ms / 1000.0)
+}
+
+/// Splits a `[START --> END] text` line into times + text. Returns None when
+/// the line has no valid timestamp block or the text is empty.
+fn split_timestamped_line(line: &str) -> Option<(f32, f32, &str)> {
+    let t = line.trim();
+    if !t.starts_with('[') || !t.contains("-->") {
+        return None;
+    }
+    let close = t.find(']')?;
+    let (start_s, end_s) = t[1..close].split_once("-->")?;
+    let text = t[close + 1..].trim();
+    if text.is_empty() {
+        return None;
+    }
+    Some((parse_hms(start_s)?, parse_hms(end_s)?, text))
 }
 
 /// Strips whisper-cli timestamp prefix like `[00:00:00.000 --> 00:00:03.000]  hello`
@@ -298,6 +338,44 @@ fn parse_whisper_output(stdout: &str, stderr: &str) -> String {
         return String::new();
     }
     transcript
+}
+
+/// Parses whisper-cli stdout (+stderr fallback) into timestamped segments,
+/// keeping the `[START --> END]` times `parse_whisper_output` discards.
+/// Same skip rules (log lines, empties); pure non-speech markers are dropped.
+/// Used for speaker-label merging; callers add the chunk offset themselves.
+pub(crate) fn parse_whisper_segments(stdout: &str, stderr: &str) -> Vec<WhisperSegment> {
+    let mut segments = Vec::new();
+    let push_line = |line: &str, segments: &mut Vec<WhisperSegment>| {
+        let Some((start, end, text)) = split_timestamped_line(line) else {
+            return;
+        };
+        if is_pure_nonspeech_marker(text) {
+            return;
+        }
+        segments.push(WhisperSegment {
+            start_secs: start,
+            end_secs: end,
+            text: text.trim().to_string(),
+        });
+    };
+    for line in stdout.lines() {
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        if t.starts_with("whisper_") || t.starts_with("ggml_") || t.starts_with("main:") {
+            continue;
+        }
+        push_line(t, &mut segments);
+    }
+    // Same stderr fallback as `parse_whisper_output`: some builds print there.
+    if segments.is_empty() && !stderr.trim().is_empty() {
+        for line in stderr.lines() {
+            push_line(line.trim(), &mut segments);
+        }
+    }
+    segments
 }
 
 /// Clip-length-scaled timeout for `whisper-cli`, as `max(FLOOR, clip_secs * MULT)`.
@@ -435,7 +513,7 @@ fn audio_is_audible(samples: &[f32]) -> bool {
 /// whisper-cli.exe is a console-subsystem binary: spawned plainly, every run
 /// pops a visible console window — and users close it, killing transcription
 /// mid-flight. Hide it (stdout/stderr are redirected to files everywhere).
-fn hidden_whisper_command(cli: &PathBuf) -> Command {
+pub(crate) fn hidden_whisper_command(cli: &PathBuf) -> Command {
     const CREATE_NO_WINDOW: u32 = 0x08000000;
     let mut cmd = Command::new(cli);
     cmd.creation_flags(CREATE_NO_WINDOW);
@@ -526,7 +604,7 @@ pub(crate) fn run_gpu_probe() -> bool {
     // raw GPU output. The verified wrapper would retry on CPU and launder a
     // broken-GPU result into a pass.
     match transcribe_via_cli_inner(&samples, GPU_PROBE_MODEL, None, None, true)
-        .map(|(text, _)| text)
+        .map(|(text, _, _)| text)
     {
         Err(e) => {
             eprintln!("gpu probe: GPU transcription errored ({e:#}) — falling back to CPU");
@@ -566,7 +644,7 @@ fn transcribe_via_cli_inner(
     language: Option<&str>,
     initial_prompt: Option<&str>,
     use_gpu: bool,
-) -> Result<(String, f32)> {
+) -> Result<(String, f32, Vec<WhisperSegment>)> {
     let cli = find_whisper_cli_path();
     if !cli.exists() {
         anyhow::bail!(
@@ -700,13 +778,15 @@ fn transcribe_via_cli_inner(
     }
 
     let transcript = parse_whisper_output(&stdout, &stderr);
+    let segments = parse_whisper_segments(&stdout, &stderr);
     let coverage = segment_coverage(&stdout, clip_secs);
-    Ok((transcript, coverage))
+    Ok((transcript, coverage, segments))
 }
 
 /// Verified entry point for local transcription: runs the raw CLI call, then
-/// applies the coverage guard (GPU path only). Returns the transcript; the
-/// guard retries once on CPU when GPU segments under-cover audible audio.
+/// applies the coverage guard (GPU path only). Returns the transcript plus
+/// the timestamped segments of the winning run (for speaker-label merging);
+/// the guard retries once on CPU when GPU segments under-cover audible audio.
 /// Use `transcribe_via_cli_inner` directly only when the RAW backend output
 /// is needed (e.g. `run_gpu_probe`, which must see un-laundered GPU output).
 pub(crate) fn transcribe_via_cli(
@@ -715,9 +795,9 @@ pub(crate) fn transcribe_via_cli(
     language: Option<&str>,
     initial_prompt: Option<&str>,
     use_gpu: bool,
-) -> Result<String> {
+) -> Result<(String, Vec<WhisperSegment>)> {
     let clip_secs = samples.len() as f32 / 16000.0;
-    let (transcript, coverage) =
+    let (transcript, coverage, segments) =
         transcribe_via_cli_inner(samples, model_file, language, initial_prompt, use_gpu)?;
     // Coverage guard (GPU path only): a silently-degraded GPU backend returns
     // exit 0 with truncated output (observed: 2.0s of segments from a 6.5s
@@ -734,11 +814,11 @@ pub(crate) fn transcribe_via_cli(
         eprintln!(
             "whisper-cli: low segment coverage on GPU path — retrying once on CPU"
         );
-        let (cpu_transcript, _) =
+        let (cpu_transcript, _, cpu_segments) =
             transcribe_via_cli_inner(samples, model_file, language, initial_prompt, false)?;
-        return Ok(cpu_transcript);
+        return Ok((cpu_transcript, cpu_segments));
     }
-    Ok(transcript)
+    Ok((transcript, segments))
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -752,6 +832,19 @@ pub(crate) trait WhisperProvider: Send + Sync {
         language: Option<&str>,
         prompt: Option<&str>,
     ) -> Result<String>;
+
+    /// Timestamped segments alongside the transcript when the backend can
+    /// provide them. Default is None (cloud providers post plain-JSON
+    /// transcriptions); local CLI output carries `[START --> END]` lines.
+    fn transcribe_segments(
+        &self,
+        samples: &[f32],
+        language: Option<&str>,
+        prompt: Option<&str>,
+    ) -> Result<Option<(String, Vec<WhisperSegment>)>> {
+        let _ = (samples, language, prompt);
+        Ok(None)
+    }
 }
 
 pub(crate) struct LocalProvider {
@@ -766,7 +859,22 @@ impl WhisperProvider for LocalProvider {
         language: Option<&str>,
         prompt: Option<&str>,
     ) -> Result<String> {
-        transcribe_via_cli(samples, &self.model_file, language, prompt, self.use_gpu)
+        Ok(transcribe_via_cli(samples, &self.model_file, language, prompt, self.use_gpu)?.0)
+    }
+
+    fn transcribe_segments(
+        &self,
+        samples: &[f32],
+        language: Option<&str>,
+        prompt: Option<&str>,
+    ) -> Result<Option<(String, Vec<WhisperSegment>)>> {
+        Ok(Some(transcribe_via_cli(
+            samples,
+            &self.model_file,
+            language,
+            prompt,
+            self.use_gpu,
+        )?))
     }
 }
 
@@ -988,7 +1096,7 @@ mod tests {
     }
     #[test] #[ignore] fn transcribe_via_cli_should_transcribe_sample_wav() { let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test"); let speech = test_dir.join("speech_test.wav"); if !speech.exists() { eprintln!("SKIP: speech_test.wav missing"); return; }         let samples = load_test_wav_16k(&speech).expect("load speech_test.wav");
         let t0 = std::time::Instant::now();
-        let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None, true).expect("transcribe_via_cli"); let elapsed = t0.elapsed().as_secs_f32(); println!("transcribe_via_cli: {elapsed:.2}s -> \"{text}\""); assert!(!text.trim().is_empty(), "transcript must not be empty"); assert!(!text.contains('['), "bracket non-speech tags should be stripped: {text}"); assert!(elapsed < 15.0, "too slow for Vulkan path: {elapsed:.2}s"); }
+        let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None, true).expect("transcribe_via_cli").0; let elapsed = t0.elapsed().as_secs_f32(); println!("transcribe_via_cli: {elapsed:.2}s -> \"{text}\""); assert!(!text.trim().is_empty(), "transcript must not be empty"); assert!(!text.contains('['), "bracket non-speech tags should be stripped: {text}"); assert!(elapsed < 15.0, "too slow for Vulkan path: {elapsed:.2}s"); }
     #[test] #[ignore] fn transcribe_via_cli_should_return_empty_for_noise() { let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test"); for name in ["noise_loud.wav", "noise_crackle.wav", "silence.wav"] { let p = test_dir.join(name); if !p.exists() { eprintln!("SKIP: {name} missing"); continue; }             let samples = load_test_wav_16k(&p).expect("load noise sample");
-            let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None, true).expect("transcribe_via_cli"); println!("{name}: -> \"{text}\""); assert!(text.trim().is_empty(), "{name} should yield empty transcript, got \"{text}\""); } }
+            let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None, true).expect("transcribe_via_cli").0; println!("{name}: -> \"{text}\""); assert!(text.trim().is_empty(), "{name} should yield empty transcript, got \"{text}\""); } }
 }

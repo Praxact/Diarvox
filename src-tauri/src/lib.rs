@@ -29,6 +29,7 @@ mod audio_decode;
 mod workspace;
 mod commands;
 mod daemon;
+mod nemotron;
 
 // Tauri shell — spec §3.5 / Step 6
 // ─────────────────────────────────────────────────────────────────────────────
@@ -226,6 +227,8 @@ pub fn run() {
             commands::system::get_devices,
             commands::models::list_whisper_models,
             commands::models::download_whisper_model,
+            commands::models::download_diarization_model,
+            commands::models::diarization_model_status,
             commands::keys::get_api_key_status,
             commands::keys::set_api_key,
             commands::keys::test_whisper_key,
@@ -235,6 +238,7 @@ pub fn run() {
             commands::dictation::transcribe_samples,
             commands::workspace::transcribe_audio_file,
             commands::workspace::transcribe_audio_url,
+            commands::workspace::relabel_transcription,
             commands::history::list_history,
             commands::history::clear_history,
             commands::system::copy_text,

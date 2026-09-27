@@ -11,9 +11,13 @@ import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import {
+  isTauri,
+  listenTranscribeProgress,
   transcribeAudioUrl,
   type FileTranscriptionResult,
+  type TranscribeProgress,
 } from '@/lib/tauri'
+import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
 import { TranscriptionResultCard } from './transcription-result'
 
 const MAX_URLS = 10
@@ -25,6 +29,7 @@ export type UrlQueueItem = {
   id: string
   url: string
   status: UrlQueueStatus
+  labeling: boolean
   result?: FileTranscriptionResult
   message?: string
 }
@@ -67,6 +72,21 @@ export function UrlAudio({ className }: { className?: string }) {
     (item) => item.status === 'done' || item.status === 'error',
   ).length
 
+  // Labeling-stage signal only (no chunk bars — the active row stays
+  // indeterminate per the v1 contract). Runs are sequential, so the flag
+  // belongs to the single in-flight item.
+  useTauriSubscription((isCancelled) => {
+    if (!isTauri()) return Promise.resolve(undefined)
+    return listenTranscribeProgress((progress: TranscribeProgress) => {
+      if (isCancelled()) return
+      setItems((prev) =>
+        prev.map((item) =>
+          item.status === 'active' ? { ...item, labeling: progress.status === 'labeling' } : item,
+        ),
+      )
+    })
+  })
+
   const handleAdd = () => {
     const candidates = splitCandidates(input)
     if (candidates.length === 0) {
@@ -98,7 +118,7 @@ export function UrlAudio({ className }: { className?: string }) {
     if (toAdd.length > 0) {
       setItems((prev) => [
         ...prev,
-        ...toAdd.map((url) => ({ id: newId(), url, status: 'queued' as const })),
+        ...toAdd.map((url) => ({ id: newId(), url, status: 'queued' as const, labeling: false })),
       ])
       setInput('')
     }
@@ -124,19 +144,25 @@ export function UrlAudio({ className }: { className?: string }) {
     setNotice(null)
     for (const target of targets) {
       setItems((prev) =>
-        prev.map((item) => (item.id === target.id ? { ...item, status: 'active' } : item)),
+        prev.map((item) =>
+          item.id === target.id ? { ...item, status: 'active', labeling: false } : item,
+        ),
       )
       try {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM
         const result = await transcribeAudioUrl(target.url)
         setItems((prev) =>
-          prev.map((item) => (item.id === target.id ? { ...item, status: 'done', result } : item)),
+          prev.map((item) =>
+            item.id === target.id ? { ...item, status: 'done', result, labeling: false } : item,
+          ),
         )
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : String(e)
         setItems((prev) =>
           prev.map((item) =>
-            item.id === target.id ? { ...item, status: 'error', message } : item,
+            item.id === target.id
+              ? { ...item, status: 'error', message, labeling: false }
+              : item,
           ),
         )
       }
@@ -148,28 +174,39 @@ export function UrlAudio({ className }: { className?: string }) {
     setItems((prev) => prev.filter((item) => item.id !== id))
   }
 
+  // Full re-run for failed items AND for done items whose labels failed:
+  // the staged download is deleted after each attempt, so a labels-only
+  // retry is impossible here (unlike the file tab, which reuses its path).
   const handleRetry = async (id: string) => {
     if (isTranscribing) return
     const target = items.find((item) => item.id === id)
-    if (!target || target.status !== 'error') return
+    const isLabelRetry =
+      target?.status === 'done' && !!target.result?.label_error
+    if (!target || (target.status !== 'error' && !isLabelRetry)) return
     setIsTranscribing(true)
     setNotice(null)
     setItems((prev) =>
       prev.map((item) =>
-        item.id === id ? { ...item, status: 'active', message: undefined } : item,
+        item.id === id
+          ? { ...item, status: 'active', message: undefined, labeling: false }
+          : item,
       ),
     )
     try {
       const result = await transcribeAudioUrl(target.url)
       setItems((prev) =>
         prev.map((item) =>
-          item.id === id ? { ...item, status: 'done', result, message: undefined } : item,
+          item.id === id
+            ? { ...item, status: 'done', result, message: undefined, labeling: false }
+            : item,
         ),
       )
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e)
       setItems((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, status: 'error', message } : item)),
+        prev.map((item) =>
+          item.id === id ? { ...item, status: 'error', message, labeling: false } : item,
+        ),
       )
     } finally {
       setIsTranscribing(false)
@@ -265,6 +302,19 @@ export function UrlAudio({ className }: { className?: string }) {
                         Retry
                       </Button>
                     )}
+                    {item.status === 'done' && item.result?.label_error && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 gap-1"
+                        aria-label={`Retry speaker labels for ${item.url}`}
+                        onClick={() => void handleRetry(item.id)}
+                        disabled={isTranscribing}
+                      >
+                        <RotateCcw />
+                        Retry labels
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -277,10 +327,17 @@ export function UrlAudio({ className }: { className?: string }) {
                     </Button>
                   </div>
                   {item.status === 'active' && (
-                    <p className="text-xs text-muted-foreground">Transcribing…</p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.labeling ? 'Labeling speakers…' : 'Transcribing…'}
+                    </p>
                   )}
                   {item.status === 'done' && item.result && (
                     <TranscriptionResultCard result={item.result} />
+                  )}
+                  {item.status === 'done' && item.result?.label_error && (
+                    <p className="text-sm text-amber-600 dark:text-amber-400">
+                      Speaker labels unavailable: {item.result.label_error}
+                    </p>
                   )}
                   {item.status === 'error' && item.message && (
                     <p className="text-sm text-destructive">{item.message}</p>

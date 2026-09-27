@@ -31,6 +31,10 @@ fn default_hotkey_mode() -> String {
     "hold".into()
 }
 
+fn default_speaker_labels() -> bool {
+    false
+}
+
 fn default_gradient_colors() -> [String; 4] {
     ["#00ccb1", "#7b61ff", "#ffc414", "#1ca0fb"].map(String::from)
 }
@@ -88,6 +92,9 @@ pub struct DictationSettings {
     /// Local compute device: "auto" (self-test decides) | "cpu" | "gpu" (forced).
     #[serde(default = "default_compute")]
     pub compute: String,
+    /// Speaker labels for workspace imports: diarize + `Speaker N:` lines.
+    #[serde(default = "default_speaker_labels")]
+    pub speaker_labels: bool,
     /// GPU self-test verdict (see `run_gpu_probe`). Absent on legacy installs
     /// → deserializes to fail-closed default via the struct-level `default`.
     pub gpu_probe: GpuProbeVerdict,
@@ -144,6 +151,7 @@ impl Default for DictationSettings {
             whisper_model: default_whisper_model(),
             whisper_provider: default_provider(),
             compute: default_compute(),
+            speaker_labels: default_speaker_labels(),
             gpu_probe: GpuProbeVerdict::default(),
         }
     }

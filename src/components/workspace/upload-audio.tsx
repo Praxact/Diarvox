@@ -14,6 +14,7 @@ import {
   isTauri,
   listenTranscribeProgress,
   pickAudioFiles,
+  relabelTranscription,
   transcribeAudioFile,
   type FileTranscriptionResult,
   type TranscribeProgress,
@@ -33,6 +34,7 @@ export type QueueItem = {
   status: QueueStatus
   chunk: number
   chunks: number
+  labeling: boolean
   result?: FileTranscriptionResult
   message?: string
 }
@@ -67,6 +69,7 @@ const appendFreshItems = (prev: QueueItem[], valid: string[]): QueueItem[] => {
     status: 'queued' as const,
     chunk: 0,
     chunks: 0,
+    labeling: false,
   }))
   return fresh.length > 0 ? [...prev, ...fresh] : prev
 }
@@ -92,6 +95,7 @@ function FileQueueRow({
   onCopy: (item: QueueItem) => void
   onRemove: (id: string) => void
   onRetry: (id: string) => void
+  onRetryLabels: (id: string) => void
 }) {
   return (
     <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3">
@@ -101,7 +105,11 @@ function FileQueueRow({
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {item.status === 'queued' && 'Queued'}
           {item.status === 'transcribing' &&
-            (item.chunks > 0 ? `Chunk ${item.chunk} of ${item.chunks}` : 'Starting…')}
+            (item.labeling
+              ? 'Labeling speakers…'
+              : item.chunks > 0
+                ? `Chunk ${item.chunk} of ${item.chunks}`
+                : 'Starting…')}
           {item.status === 'done' &&
             item.result &&
             `${item.result.audio_secs.toFixed(1)}s · ${item.result.chars} chars`}
@@ -118,7 +126,7 @@ function FileQueueRow({
             {copiedId === item.id ? <Check /> : <Copy />}
           </Button>
         )}
-        {item.status === 'error' && (
+        {item.status === 'error' && !item.result && (
           <Button
             variant="outline"
             size="sm"
@@ -129,6 +137,19 @@ function FileQueueRow({
           >
             <RotateCcw />
             Retry
+          </Button>
+        )}
+        {item.status === 'done' && item.result?.label_error && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0 gap-1"
+            aria-label={`Retry speaker labels for ${item.name}`}
+            onClick={() => void onRetryLabels(item.id)}
+            disabled={busy}
+          >
+            <RotateCcw />
+            Retry labels
           </Button>
         )}
         <Button
@@ -142,15 +163,23 @@ function FileQueueRow({
           <X />
         </Button>
       </div>
-      {item.status === 'transcribing' && (
+      {item.status === 'transcribing' && !item.labeling && (
         <Progress
           value={item.chunks > 0 ? Math.round((item.chunk / item.chunks) * 100) : 0}
           aria-label={`Transcription progress for ${item.name}`}
         />
       )}
+      {item.status === 'transcribing' && item.labeling && (
+        <p className="text-xs text-muted-foreground">Labeling speakers…</p>
+      )}
       {item.status === 'done' && item.result && (
         <p className="text-sm whitespace-pre-wrap">
           {item.result.transcript.length > 0 ? item.result.transcript : 'No speech detected.'}
+        </p>
+      )}
+      {item.status === 'done' && item.result?.label_error && (
+        <p className="text-sm text-amber-600 dark:text-amber-400">
+          Speaker labels unavailable: {item.result.label_error}
         </p>
       )}
       {item.status === 'error' && item.message && (
@@ -185,6 +214,8 @@ export function UploadAudio({ className }: { className?: string }) {
   }
 
   // Progress events belong to the single in-flight file (runs are sequential).
+  // A `labeling` status flips the row to its indeterminate labeling state;
+  // chunk updates clear it again. No new event contract.
   useTauriSubscription((isCancelled) => {
     if (!isTauri()) return Promise.resolve(undefined)
     return listenTranscribeProgress((progress: TranscribeProgress) => {
@@ -192,7 +223,9 @@ export function UploadAudio({ className }: { className?: string }) {
       setItems((prev) =>
         prev.map((item) =>
           item.status === 'transcribing'
-            ? { ...item, chunk: progress.chunk, chunks: progress.chunks }
+            ? progress.status === 'labeling'
+              ? { ...item, labeling: true }
+              : { ...item, chunk: progress.chunk, chunks: progress.chunks, labeling: false }
             : item,
         ),
       )
@@ -241,19 +274,29 @@ export function UploadAudio({ className }: { className?: string }) {
       setActiveId(target.id)
       setItems((prev) =>
         prev.map((item) =>
-          item.id === target.id ? { ...item, status: 'transcribing', chunk: 0, chunks: 0 } : item,
+          item.id === target.id
+            ? { ...item, status: 'transcribing', chunk: 0, chunks: 0, labeling: false }
+            : item,
         ),
       )
       try {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM and break progress routing
         const result = await transcribeAudioFile(target.path)
         setItems((prev) =>
-          prev.map((item) => (item.id === target.id ? { ...item, status: 'done', result } : item)),
+          prev.map((item) =>
+            item.id === target.id
+              ? { ...item, status: 'done', result, labeling: false }
+              : item,
+          ),
         )
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
         setItems((prev) =>
-          prev.map((item) => (item.id === target.id ? { ...item, status: 'error', message } : item)),
+          prev.map((item) =>
+            item.id === target.id
+              ? { ...item, status: 'error', message, labeling: false }
+              : item,
+          ),
         )
       }
     }
@@ -271,7 +314,7 @@ export function UploadAudio({ className }: { className?: string }) {
     setItems((prev) =>
       prev.map((item) =>
         item.id === target.id
-          ? { ...item, status: 'transcribing', chunk: 0, chunks: 0, message: undefined }
+          ? { ...item, status: 'transcribing', chunk: 0, chunks: 0, labeling: false, message: undefined }
           : item,
       ),
     )
@@ -279,13 +322,64 @@ export function UploadAudio({ className }: { className?: string }) {
       const result = await transcribeAudioFile(target.path)
       setItems((prev) =>
         prev.map((item) =>
-          item.id === target.id ? { ...item, status: 'done', result, message: undefined } : item,
+          item.id === target.id
+            ? { ...item, status: 'done', result, message: undefined, labeling: false }
+            : item,
         ),
       )
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error)
       setItems((prev) =>
-        prev.map((item) => (item.id === target.id ? { ...item, status: 'error', message } : item)),
+        prev.map((item) =>
+          item.id === target.id
+            ? { ...item, status: 'error', message, labeling: false }
+            : item,
+        ),
+      )
+    } finally {
+      setActiveId(null)
+      setIsTranscribing(false)
+    }
+  }
+
+  // Labels-only retry for done items whose transcript survived but whose
+  // labeling pass failed. Reuses the cached segments — no re-transcription.
+  const handleRetryLabels = async (id: string) => {
+    if (busy) return
+    const target = items.find((item) => item.id === id)
+    const segments = target?.result?.segments
+    if (!target || target.status !== 'done' || !target.result?.label_error || !segments?.length) return
+    const previous = target.result
+    setIsTranscribing(true)
+    setNotice(null)
+    setActiveId(target.id)
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === target.id ? { ...item, status: 'transcribing', labeling: true } : item,
+      ),
+    )
+    try {
+      const result = await relabelTranscription(target.path, segments, previous.audio_secs)
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === target.id
+            ? { ...item, status: 'done', result, labeling: false }
+            : item,
+        ),
+      )
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === target.id
+            ? {
+                ...item,
+                status: 'done',
+                labeling: false,
+                result: { ...previous, label_error: message },
+              }
+            : item,
+        ),
       )
     } finally {
       setActiveId(null)
@@ -380,6 +474,7 @@ export function UploadAudio({ className }: { className?: string }) {
                   onCopy={handleCopy}
                   onRemove={handleRemove}
                   onRetry={handleRetry}
+                  onRetryLabels={handleRetryLabels}
                 />
               ))}
             </div>

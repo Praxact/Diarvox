@@ -59,7 +59,21 @@
       "../vendor/whisper/ggml-base.dll",
       "../vendor/whisper/ggml-cpu.dll",
       "../vendor/whisper/ggml-vulkan.dll",
-      "../models/ggml-base.bin"
+      "../models/ggml-base.bin",
+      "../vendor/nemo/nemo-speech.exe",
+      "../vendor/nemo/ggml.dll",
+      "../vendor/nemo/ggml-base.dll",
+      "../vendor/nemo/ggml-cpu.dll",
+      "../vendor/nemo/llama.dll",
+      "../vendor/nemo/nemo_speech_asr.dll",
+      "../vendor/nemo/nemo_speech_asr_c.dll",
+      "../vendor/nemo/nemo_speech_nmt.dll",
+      "../vendor/nemo/nemo_speech_nmt_c.dll",
+      "../vendor/nemo/nemo_speech_tts.dll",
+      "../vendor/nemo/LICENSE.apache-2.0",
+      "../vendor/nemo/NOTICE",
+      "../vendor/nemo/THIRD_PARTY_NOTICES.md",
+      "../vendor/nemo/LICENSE.openmdw-1.1"
     ]
   }
 }

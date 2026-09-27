@@ -1,9 +1,12 @@
 "use client"
 
+import { useEffect, useState } from 'react'
 import { Cpu } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { ProviderSection } from './provider-section'
 import { ApiKeySection } from './api-key-section'
@@ -13,6 +16,7 @@ import { PromptSection } from './prompt-section'
 import type { WhisperModelOption } from './options'
 import { COMPUTE_OPTIONS, NO_DOWNLOAD_PROGRESS, NO_WHISPER_MODELS } from './options'
 import { FEATURES } from '@/config/features'
+import { diarizationModelStatus, downloadDiarizationModel, isTauri } from '@/lib/tauri'
 
 export function Model({
   initialPrompt,
@@ -28,6 +32,8 @@ export function Model({
   compute,
   onComputeChange,
   gpuVerified,
+  speakerLabels,
+  onSpeakerLabelsChange,
   className,
 }: {
   initialPrompt: string
@@ -43,11 +49,44 @@ export function Model({
   compute: string
   onComputeChange?: (c: string) => void
   gpuVerified?: boolean | null
+  speakerLabels: boolean
+  onSpeakerLabelsChange?: (v: boolean) => void
   className?: string
 }) {
   // Local-only mode: the provider picker is hidden and everything downstream
   // sees `local`. Flip FEATURES.localOnlyTranscription to restore providers.
   const effectiveProvider = FEATURES.localOnlyTranscription ? 'local' : whisperProvider
+  const [diarDownload, setDiarDownload] = useState<'idle' | 'busy' | 'done' | 'error'>('idle')
+  const [diarError, setDiarError] = useState<string | null>(null)
+  // Toggle stays hidden until the weights exist on disk: labels without a
+  // model would fail every run. Checked on mount and after each download.
+  const [diarReady, setDiarReady] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    void diarizationModelStatus()
+      .then((ready) => {
+        if (!cancelled) setDiarReady(ready)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const handleDiarDownload = async () => {
+    if (diarDownload === 'busy') return
+    setDiarDownload('busy')
+    setDiarError(null)
+    try {
+      await downloadDiarizationModel()
+      setDiarDownload('done')
+      setDiarReady(true)
+    } catch (e: unknown) {
+      setDiarDownload('error')
+      setDiarError(e instanceof Error ? e.message : String(e))
+    }
+  }
   return (
     <Card className={cn(className)}>
       <CardHeader className="pb-4">
@@ -103,6 +142,39 @@ export function Model({
           </p>
         </div>
         <PromptSection initialPrompt={initialPrompt} onInitialPromptChange={onInitialPromptChange} />
+        <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+          <div className="space-y-1">
+            <div className="text-sm font-medium">Speaker labels</div>
+            <p className="text-xs text-muted-foreground">
+              Label workspace transcripts with Speaker 1, Speaker 2, and so on (up to 8).
+              Fully on-device. Local transcription only — cloud results stay unlabeled.
+              {!diarReady && ' Download the model first to unlock this setting.'}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={diarDownload === 'busy' || !isTauri()}
+                onClick={() => void handleDiarDownload()}
+              >
+                {diarDownload === 'busy' ? 'Downloading…' : 'Download diarization model (107 MB)'}
+              </Button>
+              {diarDownload === 'done' && (
+                <span className="text-xs text-muted-foreground">Ready</span>
+              )}
+              {diarDownload === 'error' && diarError && (
+                <span className="text-xs text-destructive">{diarError}</span>
+              )}
+            </div>
+          </div>
+          {diarReady && (
+            <Switch
+              checked={speakerLabels}
+              onCheckedChange={(v) => onSpeakerLabelsChange?.(v)}
+              aria-label="Toggle speaker labels"
+            />
+          )}
+        </div>
       </CardContent>
     </Card>
   )

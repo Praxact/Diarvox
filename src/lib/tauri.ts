@@ -37,6 +37,7 @@ export interface DictationSettings {
   whisperModel: string; // e.g. "ggml-base.en.bin" under models/
   whisperProvider: WhisperProviderOption; // local vs cloud
   compute: ComputeOption; // local compute device: auto (self-test) vs forced cpu/gpu
+  speakerLabels: boolean; // workspace imports: diarize + Speaker N: lines
 }
 
 export const DEFAULT_SETTINGS: DictationSettings = {
@@ -56,6 +57,7 @@ export const DEFAULT_SETTINGS: DictationSettings = {
   whisperModel: 'ggml-base.bin',
   whisperProvider: 'local',
   compute: 'auto',
+  speakerLabels: false,
 };
 
 /** Matches the Rust `DictationSettings` (serde camelCase over invoke). */
@@ -77,6 +79,7 @@ export type DictationSettingsPayload = {
   whisperModel: string;
   whisperProvider: string;
   compute: string;
+  speakerLabels: boolean;
 };
 
 // Derived from DEFAULT_SETTINGS: the wire format differs only in micDeviceId
@@ -110,6 +113,8 @@ export async function getSettings(): Promise<DictationSettingsPayload> {
       out = { ...out, whisperModel: 'ggml-base.bin' };
     if (out.compute !== 'auto' && out.compute !== 'cpu' && out.compute !== 'gpu')
       out = { ...out, compute: 'auto' };
+    if (typeof (out as unknown as { speakerLabels: unknown }).speakerLabels !== 'boolean')
+      out = { ...out, speakerLabels: false };
     if (
       !Array.isArray(out.gradientColors) ||
       out.gradientColors.length !== 4 ||
@@ -232,11 +237,19 @@ export async function copyText(text: string): Promise<void> {
 
 /** Workspace file transcription (Phase 2 bridge to `transcribe_audio_file`). */
 
+export interface TranscriptionSegment {
+  start_secs: number;
+  end_secs: number;
+  text: string;
+}
+
 export interface FileTranscriptionResult {
   transcript: string;
   audio_secs: number;
   latency_ms: number;
   chars: number;
+  segments: TranscriptionSegment[];
+  label_error: string | null;
 }
 
 export interface TranscribeProgress {
@@ -274,6 +287,38 @@ export async function transcribeRecordedSamples(samples: number[]): Promise<File
 export async function transcribeAudioUrl(url: string): Promise<FileTranscriptionResult> {
   if (!isTauri()) throw new Error('URL transcription runs in the app, not the browser');
   return invoke<FileTranscriptionResult>('transcribe_audio_url', { url });
+}
+
+/** Re-runs only the speaker-label pass for a previous transcription, reusing
+ * its segments — no re-download, no re-transcription. The staged file must
+ * still exist. Throws in plain browser dev. */
+export async function relabelTranscription(
+  path: string,
+  segments: TranscriptionSegment[],
+  audioSecs: number,
+): Promise<FileTranscriptionResult> {
+  if (!isTauri()) throw new Error('Labeling runs in the app, not the browser');
+  return invoke<FileTranscriptionResult>('relabel_transcription', {
+    path,
+    segments,
+    audio_secs: audioSecs,
+  });
+}
+
+/** GGUF filename for the vendored diarization weights (mirrors the backend). */
+export const DIARIZATION_MODEL_FILE = 'Nemotron-3-Diarization.q8_0.gguf';
+
+/** Whether the diarization GGUF is already on disk. False in browser dev. */
+export async function diarizationModelStatus(): Promise<boolean> {
+  if (!isTauri()) return false;
+  return invoke<boolean>('diarization_model_status');
+}
+
+/** Downloads the diarization weights with SHA-256 verification. Idempotent
+ * overwrite. Throws in plain browser dev. */
+export async function downloadDiarizationModel(): Promise<void> {
+  if (!isTauri()) throw new Error('Model download runs in the app, not the browser');
+  await invoke('download_diarization_model');
 }
 
 /** Subscribes to `workspace:transcribe-progress`. No-op unlisten in browser dev. */
