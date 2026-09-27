@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Check, Copy } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { SpeakerTranscript } from "@/components/shared/speaker-transcript"
 import { copyText, type FileTranscriptionResult } from "@/lib/tauri"
 
 export function TranscriptionResultCard({
@@ -22,7 +23,7 @@ export function TranscriptionResultCard({
   return (
     <div className="flex flex-col gap-1 rounded-md border bg-muted/30 p-3">
       <div className="flex items-start justify-between gap-2">
-        <span className="text-sm">{result.transcript || "(nothing heard)"}</span>
+        <SpeakerTranscript transcript={result.transcript} className="text-sm" />
         {result.transcript && (
           <Button
             type="button"

@@ -151,14 +151,20 @@ export function Model({
               {!diarReady && ' Download the model first to unlock this setting.'}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={diarDownload === 'busy' || !isTauri()}
-                onClick={() => void handleDiarDownload()}
-              >
-                {diarDownload === 'busy' ? 'Downloading…' : 'Download diarization model (107 MB)'}
-              </Button>
+              {diarReady && diarDownload === 'idle' ? (
+                <span className="text-xs font-medium text-muted-foreground">
+                  ✓ Downloaded
+                </span>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={diarDownload === 'busy' || !isTauri()}
+                  onClick={() => void handleDiarDownload()}
+                >
+                  {diarDownload === 'busy' ? 'Downloading…' : 'Download diarization model (107 MB)'}
+                </Button>
+              )}
               {diarDownload === 'done' && (
                 <span className="text-xs text-muted-foreground">Ready</span>
               )}

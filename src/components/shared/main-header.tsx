@@ -23,6 +23,8 @@ function titleForPath(path: string) {
       return 'Visualizer'
     case '/workspace':
       return 'Workspace'
+    case '/history':
+      return 'History'
     default:
       return 'Dashboard'
   }

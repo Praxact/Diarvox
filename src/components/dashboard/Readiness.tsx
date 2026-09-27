@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import type { HealthSnapshot } from '@/lib/tauri'
+import { formatModelName } from '@/components/model/stt/options'
 import { FEATURES } from '@/config/features'
 
 function ReadinessRow({ label, children }: { label: string; children: ReactNode }) {
@@ -74,7 +75,7 @@ function ReadinessRows({ health }: { health: HealthSnapshot }) {
         </Badge>
       </ReadinessRow>
       <ReadinessRow label="Model">
-        <span className="font-mono text-xs">{health.model}</span>
+        <span className="font-mono text-xs">{formatModelName(health.model)}</span>
         <Badge variant={model.tone} className="text-xs">
           {model.text}
         </Badge>

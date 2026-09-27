@@ -4,6 +4,7 @@ import { AppSidebar } from '@/components/shared/app-sidebar'
 import { MainHeader } from '@/components/shared/main-header'
 import DashboardPage from '@/pages/dashboard'
 import GeneralPage from '@/pages/general'
+import HistoryPage from '@/pages/history'
 import VisualizerPage from '@/pages/visualizer'
 import ModelsPage from '@/pages/models'
 import WorkspacePage from '@/pages/workspace'
@@ -157,6 +158,8 @@ export default function Root() {
                   return <ModelsPage settings={settings} onUpdate={update} />
                 case '/workspace':
                   return <WorkspacePage />
+                case '/history':
+                  return <HistoryPage />
                 default:
                   return <DashboardPage />
               }

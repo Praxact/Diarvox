@@ -2,25 +2,19 @@
 
 import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 import Readiness from '@/components/dashboard/Readiness'
-import LastError from '@/components/dashboard/last-error'
 import QuickActions from '@/components/dashboard/quick-actions'
-import History from '@/components/dashboard/History'
 import Stats from '@/components/dashboard/Stats'
 import {
-  clearHistory,
   getHealth,
-  getLastError,
   listHistory,
   testDictation,
   type HealthSnapshot,
   type HistoryEntry,
-  type LastErrorInfo,
   type TestDictationResult,
 } from '@/lib/tauri'
 
 export default function DashboardPage() {
   const [health, setHealth] = useState<HealthSnapshot | null>(null)
-  const [lastError, setLastError] = useState<LastErrorInfo | null>(null)
   const [checking, setChecking] = useState(true)
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState<TestDictationResult | null>(null)
@@ -29,9 +23,7 @@ export default function DashboardPage() {
 
   const fetchStatus = useCallback(async () => {
     try {
-      const [h, e] = await Promise.all([getHealth(), getLastError()])
-      setHealth(h)
-      setLastError(e)
+      setHealth(await getHealth())
     } catch (error) {
       console.error('dashboard refresh failed', error)
     }
@@ -54,11 +46,6 @@ export default function DashboardPage() {
     }
   }, [])
 
-  const handleClearHistory = async () => {
-    await clearHistory()
-    setEntries([])
-  }
-
   const onFocusEffect = useEffectEvent(() => {
     void refresh()
     void loadHistory()
@@ -66,11 +53,10 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([getHealth(), getLastError(), listHistory()])
-      .then(([h, e, hist]) => {
+    Promise.all([getHealth(), listHistory()])
+      .then(([h, hist]) => {
         if (cancelled) return
         setHealth(h)
-        setLastError(e)
         setEntries(hist)
       })
       .catch((error: unknown) => {
@@ -110,8 +96,6 @@ export default function DashboardPage() {
           onTest={() => void runTest()}
         />
         <Readiness health={health} checking={checking} onRefresh={() => void refresh()} />
-        <LastError lastError={lastError} checking={checking} />
-        <History entries={entries} onClear={() => handleClearHistory()} />
       </div>
     </div>
   )

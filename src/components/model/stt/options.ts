@@ -46,8 +46,7 @@ export const COMPUTE_OPTIONS: { value: 'auto' | 'cpu' | 'gpu'; label: string; hi
 export const NO_WHISPER_MODELS: WhisperModelOption[] = []
 export const NO_DOWNLOAD_PROGRESS: Record<string, { downloaded: number; total: number }> = {}
 
-export const PROVIDER_MODEL_OPTIONS: Record<WhisperProviderOption, { value: string; label: string }[]> = {
-  local: WHISPER_MODEL_OPTIONS.map((o) => ({ value: o.value, label: `${o.label} (${o.params}, ${o.size})` })),
+export const PROVIDER_MODEL_OPTIONS: Record<WhisperProviderOption, { value: string; label: string }[]> = {  local: WHISPER_MODEL_OPTIONS.map((o) => ({ value: o.value, label: `${o.label} (${o.params}, ${o.size})` })),
   groq: [
     { value: 'whisper-large-v3', label: 'whisper-large-v3' },
     { value: 'whisper-large-v3-turbo', label: 'whisper-large-v3-turbo' },
@@ -58,4 +57,27 @@ export const PROVIDER_MODEL_OPTIONS: Record<WhisperProviderOption, { value: stri
     { value: 'openai/whisper-large-v3', label: 'openai/whisper-large-v3' },
     { value: 'openai/whisper-1', label: 'openai/whisper-1' },
   ],
+}
+
+const titleCase = (s: string) =>
+  s
+    .split('-')
+    .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : part))
+    .join(' ')
+
+/** User-friendly display name for a model id: `ggml-base.bin` → `Whisper
+ * Base`, `ggml-base.en.bin` → `Whisper Base (English)`. Cloud ids are
+ * prettified the same way (`openai/whisper-large-v3` → `Whisper Large V3`).
+ * Unknown ids pass through unchanged — never blank the UI. */
+export function formatModelName(file: string): string {
+  const base = file.split('/').pop() ?? file
+  const catalogued = WHISPER_MODEL_OPTIONS.find((o) => o.value === base)?.label
+  const raw = (catalogued ?? base.replace(/\.bin$/, '')).split('/').pop() ?? base
+  const english = raw.endsWith('.en')
+  const core = english ? raw.slice(0, -3) : raw
+  const short = core.replace(/^whisper-/, '')
+  if (!short) return file
+  const pretty = titleCase(short)
+  const withLang = english ? `${pretty} (English)` : pretty
+  return raw === short && !english && !catalogued ? withLang : `Whisper ${withLang}`
 }
