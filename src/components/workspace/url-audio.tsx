@@ -20,21 +20,10 @@ import {
   useUrlQueue,
 } from './queue-store'
 
-const LABELS_KEY = 'workspace:url:labels'
-
-const readStoredLabels = (): boolean => {
-  try {
-    return localStorage.getItem(LABELS_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
 export function UrlAudio({ className }: { className?: string }) {
   const queue = useUrlQueue()
   const { items, isTranscribing, notice, queuedCount, completedCount } = queue
   const [input, setInput] = useState('')
-  const [labelsOn, setLabelsOn] = useState(readStoredLabels)
   const [labelsReady, setLabelsReady] = useState(false)
 
   // Queue state lives in the module store so runs survive tab/page switches.
@@ -43,9 +32,8 @@ export function UrlAudio({ className }: { className?: string }) {
     ensureProgressDispatcher()
   }, [])
 
-  // Per-tab labels switch, independent from the other tab. Hidden until the
-  // diarization weights exist. Off by default; the user's explicit choice
-  // persists per tab.
+  // Per-item labels switches stay hidden until the diarization weights
+  // exist. Each queued row carries its own choice, off by default.
   useEffect(() => {
     let cancelled = false
     void diarizationModelStatus()
@@ -57,15 +45,6 @@ export function UrlAudio({ className }: { className?: string }) {
       cancelled = true
     }
   }, [])
-
-  const handleLabelsChange = (value: boolean) => {
-    setLabelsOn(value)
-    try {
-      localStorage.setItem(LABELS_KEY, value ? '1' : '0')
-    } catch {
-      // storage unavailable — choice lasts the session
-    }
-  }
 
   const trimmed = input.trim()
 
@@ -90,16 +69,6 @@ export function UrlAudio({ className }: { className?: string }) {
               >
                 <Trash2 />
               </Button>
-            </TooltipTip>
-          )}
-          {labelsReady && (
-            <TooltipTip label="Speaker label transcript">
-              <Switch
-                checked={labelsOn}
-                onCheckedChange={handleLabelsChange}
-                aria-label="Toggle speaker labels for URL imports"
-                className={completedCount > 0 ? 'shrink-0' : 'ml-auto shrink-0'}
-              />
             </TooltipTip>
           )}
         </CardTitle>
@@ -128,7 +97,7 @@ export function UrlAudio({ className }: { className?: string }) {
             <Button
               variant="outline"
               onClick={handleAdd}
-              disabled={!trimmed || isTranscribing}
+              disabled={!trimmed}
               className="shrink-0"
             >
               Add
@@ -153,7 +122,7 @@ export function UrlAudio({ className }: { className?: string }) {
           </p>
         ) : (
           <ScrollArea viewportClassName="max-h-64">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 pr-3">
               {items.map((item) => (
                 <div
                   key={item.id}
@@ -168,13 +137,23 @@ export function UrlAudio({ className }: { className?: string }) {
                     {item.status === 'active' && <Badge variant="default">Active</Badge>}
                     {item.status === 'done' && <Badge variant="outline">Done</Badge>}
                     {item.status === 'error' && <Badge variant="destructive">Failed</Badge>}
+                    {item.status === 'queued' && labelsReady && (
+                      <TooltipTip label="Speaker labels for this link">
+                        <Switch
+                          checked={item.wantLabels}
+                          onCheckedChange={(value) => queue.setItemLabels(item.id, value)}
+                          aria-label={`Speaker labels for ${item.url}`}
+                          className="shrink-0"
+                        />
+                      </TooltipTip>
+                    )}
                     {item.status === 'error' && (
                       <Button
                         variant="outline"
                         size="sm"
                         className="shrink-0 gap-1"
                         aria-label={`Retry ${item.url}`}
-                        onClick={() => void queue.retry(item.id, labelsOn)}
+                        onClick={() => void queue.retry(item.id)}
                         disabled={isTranscribing}
                       >
                         <RotateCcw />
@@ -187,7 +166,7 @@ export function UrlAudio({ className }: { className?: string }) {
                         size="sm"
                         className="shrink-0 gap-1"
                         aria-label={`Retry speaker labels for ${item.url}`}
-                        onClick={() => void queue.retry(item.id, labelsOn)}
+                        onClick={() => void queue.retry(item.id)}
                         disabled={isTranscribing}
                       >
                         <RotateCcw />
@@ -231,7 +210,7 @@ export function UrlAudio({ className }: { className?: string }) {
           size="lg"
           className="w-full"
           disabled={queuedCount === 0 || isTranscribing}
-          onClick={() => void queue.transcribeAll(labelsOn)}
+          onClick={() => void queue.transcribeAll()}
         >
           {isTranscribing ? 'Transcribing…' : 'Transcribe'}
         </Button>

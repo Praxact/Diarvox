@@ -57,6 +57,7 @@ export type QueueItem = {
   chunk: number
   chunks: number
   labeling: boolean
+  wantLabels: boolean
   result?: FileTranscriptionResult
   message?: string
 }
@@ -100,6 +101,7 @@ const appendFreshItems = (prev: QueueItem[], valid: string[]): QueueItem[] => {
     chunk: 0,
     chunks: 0,
     labeling: false,
+    wantLabels: false,
   }))
   return fresh.length > 0 ? [...prev, ...fresh] : prev
 }
@@ -149,44 +151,55 @@ function removeFileItem(id: string) {
   mapFileItems((items) => items.filter((item) => item.id !== id))
 }
 
-async function transcribeFileQueue(labelsOn: boolean) {
-  const targets = fileState.items.filter((item) => item.status === 'queued')
-  if (targets.length === 0 || fileState.isTranscribing) return
+function setFileItemLabels(id: string, value: boolean) {
+  mapFileItems((items) =>
+    items.map((item) => (item.id === id ? { ...item, wantLabels: value } : item)),
+  )
+}
+
+async function transcribeFileQueue() {
+  if (fileState.isTranscribing) return
   setFile({ isTranscribing: true, notice: null })
-  for (const target of targets) {
-    setFile({ activeId: target.id })
-    mapFileItems((items) =>
-      items.map((item) =>
-        item.id === target.id
-          ? { ...item, status: 'transcribing', chunk: 0, chunks: 0, labeling: false }
-          : item,
-      ),
-    )
-    try {
-      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM and break progress routing
-      const result = await transcribeAudioFile(target.path, labelsOn)
+  // Drain loop (not a one-shot snapshot): files staged mid-run are picked
+  // up in the next pass, so the user never presses Transcribe twice.
+  for (;;) {
+    const targets = fileState.items.filter((item) => item.status === 'queued')
+    if (targets.length === 0) break
+    for (const target of targets) {
+      setFile({ activeId: target.id })
       mapFileItems((items) =>
         items.map((item) =>
           item.id === target.id
-            ? { ...item, status: 'done', result, labeling: false }
+            ? { ...item, status: 'transcribing', chunk: 0, chunks: 0, labeling: false }
             : item,
         ),
       )
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error)
-      mapFileItems((items) =>
-        items.map((item) =>
-          item.id === target.id
-            ? { ...item, status: 'error', message, labeling: false }
-            : item,
-        ),
-      )
+      try {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM and break progress routing
+        const result = await transcribeAudioFile(target.path, target.wantLabels)
+        mapFileItems((items) =>
+          items.map((item) =>
+            item.id === target.id
+              ? { ...item, status: 'done', result, labeling: false }
+              : item,
+          ),
+        )
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        mapFileItems((items) =>
+          items.map((item) =>
+            item.id === target.id
+              ? { ...item, status: 'error', message, labeling: false }
+              : item,
+          ),
+        )
+      }
     }
   }
   setFile({ activeId: null, isTranscribing: false })
 }
 
-async function retryFileItem(id: string, labelsOn: boolean) {
+async function retryFileItem(id: string) {
   if (fileState.isPicking || fileState.isTranscribing) return
   const target = fileState.items.find((item) => item.id === id)
   if (!target || target.status !== 'error') return
@@ -199,27 +212,27 @@ async function retryFileItem(id: string, labelsOn: boolean) {
     ),
   )
   try {
-    const result = await transcribeAudioFile(target.path, labelsOn)
-    mapFileItems((items) =>
-      items.map((item) =>
-        item.id === target.id
-          ? { ...item, status: 'done', result, message: undefined, labeling: false }
-          : item,
-      ),
-    )
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error)
-    mapFileItems((items) =>
-      items.map((item) =>
-        item.id === target.id
-          ? { ...item, status: 'error', message, labeling: false }
-          : item,
-      ),
-    )
-  } finally {
-    setFile({ activeId: null, isTranscribing: false })
+      const result = await transcribeAudioFile(target.path, target.wantLabels)
+      mapFileItems((items) =>
+        items.map((item) =>
+          item.id === target.id
+            ? { ...item, status: 'done', result, message: undefined, labeling: false }
+            : item,
+        ),
+      )
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      mapFileItems((items) =>
+        items.map((item) =>
+          item.id === target.id
+            ? { ...item, status: 'error', message, labeling: false }
+            : item,
+        ),
+      )
+    } finally {
+      setFile({ activeId: null, isTranscribing: false })
+    }
   }
-}
 
 // Labels-only retry for done items whose transcript survived but whose
 // labeling pass failed. Reuses the cached segments — no re-transcription.
@@ -280,6 +293,7 @@ export function useFileQueue() {
       stagePaths: stageFilePaths,
       browse: browseFiles,
       remove: removeFileItem,
+      setItemLabels: setFileItemLabels,
       transcribeAll: transcribeFileQueue,
       retry: retryFileItem,
       retryLabels: retryFileLabels,
@@ -302,6 +316,7 @@ export type UrlQueueItem = {
   url: string
   status: UrlQueueStatus
   labeling: boolean
+  wantLabels: boolean
   result?: FileTranscriptionResult
   message?: string
 }
@@ -380,7 +395,7 @@ function addUrlCandidates(input: string): number {
   const capped = fresh.length > available
   const toAdd = fresh.slice(0, available)
   if (toAdd.length > 0) {
-    const staged = toAdd.map((url) => ({ id: urlNewId(), url, status: 'queued' as const, labeling: false }))
+    const staged = toAdd.map((url) => ({ id: urlNewId(), url, status: 'queued' as const, labeling: false, wantLabels: false }))
     setUrl((s) => ({ ...s, items: [...s.items, ...staged] }))
   }
   if (capped) {
@@ -404,33 +419,44 @@ function removeUrlItem(id: string) {
   mapUrlItems((items) => items.filter((item) => item.id !== id))
 }
 
-async function transcribeUrlQueue(labelsOn: boolean) {
-  const targets = urlState.items.filter((item) => item.status === 'queued')
-  if (targets.length === 0 || urlState.isTranscribing) return
+function setUrlItemLabels(id: string, value: boolean) {
+  mapUrlItems((items) =>
+    items.map((item) => (item.id === id ? { ...item, wantLabels: value } : item)),
+  )
+}
+
+async function transcribeUrlQueue() {
+  if (urlState.isTranscribing) return
   setUrl({ isTranscribing: true, notice: null })
-  for (const target of targets) {
-    mapUrlItems((items) =>
-      items.map((item) =>
-        item.id === target.id ? { ...item, status: 'active', labeling: false } : item,
-      ),
-    )
-    try {
-      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM
-      const result = await transcribeAudioUrl(target.url, labelsOn)
+  // Drain loop (not a one-shot snapshot): URLs staged mid-run are picked
+  // up in the next pass, so the user never presses Transcribe twice.
+  for (;;) {
+    const targets = urlState.items.filter((item) => item.status === 'queued')
+    if (targets.length === 0) break
+    for (const target of targets) {
       mapUrlItems((items) =>
         items.map((item) =>
-          item.id === target.id ? { ...item, status: 'done', result, labeling: false } : item,
+          item.id === target.id ? { ...item, status: 'active', labeling: false } : item,
         ),
       )
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : String(e)
-      mapUrlItems((items) =>
-        items.map((item) =>
-          item.id === target.id
-            ? { ...item, status: 'error', message, labeling: false }
-            : item,
-        ),
-      )
+      try {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM
+        const result = await transcribeAudioUrl(target.url, target.wantLabels)
+        mapUrlItems((items) =>
+          items.map((item) =>
+            item.id === target.id ? { ...item, status: 'done', result, labeling: false } : item,
+          ),
+        )
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : String(e)
+        mapUrlItems((items) =>
+          items.map((item) =>
+            item.id === target.id
+              ? { ...item, status: 'error', message, labeling: false }
+              : item,
+          ),
+        )
+      }
     }
   }
   setUrl({ isTranscribing: false })
@@ -439,7 +465,7 @@ async function transcribeUrlQueue(labelsOn: boolean) {
 // Full re-run for failed items AND for done items whose labels failed:
 // the staged download is deleted after each attempt, so a labels-only
 // retry is impossible here (unlike the file tab, which reuses its path).
-async function retryUrlItem(id: string, labelsOn: boolean) {
+async function retryUrlItem(id: string) {
   if (urlState.isTranscribing) return
   const target = urlState.items.find((item) => item.id === id)
   const isLabelRetry =
@@ -454,7 +480,7 @@ async function retryUrlItem(id: string, labelsOn: boolean) {
     ),
   )
   try {
-    const result = await transcribeAudioUrl(target.url, labelsOn)
+      const result = await transcribeAudioUrl(target.url, target.wantLabels)
     mapUrlItems((items) =>
       items.map((item) =>
         item.id === id
@@ -489,6 +515,7 @@ export function useUrlQueue() {
       ).length,
       add: addUrlCandidates,
       remove: removeUrlItem,
+      setItemLabels: setUrlItemLabels,
       transcribeAll: transcribeUrlQueue,
       retry: retryUrlItem,
       clearCompleted: clearUrlCompleted,

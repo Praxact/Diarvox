@@ -152,19 +152,23 @@ function FileQueueRow({
   copiedId,
   activeId,
   busy,
+  labelsReady,
   onCopy,
   onRemove,
   onRetry,
   onRetryLabels,
+  onItemLabels,
 }: {
   item: QueueItem
   copiedId: string | null
   activeId: string | null
   busy: boolean
+  labelsReady: boolean
   onCopy: (item: QueueItem) => void
   onRemove: (id: string) => void
   onRetry: (id: string) => void
   onRetryLabels: (id: string) => void
+  onItemLabels: (id: string, value: boolean) => void
 }) {
   return (
     <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3">
@@ -172,6 +176,16 @@ function FileQueueRow({
         <FileAudio className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{item.name}</span>
         <FileQueueStatus item={item} />
+        {item.status === 'queued' && labelsReady && (
+          <TooltipTip label="Speaker labels for this file">
+            <Switch
+              checked={item.wantLabels}
+              onCheckedChange={(value) => onItemLabels(item.id, value)}
+              aria-label={`Speaker labels for ${item.name}`}
+              className="shrink-0"
+            />
+          </TooltipTip>
+        )}
         <FileQueueActions
           item={item}
           copiedId={copiedId}
@@ -188,16 +202,6 @@ function FileQueueRow({
   )
 }
 
-const LABELS_KEY = 'workspace:upload:labels'
-
-const readStoredLabels = (): boolean => {
-  try {
-    return localStorage.getItem(LABELS_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
 export function UploadAudio({ className }: { className?: string }) {
   const queue = useFileQueue()
   const {
@@ -212,7 +216,6 @@ export function UploadAudio({ className }: { className?: string }) {
   } = queue
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [labelsOn, setLabelsOn] = useState(readStoredLabels)
   const [labelsReady, setLabelsReady] = useState(false)
 
   // Queue state lives in the module store so runs survive tab/page switches.
@@ -221,9 +224,8 @@ export function UploadAudio({ className }: { className?: string }) {
     ensureProgressDispatcher()
   }, [])
 
-  // Per-tab labels switch, independent from the other tab. Hidden until the
-  // diarization weights exist. Off by default; the user's explicit choice
-  // persists per tab.
+  // Per-item labels switches stay hidden until the diarization weights
+  // exist. Each queued row carries its own choice, off by default.
   useEffect(() => {
     let cancelled = false
     void diarizationModelStatus()
@@ -235,15 +237,6 @@ export function UploadAudio({ className }: { className?: string }) {
       cancelled = true
     }
   }, [])
-
-  const handleLabelsChange = (value: boolean) => {
-    setLabelsOn(value)
-    try {
-      localStorage.setItem(LABELS_KEY, value ? '1' : '0')
-    } catch {
-      // storage unavailable — choice lasts the session
-    }
-  }
 
   // OS-level file drop (Tauri drag-drop events carry real paths; the web
   // File objects from the dropzone input do not, so they are ignored here).
@@ -293,16 +286,6 @@ export function UploadAudio({ className }: { className?: string }) {
               </Button>
             </TooltipTip>
           )}
-          {labelsReady && (
-            <TooltipTip label="Speaker label transcript">
-              <Switch
-                checked={labelsOn}
-                onCheckedChange={handleLabelsChange}
-                aria-label="Toggle speaker labels for file imports"
-                className={completedCount > 0 ? 'shrink-0' : 'ml-auto shrink-0'}
-              />
-            </TooltipTip>
-          )}
         </CardTitle>
         <CardDescription>
           Drop audio files or browse your files.
@@ -313,23 +296,23 @@ export function UploadAudio({ className }: { className?: string }) {
           noClick
           noKeyboard
           maxFiles={0}
-          disabled={busy}
+          disabled={isPicking}
           onDrop={(files) => {
             if (!isTauri() && files.length > 0) {
               queue.setNotice('File import runs in the desktop app. Open the app to transcribe files.')
             }
           }}
-          className={cn('border-dashed', dragging && 'border-primary bg-muted/40')}
+          className={cn('border-dashed p-4', dragging && 'border-primary bg-muted/40')}
         >
-          <div className="flex flex-col items-center justify-center py-1 text-center">
-            <div className="flex size-8 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <Upload className="size-4" />
+          <div className="flex flex-col items-center justify-center text-center">
+            <div className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <Upload className="size-3" />
             </div>
-            <p className="mt-2 text-sm font-semibold">Drag &amp; drop</p>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1.5 text-sm font-semibold">Drag &amp; drop</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
               {AUDIO_EXTENSIONS.join(', ').toUpperCase()}
             </p>
-            <div className="my-3 flex w-full items-center gap-3" aria-hidden="true">
+            <div className="my-2 flex w-full items-center gap-3" aria-hidden="true">
               <Separator className="flex-1" />
               <span className="text-xs text-muted-foreground">OR</span>
               <Separator className="flex-1" />
@@ -337,7 +320,7 @@ export function UploadAudio({ className }: { className?: string }) {
             <Button
               variant="outline"
               onClick={() => void queue.browse()}
-              disabled={busy}
+              disabled={isPicking}
               className="gap-1.5"
             >
               <FolderOpen className="h-3.5 w-3.5" />
@@ -360,7 +343,7 @@ export function UploadAudio({ className }: { className?: string }) {
           </p>
         ) : (
           <ScrollArea viewportClassName="max-h-64">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2 pr-3">
               {items.map((item) => (
                 <FileQueueRow
                   key={item.id}
@@ -368,10 +351,12 @@ export function UploadAudio({ className }: { className?: string }) {
                   copiedId={copiedId}
                   activeId={activeId}
                   busy={busy}
+                  labelsReady={labelsReady}
                   onCopy={handleCopy}
                   onRemove={queue.remove}
-                  onRetry={(id) => void queue.retry(id, labelsOn)}
+                  onRetry={(id) => void queue.retry(id)}
                   onRetryLabels={(id) => void queue.retryLabels(id)}
+                  onItemLabels={queue.setItemLabels}
                 />
               ))}
             </div>
@@ -382,7 +367,7 @@ export function UploadAudio({ className }: { className?: string }) {
           size="lg"
           className="w-full"
           disabled={queuedCount === 0 || isTranscribing}
-          onClick={() => void queue.transcribeAll(labelsOn)}
+          onClick={() => void queue.transcribeAll()}
         >
           {isTranscribing ? 'Transcribing…' : 'Transcribe'}
         </Button>
