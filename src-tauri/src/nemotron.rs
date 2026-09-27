@@ -34,6 +34,26 @@ struct NemoDiarizeOutput {
     segments: Vec<SpeakerSegment>,
 }
 
+/// Builds a unique temp path for CLI outputs. Uniqueness is pid + nanos +
+/// a process-wide counter (Windows clock granularity is coarse, so nanos
+/// alone can repeat). Never pre-create the `-o` target: nemo-speech refuses
+/// to overwrite an existing output file.
+fn nemo_unique_temp_path(ext: &str) -> PathBuf {
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    std::env::temp_dir().join(format!(
+        "nemo_diar_{}_{}_{}.{}",
+        std::process::id(),
+        nanos,
+        n,
+        ext
+    ))
+}
+
 /// Resolves `nemo-speech.exe` at runtime. Order: installed resource dir
 /// (set once from setup via [`whisper::set_resource_dir`]), alongside the
 /// app exe (placed there by the nemo staging script); dev fallback walks up
@@ -94,8 +114,10 @@ fn nemo_timeout(audio_secs: f32) -> Duration {
     Duration::from_secs_f32((audio_secs * 4.0).max(60.0))
 }
 
-/// Diarizes one audio file (16k mono, any length — the CLI chunks
-/// internally) and returns arrival-ordered speaker segments.
+/// Diarizes one audio file (any supported input format) and returns
+/// arrival-ordered speaker segments. The CLI only accepts `.wav`, so the
+/// file is decoded to 16k mono and staged as a temp WAV first — the same
+/// normalization the transcription path already performs.
 /// Runs in the caller's blocking context; never call on an async executor
 /// thread — the workspace wraps job work in `spawn_blocking` already.
 pub(crate) fn diarize_file(path: &Path, audio_secs: f32) -> Result<Vec<SpeakerSegment>> {
@@ -114,14 +136,13 @@ pub(crate) fn diarize_file(path: &Path, audio_secs: f32) -> Result<Vec<SpeakerSe
         );
     }
 
-    let temp_out = std::env::temp_dir().join(format!(
-        "nemo_diar_{}_{}.json",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
-    ));
+    let (samples, _) = crate::audio_decode::decode_to_16k_mono(path)?;
+    let temp_wav = whisper::write_temp_wav_16k(&samples)?;
+    let _guard_wav = scopeguard::guard(temp_wav.clone(), |p| {
+        let _ = std::fs::remove_file(&p);
+    });
+
+    let temp_out = nemo_unique_temp_path("json");
     let _guard_out = scopeguard::guard(temp_out.clone(), |p| {
         let _ = std::fs::remove_file(&p);
     });
@@ -139,21 +160,21 @@ pub(crate) fn diarize_file(path: &Path, audio_secs: f32) -> Result<Vec<SpeakerSe
         timeout.as_secs_f32()
     );
 
-    let out_file = std::fs::File::create(&temp_out)
-        .with_context(|| format!("failed to create {} for stdout redirect", temp_out.display()))?;
+    // The JSON arrives via the `-o` file, not stdout: stdout is discarded
+    // and temp_out must NOT be pre-created (the CLI refuses to overwrite).
     let err_file = std::fs::File::create(&temp_err)
         .with_context(|| format!("failed to create {} for stderr redirect", temp_err.display()))?;
 
     let mut child = whisper::hidden_whisper_command(&cli)
         .arg("diarize")
-        .arg(path)
+        .arg(&temp_wav)
         .arg("--model")
         .arg(&model)
         .arg("--format")
         .arg("json")
         .arg("-o")
         .arg(&temp_out)
-        .stdout(std::process::Stdio::from(out_file))
+        .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::from(err_file))
         .spawn()
         .with_context(|| format!("failed to spawn {}", cli.display()))?;
@@ -318,5 +339,67 @@ mod tests {
         assert!((overlap(0.0, 2.0, 1.0, 3.0) - 1.0).abs() < 1e-6);
         assert_eq!(overlap(0.0, 1.0, 2.0, 3.0), 0.0);
         assert_eq!(overlap(1.0, 1.0, 0.0, 2.0), 0.0);
+    }
+
+    #[test]
+    fn temp_paths_should_never_repeat_within_a_process() {
+        // Regression: the CLI refuses to overwrite `-o` targets, so a
+        // repeated name fails the whole labeling pass.
+        let a = nemo_unique_temp_path("json");
+        let b = nemo_unique_temp_path("json");
+        assert_ne!(a, b);
+        assert!(!a.exists(), "fresh temp path must not exist yet");
+    }
+
+    #[test]
+    #[ignore]
+    fn diarize_file_should_label_fixture_wav() {
+        // Live sidecar test (see workspace.rs precedent): needs the vendored
+        // binary + GGUF weights. Proves the fixed spawn path end to end,
+        // including the never-pre-create `-o` contract.
+        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test");
+        let wav = test_dir.join("speech_test.wav");
+        if !wav.exists() {
+            eprintln!("SKIP: speech_test.wav missing");
+            return;
+        }
+        if !find_nemo_cli_path().exists() || !find_nemo_model_path().exists() {
+            eprintln!("SKIP: nemo sidecar or model missing");
+            return;
+        }
+        let segs = diarize_file(&wav, 6.0).expect("diarize fixture");
+        assert!(!segs.is_empty(), "fixture must yield speaker segments");
+        assert!(
+            segs.iter().all(|s| s.end >= s.start),
+            "segment windows must be well-formed"
+        );
+    }
+
+    #[test]
+    #[ignore]
+    fn diarize_file_should_label_mp3_meeting_fixture() {
+        // Multi-speaker meeting clip (mp3 container): proves the full
+        // production path — symphonia decode of a non-wav import, temp WAV
+        // staging, spawn, `-o` parse. Needs vendored binary + GGUF weights.
+        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test");
+        let mp3 = test_dir.join("audio-diarize-test.mp3");
+        if !mp3.exists() {
+            eprintln!("SKIP: audio-diarize-test.mp3 missing");
+            return;
+        }
+        if !find_nemo_cli_path().exists() || !find_nemo_model_path().exists() {
+            eprintln!("SKIP: nemo sidecar or model missing");
+            return;
+        }
+        let segs = diarize_file(&mp3, 600.0).expect("diarize mp3 fixture");
+        assert!(!segs.is_empty(), "meeting must yield speaker segments");
+        assert!(
+            segs.iter().all(|s| s.end >= s.start),
+            "segment windows must be well-formed"
+        );
+        let mut speakers: Vec<u32> = segs.iter().map(|s| s.speaker).collect();
+        speakers.sort_unstable();
+        speakers.dedup();
+        eprintln!("meeting speakers: {speakers:?} across {} segments", segs.len());
     }
 }

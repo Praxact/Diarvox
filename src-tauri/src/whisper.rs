@@ -172,7 +172,7 @@ pub(crate) fn find_whisper_cli_path() -> PathBuf {
 
 /// Writes 16k mono `samples` to a uniquely-named temp WAV and returns the path.
 /// Caller must delete the file after use (success or failure).
-fn write_temp_wav_16k(samples: &[f32]) -> Result<PathBuf> {
+pub(crate) fn write_temp_wav_16k(samples: &[f32]) -> Result<PathBuf> {
     let path = unique_temp_path("wav");
     let spec = hound::WavSpec {
         channels: 1,
