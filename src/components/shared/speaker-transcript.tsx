@@ -60,6 +60,7 @@ export function SpeakerTranscript({
   return (
     <div className={cn('flex flex-col gap-2', className)}>
       {blocks.map((block, index) => (
+        // react-doctor-disable-next-line react-doctor/no-array-index-as-key -- blocks derive synchronously from a fixed string: never reordered, filtered, or spliced, so the index is stable
         <div key={`${block.speaker}-${index}`} className="flex flex-col gap-2">
           {index > 0 && <Separator />}
           {block.speaker === null ? (
