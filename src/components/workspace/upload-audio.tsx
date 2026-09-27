@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from 'react'
-import { Check, Copy, FileAudio, FolderOpen, RotateCcw, Upload, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Check, Copy, FileAudio, FolderOpen, RotateCcw, Trash2, Upload, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,75 +9,143 @@ import { Dropzone } from '@/components/ui/dropzone'
 import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
-import {
-  copyText,
-  isTauri,
-  listenTranscribeProgress,
-  pickAudioFiles,
-  relabelTranscription,
-  transcribeAudioFile,
-  type FileTranscriptionResult,
-  type TranscribeProgress,
-} from '@/lib/tauri'
+import { Switch } from '@/components/ui/switch'
+import { SpeakerTranscript } from '@/components/shared/speaker-transcript'
+import { TooltipTip } from '@/components/ui/tooltip'
+import { copyText, diarizationModelStatus, isTauri } from '@/lib/tauri'
 import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
 import { cn } from '@/lib/utils'
+import {
+  AUDIO_EXTENSIONS,
+  MAX_FILE_LABEL,
+  ensureProgressDispatcher,
+  useFileQueue,
+  type QueueItem,
+} from './queue-store'
 
-const AUDIO_EXTENSIONS = ['wav', 'mp3', 'm4a', 'ogg', 'mp4', 'aac', 'flac'] as const
-const MAX_FILE_LABEL = 'Up to 500 MB per file'
-
-type QueueStatus = 'queued' | 'transcribing' | 'done' | 'error'
-
-export type QueueItem = {
-  id: string
-  path: string
-  name: string
-  status: QueueStatus
-  chunk: number
-  chunks: number
-  labeling: boolean
-  result?: FileTranscriptionResult
-  message?: string
+function FileQueueStatus({ item }: { item: QueueItem }) {
+  return (
+    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+      {item.status === 'queued' && 'Queued'}
+      {item.status === 'transcribing' &&
+        (item.labeling
+          ? 'Labeling speakers…'
+          : item.chunks > 0
+            ? `Chunk ${item.chunk} of ${item.chunks}`
+            : 'Starting…')}
+      {item.status === 'done' &&
+        item.result &&
+        `${item.result.audio_secs.toFixed(1)}s · ${item.result.chars} chars`}
+      {item.status === 'error' && 'Failed'}
+    </span>
+  )
 }
 
-const newId = () =>
-  globalThis.crypto?.randomUUID?.() ?? `file-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
-
-const basename = (path: string) => path.split(/[\\/]/).pop() ?? path
-
-const isSupported = (path: string) => {
-  const ext = path.split('.').pop()?.toLowerCase() ?? ''
-  return (AUDIO_EXTENSIONS as readonly string[]).includes(ext)
+function FileQueueActions({
+  item,
+  copiedId,
+  activeId,
+  busy,
+  onCopy,
+  onRemove,
+  onRetry,
+  onRetryLabels,
+}: {
+  item: QueueItem
+  copiedId: string | null
+  activeId: string | null
+  busy: boolean
+  onCopy: (item: QueueItem) => void
+  onRemove: (id: string) => void
+  onRetry: (id: string) => void
+  onRetryLabels: (id: string) => void
+}) {
+  return (
+    <>
+      {item.status === 'done' && item.result && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="shrink-0"
+          aria-label={`Copy transcript for ${item.name}`}
+          onClick={() => void onCopy(item)}
+        >
+          {copiedId === item.id ? <Check /> : <Copy />}
+        </Button>
+      )}
+      {item.status === 'error' && !item.result && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0 gap-1"
+          aria-label={`Retry ${item.name}`}
+          onClick={() => void onRetry(item.id)}
+          disabled={busy}
+        >
+          <RotateCcw />
+          Retry
+        </Button>
+      )}
+      {item.status === 'done' && item.result?.label_error && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0 gap-1"
+          aria-label={`Retry speaker labels for ${item.name}`}
+          onClick={() => void onRetryLabels(item.id)}
+          disabled={busy}
+        >
+          <RotateCcw />
+          Retry labels
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="shrink-0"
+        aria-label={`Remove ${item.name}`}
+        onClick={() => onRemove(item.id)}
+        disabled={item.id === activeId}
+      >
+        <X />
+      </Button>
+    </>
+  )
 }
 
-const exceptKnown = (paths: string[], known: ReadonlySet<string>): string[] => {
-  const seen = new Set(known)
-  return paths.filter((path) => {
-    if (seen.has(path)) return false
-    seen.add(path)
-    return true
-  })
+function FileQueueBody({ item }: { item: QueueItem }) {
+  return (
+    <>
+      {item.status === 'transcribing' && !item.labeling && (
+        <Progress
+          value={item.chunks > 0 ? Math.round((item.chunk / item.chunks) * 100) : 0}
+          aria-label={`Transcription progress for ${item.name}`}
+        />
+      )}
+      {item.status === 'transcribing' && item.labeling && (
+        <p className="text-xs text-muted-foreground">Labeling speakers…</p>
+      )}
+      {item.status === 'done' && item.result && (
+        <ScrollArea viewportClassName="max-h-48">
+          <SpeakerTranscript
+            transcript={
+              item.result.transcript.length > 0 ? item.result.transcript : 'No speech detected.'
+            }
+            className="pr-4 text-sm whitespace-pre-wrap"
+          />
+        </ScrollArea>
+      )}
+      {item.status === 'done' && item.result?.label_error && (
+        <p className="text-sm text-amber-600 dark:text-amber-400">
+          Speaker labels unavailable: {item.result.label_error}
+        </p>
+      )}
+      {item.status === 'error' && item.message && (
+        <p className="text-sm text-destructive">{item.message}</p>
+      )}
+    </>
+  )
 }
-
-const appendFreshItems = (prev: QueueItem[], valid: string[]): QueueItem[] => {
-  const fresh = exceptKnown(
-    valid,
-    new Set(prev.map((item) => item.path)),
-  ).map((path) => ({
-    id: newId(),
-    path,
-    name: basename(path),
-    status: 'queued' as const,
-    chunk: 0,
-    chunks: 0,
-    labeling: false,
-  }))
-  return fresh.length > 0 ? [...prev, ...fresh] : prev
-}
-
-const unsupportedNotice = (rejected: number): string | null =>
-  rejected > 0
-    ? `Skipped ${rejected} unsupported ${rejected === 1 ? 'file' : 'files'}. Use: ${AUDIO_EXTENSIONS.join(', ')}`
-    : null
 
 function FileQueueRow({
   item,
@@ -87,6 +155,7 @@ function FileQueueRow({
   onCopy,
   onRemove,
   onRetry,
+  onRetryLabels,
 }: {
   item: QueueItem
   copiedId: string | null
@@ -102,135 +171,79 @@ function FileQueueRow({
       <div className="flex items-center gap-2 text-sm">
         <FileAudio className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{item.name}</span>
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-          {item.status === 'queued' && 'Queued'}
-          {item.status === 'transcribing' &&
-            (item.labeling
-              ? 'Labeling speakers…'
-              : item.chunks > 0
-                ? `Chunk ${item.chunk} of ${item.chunks}`
-                : 'Starting…')}
-          {item.status === 'done' &&
-            item.result &&
-            `${item.result.audio_secs.toFixed(1)}s · ${item.result.chars} chars`}
-          {item.status === 'error' && 'Failed'}
-        </span>
-        {item.status === 'done' && item.result && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="shrink-0"
-            aria-label={`Copy transcript for ${item.name}`}
-            onClick={() => void onCopy(item)}
-          >
-            {copiedId === item.id ? <Check /> : <Copy />}
-          </Button>
-        )}
-        {item.status === 'error' && !item.result && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="shrink-0 gap-1"
-            aria-label={`Retry ${item.name}`}
-            onClick={() => void onRetry(item.id)}
-            disabled={busy}
-          >
-            <RotateCcw />
-            Retry
-          </Button>
-        )}
-        {item.status === 'done' && item.result?.label_error && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="shrink-0 gap-1"
-            aria-label={`Retry speaker labels for ${item.name}`}
-            onClick={() => void onRetryLabels(item.id)}
-            disabled={busy}
-          >
-            <RotateCcw />
-            Retry labels
-          </Button>
-        )}
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="shrink-0"
-          aria-label={`Remove ${item.name}`}
-          onClick={() => onRemove(item.id)}
-          disabled={item.id === activeId}
-        >
-          <X />
-        </Button>
-      </div>
-      {item.status === 'transcribing' && !item.labeling && (
-        <Progress
-          value={item.chunks > 0 ? Math.round((item.chunk / item.chunks) * 100) : 0}
-          aria-label={`Transcription progress for ${item.name}`}
+        <FileQueueStatus item={item} />
+        <FileQueueActions
+          item={item}
+          copiedId={copiedId}
+          activeId={activeId}
+          busy={busy}
+          onCopy={onCopy}
+          onRemove={onRemove}
+          onRetry={onRetry}
+          onRetryLabels={onRetryLabels}
         />
-      )}
-      {item.status === 'transcribing' && item.labeling && (
-        <p className="text-xs text-muted-foreground">Labeling speakers…</p>
-      )}
-      {item.status === 'done' && item.result && (
-        <p className="text-sm whitespace-pre-wrap">
-          {item.result.transcript.length > 0 ? item.result.transcript : 'No speech detected.'}
-        </p>
-      )}
-      {item.status === 'done' && item.result?.label_error && (
-        <p className="text-sm text-amber-600 dark:text-amber-400">
-          Speaker labels unavailable: {item.result.label_error}
-        </p>
-      )}
-      {item.status === 'error' && item.message && (
-        <p className="text-sm text-destructive">{item.message}</p>
-      )}
+      </div>
+      <FileQueueBody item={item} />
     </div>
   )
 }
 
+const LABELS_KEY = 'workspace:upload:labels'
+
+const readStoredLabels = (): boolean => {
+  try {
+    return localStorage.getItem(LABELS_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 export function UploadAudio({ className }: { className?: string }) {
-  const [isPicking, setIsPicking] = useState(false)
-  const [isTranscribing, setIsTranscribing] = useState(false)
-  const [items, setItems] = useState<QueueItem[]>([])
+  const queue = useFileQueue()
+  const {
+    items,
+    isPicking,
+    isTranscribing,
+    activeId,
+    notice,
+    queuedCount,
+    completedCount,
+    busy,
+  } = queue
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [activeId, setActiveId] = useState<string | null>(null)
+  const [labelsOn, setLabelsOn] = useState(readStoredLabels)
+  const [labelsReady, setLabelsReady] = useState(false)
 
-  const busy = isPicking || isTranscribing
-  const queuedCount = items.filter((item) => item.status === 'queued').length
-  const completedCount = items.filter(
-    (item) => item.status === 'done' || item.status === 'error',
-  ).length
+  // Queue state lives in the module store so runs survive tab/page switches.
+  // The progress dispatcher is app-lifetime: first mount wins.
+  useEffect(() => {
+    ensureProgressDispatcher()
+  }, [])
 
-  const stagePaths = (paths: string[]) => {
-    const valid = paths.filter(isSupported)
-    const rejected = paths.length - valid.length
-    if (valid.length > 0) {
-      setItems((prev) => appendFreshItems(prev, valid))
+  // Per-tab labels switch, independent from the other tab. Hidden until the
+  // diarization weights exist. Off by default; the user's explicit choice
+  // persists per tab.
+  useEffect(() => {
+    let cancelled = false
+    void diarizationModelStatus()
+      .then((ready) => {
+        if (!cancelled) setLabelsReady(ready)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
     }
-    setNotice(unsupportedNotice(rejected))
-  }
+  }, [])
 
-  // Progress events belong to the single in-flight file (runs are sequential).
-  // A `labeling` status flips the row to its indeterminate labeling state;
-  // chunk updates clear it again. No new event contract.
-  useTauriSubscription((isCancelled) => {
-    if (!isTauri()) return Promise.resolve(undefined)
-    return listenTranscribeProgress((progress: TranscribeProgress) => {
-      if (isCancelled()) return
-      setItems((prev) =>
-        prev.map((item) =>
-          item.status === 'transcribing'
-            ? progress.status === 'labeling'
-              ? { ...item, labeling: true }
-              : { ...item, chunk: progress.chunk, chunks: progress.chunks, labeling: false }
-            : item,
-        ),
-      )
-    })
-  })
+  const handleLabelsChange = (value: boolean) => {
+    setLabelsOn(value)
+    try {
+      localStorage.setItem(LABELS_KEY, value ? '1' : '0')
+    } catch {
+      // storage unavailable — choice lasts the session
+    }
+  }
 
   // OS-level file drop (Tauri drag-drop events carry real paths; the web
   // File objects from the dropzone input do not, so they are ignored here).
@@ -242,7 +255,7 @@ export function UploadAudio({ className }: { className?: string }) {
         const payload = event.payload
         if (payload.type === 'drop') {
           setDragging(false)
-          if (payload.paths.length > 0) stagePaths(payload.paths)
+          if (payload.paths.length > 0) queue.stagePaths(payload.paths)
         } else if (payload.type === 'leave') {
           setDragging(false)
         } else {
@@ -251,145 +264,6 @@ export function UploadAudio({ className }: { className?: string }) {
       }),
     )
   })
-
-  const handleBrowse = async () => {
-    setIsPicking(true)
-    try {
-      stagePaths(await pickAudioFiles())
-    } finally {
-      setIsPicking(false)
-    }
-  }
-
-  const handleRemove = (id: string) => {
-    setItems((prev) => prev.filter((item) => item.id !== id))
-  }
-
-  const handleTranscribe = async () => {
-    const targets = items.filter((item) => item.status === 'queued')
-    if (targets.length === 0 || isTranscribing) return
-    setIsTranscribing(true)
-    setNotice(null)
-    for (const target of targets) {
-      setActiveId(target.id)
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === target.id
-            ? { ...item, status: 'transcribing', chunk: 0, chunks: 0, labeling: false }
-            : item,
-        ),
-      )
-      try {
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM and break progress routing
-        const result = await transcribeAudioFile(target.path)
-        setItems((prev) =>
-          prev.map((item) =>
-            item.id === target.id
-              ? { ...item, status: 'done', result, labeling: false }
-              : item,
-          ),
-        )
-      } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error)
-        setItems((prev) =>
-          prev.map((item) =>
-            item.id === target.id
-              ? { ...item, status: 'error', message, labeling: false }
-              : item,
-          ),
-        )
-      }
-    }
-    setActiveId(null)
-    setIsTranscribing(false)
-  }
-
-  const handleRetry = async (id: string) => {
-    if (busy) return
-    const target = items.find((item) => item.id === id)
-    if (!target || target.status !== 'error') return
-    setIsTranscribing(true)
-    setNotice(null)
-    setActiveId(target.id)
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === target.id
-          ? { ...item, status: 'transcribing', chunk: 0, chunks: 0, labeling: false, message: undefined }
-          : item,
-      ),
-    )
-    try {
-      const result = await transcribeAudioFile(target.path)
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === target.id
-            ? { ...item, status: 'done', result, message: undefined, labeling: false }
-            : item,
-        ),
-      )
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error)
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === target.id
-            ? { ...item, status: 'error', message, labeling: false }
-            : item,
-        ),
-      )
-    } finally {
-      setActiveId(null)
-      setIsTranscribing(false)
-    }
-  }
-
-  // Labels-only retry for done items whose transcript survived but whose
-  // labeling pass failed. Reuses the cached segments — no re-transcription.
-  const handleRetryLabels = async (id: string) => {
-    if (busy) return
-    const target = items.find((item) => item.id === id)
-    const segments = target?.result?.segments
-    if (!target || target.status !== 'done' || !target.result?.label_error || !segments?.length) return
-    const previous = target.result
-    setIsTranscribing(true)
-    setNotice(null)
-    setActiveId(target.id)
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === target.id ? { ...item, status: 'transcribing', labeling: true } : item,
-      ),
-    )
-    try {
-      const result = await relabelTranscription(target.path, segments, previous.audio_secs)
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === target.id
-            ? { ...item, status: 'done', result, labeling: false }
-            : item,
-        ),
-      )
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error)
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === target.id
-            ? {
-                ...item,
-                status: 'done',
-                labeling: false,
-                result: { ...previous, label_error: message },
-              }
-            : item,
-        ),
-      )
-    } finally {
-      setActiveId(null)
-      setIsTranscribing(false)
-    }
-  }
-
-  const handleClearCompleted = () => {
-    setItems((prev) => prev.filter((item) => item.status !== 'done' && item.status !== 'error'))
-  }
 
   const handleCopy = async (item: QueueItem) => {
     if (!item.result || item.result.transcript.length === 0) return
@@ -406,6 +280,29 @@ export function UploadAudio({ className }: { className?: string }) {
         <CardTitle className="flex items-center gap-2 text-base">
           <FileAudio className="size-4 text-muted-foreground" />
           New transcription
+          {completedCount > 0 && (
+            <TooltipTip label={`Clear completed (${completedCount})`}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="ml-auto shrink-0"
+                aria-label={`Clear completed (${completedCount})`}
+                onClick={queue.clearCompleted}
+              >
+                <Trash2 />
+              </Button>
+            </TooltipTip>
+          )}
+          {labelsReady && (
+            <TooltipTip label="Speaker label transcript">
+              <Switch
+                checked={labelsOn}
+                onCheckedChange={handleLabelsChange}
+                aria-label="Toggle speaker labels for file imports"
+                className={completedCount > 0 ? 'shrink-0' : 'ml-auto shrink-0'}
+              />
+            </TooltipTip>
+          )}
         </CardTitle>
         <CardDescription>
           Drop audio files or browse your files.
@@ -419,7 +316,7 @@ export function UploadAudio({ className }: { className?: string }) {
           disabled={busy}
           onDrop={(files) => {
             if (!isTauri() && files.length > 0) {
-              setNotice('File import runs in the desktop app. Open the app to transcribe files.')
+              queue.setNotice('File import runs in the desktop app. Open the app to transcribe files.')
             }
           }}
           className={cn('border-dashed', dragging && 'border-primary bg-muted/40')}
@@ -439,7 +336,7 @@ export function UploadAudio({ className }: { className?: string }) {
             </div>
             <Button
               variant="outline"
-              onClick={() => void handleBrowse()}
+              onClick={() => void queue.browse()}
               disabled={busy}
               className="gap-1.5"
             >
@@ -472,26 +369,20 @@ export function UploadAudio({ className }: { className?: string }) {
                   activeId={activeId}
                   busy={busy}
                   onCopy={handleCopy}
-                  onRemove={handleRemove}
-                  onRetry={handleRetry}
-                  onRetryLabels={handleRetryLabels}
+                  onRemove={queue.remove}
+                  onRetry={(id) => void queue.retry(id, labelsOn)}
+                  onRetryLabels={(id) => void queue.retryLabels(id)}
                 />
               ))}
             </div>
           </ScrollArea>
         )}
 
-        {completedCount > 0 && (
-          <Button variant="ghost" className="w-full" onClick={handleClearCompleted}>
-            Clear completed ({completedCount})
-          </Button>
-        )}
-
         <Button
           size="lg"
           className="w-full"
           disabled={queuedCount === 0 || isTranscribing}
-          onClick={() => void handleTranscribe()}
+          onClick={() => void queue.transcribeAll(labelsOn)}
         >
           {isTranscribing ? 'Transcribing…' : 'Transcribe'}
         </Button>

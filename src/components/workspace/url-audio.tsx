@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from 'react'
-import { Link2, RotateCcw, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link2, RotateCcw, Trash2, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -9,212 +9,68 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Switch } from '@/components/ui/switch'
+import { TooltipTip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import {
-  isTauri,
-  listenTranscribeProgress,
-  transcribeAudioUrl,
-  type FileTranscriptionResult,
-  type TranscribeProgress,
-} from '@/lib/tauri'
-import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
+import { diarizationModelStatus } from '@/lib/tauri'
 import { TranscriptionResultCard } from './transcription-result'
+import {
+  MAX_URLS,
+  ensureProgressDispatcher,
+  useUrlQueue,
+} from './queue-store'
 
-const MAX_URLS = 10
-const URL_AUDIO_EXTENSIONS = ['wav', 'mp3', 'm4a', 'ogg', 'mp4', 'aac', 'flac'] as const
+const LABELS_KEY = 'workspace:url:labels'
 
-type UrlQueueStatus = 'queued' | 'active' | 'done' | 'error'
-
-export type UrlQueueItem = {
-  id: string
-  url: string
-  status: UrlQueueStatus
-  labeling: boolean
-  result?: FileTranscriptionResult
-  message?: string
-}
-
-const newId = () =>
-  globalThis.crypto?.randomUUID?.() ?? `url-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
-
-const getUrlError = (candidate: string): string | null => {
-  let parsed: URL
+const readStoredLabels = (): boolean => {
   try {
-    parsed = new URL(candidate)
+    return localStorage.getItem(LABELS_KEY) === '1'
   } catch {
-    return 'Enter a valid http(s) URL.'
+    return false
   }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return 'Enter a valid http(s) URL.'
-  }
-  const ext = parsed.pathname.split('.').pop()?.toLowerCase().split(/[?#]/)[0] ?? ''
-  if (!(URL_AUDIO_EXTENSIONS as readonly string[]).includes(ext)) {
-    return `URL must end in a supported audio type — use one of: ${URL_AUDIO_EXTENSIONS.join(', ')}`
-  }
-  return null
 }
-
-const splitCandidates = (raw: string): string[] =>
-  raw
-    .split(/[\s,]+/)
-    .map((part) => part.trim())
-    .filter((part) => part.length > 0)
 
 export function UrlAudio({ className }: { className?: string }) {
+  const queue = useUrlQueue()
+  const { items, isTranscribing, notice, queuedCount, completedCount } = queue
   const [input, setInput] = useState('')
-  const [items, setItems] = useState<UrlQueueItem[]>([])
-  const [notice, setNotice] = useState<string | null>(null)
-  const [isTranscribing, setIsTranscribing] = useState(false)
+  const [labelsOn, setLabelsOn] = useState(readStoredLabels)
+  const [labelsReady, setLabelsReady] = useState(false)
+
+  // Queue state lives in the module store so runs survive tab/page switches.
+  // The progress dispatcher is app-lifetime: first mount wins.
+  useEffect(() => {
+    ensureProgressDispatcher()
+  }, [])
+
+  // Per-tab labels switch, independent from the other tab. Hidden until the
+  // diarization weights exist. Off by default; the user's explicit choice
+  // persists per tab.
+  useEffect(() => {
+    let cancelled = false
+    void diarizationModelStatus()
+      .then((ready) => {
+        if (!cancelled) setLabelsReady(ready)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const handleLabelsChange = (value: boolean) => {
+    setLabelsOn(value)
+    try {
+      localStorage.setItem(LABELS_KEY, value ? '1' : '0')
+    } catch {
+      // storage unavailable — choice lasts the session
+    }
+  }
 
   const trimmed = input.trim()
-  const queuedCount = items.filter((item) => item.status === 'queued').length
-  const completedCount = items.filter(
-    (item) => item.status === 'done' || item.status === 'error',
-  ).length
-
-  // Labeling-stage signal only (no chunk bars — the active row stays
-  // indeterminate per the v1 contract). Runs are sequential, so the flag
-  // belongs to the single in-flight item.
-  useTauriSubscription((isCancelled) => {
-    if (!isTauri()) return Promise.resolve(undefined)
-    return listenTranscribeProgress((progress: TranscribeProgress) => {
-      if (isCancelled()) return
-      setItems((prev) =>
-        prev.map((item) =>
-          item.status === 'active' ? { ...item, labeling: progress.status === 'labeling' } : item,
-        ),
-      )
-    })
-  })
 
   const handleAdd = () => {
-    const candidates = splitCandidates(input)
-    if (candidates.length === 0) {
-      setNotice('Paste a URL first.')
-      return
-    }
-    if (items.length >= MAX_URLS) {
-      setNotice(`Queue is capped at ${MAX_URLS} URLs. Remove one to add another.`)
-      return
-    }
-    const known = new Set(items.map((item) => item.url))
-    const fresh: string[] = []
-    let invalidCount = 0
-    let firstInvalid: string | null = null
-    for (const candidate of candidates) {
-      if (known.has(candidate)) continue
-      const err = getUrlError(candidate)
-      if (err) {
-        invalidCount += 1
-        if (!firstInvalid) firstInvalid = err
-        continue
-      }
-      known.add(candidate)
-      fresh.push(candidate)
-    }
-    const available = MAX_URLS - items.length
-    const capped = fresh.length > available
-    const toAdd = fresh.slice(0, available)
-    if (toAdd.length > 0) {
-      setItems((prev) => [
-        ...prev,
-        ...toAdd.map((url) => ({ id: newId(), url, status: 'queued' as const, labeling: false })),
-      ])
-      setInput('')
-    }
-    if (capped) {
-      setNotice(`Queue is capped at ${MAX_URLS} URLs. Only the first ${available} were added.`)
-    } else if (invalidCount > 0) {
-      setNotice(
-        candidates.length === 1 && firstInvalid
-          ? firstInvalid
-          : `Skipped ${invalidCount} invalid ${invalidCount === 1 ? 'URL' : 'URLs'}. ${firstInvalid ?? ''}`.trim(),
-      )
-    } else if (toAdd.length === 0) {
-      setNotice('Those URLs are already in the queue.')
-    } else {
-      setNotice(null)
-    }
-  }
-
-  const handleTranscribeAll = async () => {
-    const targets = items.filter((item) => item.status === 'queued')
-    if (targets.length === 0 || isTranscribing) return
-    setIsTranscribing(true)
-    setNotice(null)
-    for (const target of targets) {
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === target.id ? { ...item, status: 'active', labeling: false } : item,
-        ),
-      )
-      try {
-        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM
-        const result = await transcribeAudioUrl(target.url)
-        setItems((prev) =>
-          prev.map((item) =>
-            item.id === target.id ? { ...item, status: 'done', result, labeling: false } : item,
-          ),
-        )
-      } catch (e: unknown) {
-        const message = e instanceof Error ? e.message : String(e)
-        setItems((prev) =>
-          prev.map((item) =>
-            item.id === target.id
-              ? { ...item, status: 'error', message, labeling: false }
-              : item,
-          ),
-        )
-      }
-    }
-    setIsTranscribing(false)
-  }
-
-  const handleRemove = (id: string) => {
-    setItems((prev) => prev.filter((item) => item.id !== id))
-  }
-
-  // Full re-run for failed items AND for done items whose labels failed:
-  // the staged download is deleted after each attempt, so a labels-only
-  // retry is impossible here (unlike the file tab, which reuses its path).
-  const handleRetry = async (id: string) => {
-    if (isTranscribing) return
-    const target = items.find((item) => item.id === id)
-    const isLabelRetry =
-      target?.status === 'done' && !!target.result?.label_error
-    if (!target || (target.status !== 'error' && !isLabelRetry)) return
-    setIsTranscribing(true)
-    setNotice(null)
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, status: 'active', message: undefined, labeling: false }
-          : item,
-      ),
-    )
-    try {
-      const result = await transcribeAudioUrl(target.url)
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === id
-            ? { ...item, status: 'done', result, message: undefined, labeling: false }
-            : item,
-        ),
-      )
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : String(e)
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === id ? { ...item, status: 'error', message, labeling: false } : item,
-        ),
-      )
-    } finally {
-      setIsTranscribing(false)
-    }
-  }
-
-  const handleClearCompleted = () => {
-    setItems((prev) => prev.filter((item) => item.status !== 'done' && item.status !== 'error'))
+    if (queue.add(input) > 0) setInput('')
   }
 
   return (
@@ -223,6 +79,29 @@ export function UrlAudio({ className }: { className?: string }) {
         <CardTitle className="flex items-center gap-2 text-base">
           <Link2 className="size-4 text-muted-foreground" />
           New transcription
+          {completedCount > 0 && (
+            <TooltipTip label={`Clear completed (${completedCount})`}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="ml-auto shrink-0"
+                aria-label={`Clear completed (${completedCount})`}
+                onClick={queue.clearCompleted}
+              >
+                <Trash2 />
+              </Button>
+            </TooltipTip>
+          )}
+          {labelsReady && (
+            <TooltipTip label="Speaker label transcript">
+              <Switch
+                checked={labelsOn}
+                onCheckedChange={handleLabelsChange}
+                aria-label="Toggle speaker labels for URL imports"
+                className={completedCount > 0 ? 'shrink-0' : 'ml-auto shrink-0'}
+              />
+            </TooltipTip>
+          )}
         </CardTitle>
         <CardDescription>Paste a direct link to an audio or video file.</CardDescription>
       </CardHeader>
@@ -239,7 +118,7 @@ export function UrlAudio({ className }: { className?: string }) {
               aria-invalid={notice ? true : undefined}
               onChange={(event) => {
                 setInput(event.target.value)
-                if (notice) setNotice(null)
+                if (notice) queue.setNotice(null)
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') handleAdd()
@@ -295,7 +174,7 @@ export function UrlAudio({ className }: { className?: string }) {
                         size="sm"
                         className="shrink-0 gap-1"
                         aria-label={`Retry ${item.url}`}
-                        onClick={() => void handleRetry(item.id)}
+                        onClick={() => void queue.retry(item.id, labelsOn)}
                         disabled={isTranscribing}
                       >
                         <RotateCcw />
@@ -308,7 +187,7 @@ export function UrlAudio({ className }: { className?: string }) {
                         size="sm"
                         className="shrink-0 gap-1"
                         aria-label={`Retry speaker labels for ${item.url}`}
-                        onClick={() => void handleRetry(item.id)}
+                        onClick={() => void queue.retry(item.id, labelsOn)}
                         disabled={isTranscribing}
                       >
                         <RotateCcw />
@@ -320,7 +199,7 @@ export function UrlAudio({ className }: { className?: string }) {
                       size="icon-sm"
                       className="shrink-0"
                       aria-label={`Remove ${item.url}`}
-                      onClick={() => handleRemove(item.id)}
+                      onClick={() => queue.remove(item.id)}
                       disabled={item.status === 'active'}
                     >
                       <X />
@@ -348,21 +227,11 @@ export function UrlAudio({ className }: { className?: string }) {
           </ScrollArea>
         )}
 
-        {completedCount > 0 && (
-          <Button
-            variant="ghost"
-            className="w-full"
-            onClick={handleClearCompleted}
-          >
-            Clear completed ({completedCount})
-          </Button>
-        )}
-
         <Button
           size="lg"
           className="w-full"
           disabled={queuedCount === 0 || isTranscribing}
-          onClick={() => void handleTranscribeAll()}
+          onClick={() => void queue.transcribeAll(labelsOn)}
         >
           {isTranscribing ? 'Transcribing…' : 'Transcribe'}
         </Button>

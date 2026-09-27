@@ -19,11 +19,12 @@ pub(crate) async fn transcribe_audio_file(
     window: tauri::Window,
     state: State<'_, Arc<AppState>>,
     path: String,
+    speaker_labels: Option<bool>,
 ) -> Result<FileTranscriptionResult, String> {
     audio_decode::validate_audio_file(std::path::Path::new(&path))
         .map_err(|e| e.to_string())?;
 
-    transcribe_file_job(window, state, path).await
+    transcribe_file_job(window, state, path, speaker_labels, "file".to_string()).await
 }
 
 /// Downloads audio from an http(s) URL to a temp file, then runs the same
@@ -34,6 +35,7 @@ pub(crate) async fn transcribe_audio_url(
     window: tauri::Window,
     state: State<'_, Arc<AppState>>,
     url: String,
+    speaker_labels: Option<bool>,
 ) -> Result<FileTranscriptionResult, String> {
     use futures_util::StreamExt;
     use std::io::Write;
@@ -94,7 +96,7 @@ pub(crate) async fn transcribe_audio_url(
     }
     drop(file_out);
 
-    let result = transcribe_file_job(window, state, tmp.to_string_lossy().into_owned()).await;
+    let result = transcribe_file_job(window, state, tmp.to_string_lossy().into_owned(), speaker_labels, "url".to_string()).await;
     let _ = std::fs::remove_file(&tmp);
     result
 }
@@ -103,6 +105,8 @@ async fn transcribe_file_job(
     window: tauri::Window,
     state: State<'_, Arc<AppState>>,
     path: String,
+    speaker_labels: Option<bool>,
+    source: String,
 ) -> Result<FileTranscriptionResult, String> {
     let settings = state.settings.lock().clone();
     let provider_name = settings.whisper_provider.clone();
@@ -110,7 +114,9 @@ async fn transcribe_file_job(
     // Cloned for the history entry below; the originals move into the task.
     let history_provider = provider_name.clone();
     let history_model = model_file.clone();
-    let want_labels = settings.speaker_labels;
+    // Explicit per-call choice wins (workspace tab switches); otherwise the
+    // global Models-page default applies. Frontend tabs always pass a value.
+    let want_labels = speaker_labels.unwrap_or(settings.speaker_labels);
     let initial_prompt = (!settings.initial_prompt.trim().is_empty())
         .then_some(settings.initial_prompt.clone());
     // Snapshot here (see dictation.rs): the blocking closure requires 'static.
@@ -126,6 +132,7 @@ async fn transcribe_file_job(
     // Cloned up front: the transcribe closure below moves them.
     let label_window = window.clone();
     let label_job_id = job_id.clone();
+    let label_source = source.clone();
     let path_for_diar = path.clone();
 
     let (transcript, segments, audio_secs, latency_ms) =
@@ -146,6 +153,7 @@ async fn transcribe_file_job(
                         chunk: index + 1,
                         chunks: total,
                         status: "transcribing".to_string(),
+                        source: source.clone(),
                     },
                 );
                 // Local CLI output carries `[START --> END]` times for the
@@ -172,6 +180,7 @@ async fn transcribe_file_job(
                     chunk: total,
                     chunks: total,
                     status: "done".to_string(),
+                    source: source.clone(),
                 },
             );
             let transcript = workspace::join_transcripts(&parts);
@@ -193,6 +202,7 @@ async fn transcribe_file_job(
                 chunk: 0,
                 chunks: 0,
                 status: "labeling".to_string(),
+                source: label_source.clone(),
             },
         );
         let diarized = tokio::task::spawn_blocking(move || {

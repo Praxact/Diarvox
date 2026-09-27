@@ -82,25 +82,28 @@ pub(crate) fn find_nemo_cli_path() -> PathBuf {
     PathBuf::from("nemo-speech.exe")
 }
 
-/// Resolves the diarization GGUF weights. Order mirrors the model lookup:
-/// installed resource dir, `models/` next to the exe, repo `models/`.
-/// Returns a path even if it doesn't exist — caller decides how to report.
+/// Resolves the diarization GGUF weights. Order: installed resource dir,
+/// `models/` next to the exe, then the first ancestor `models/` directory
+/// walking up (repo layout) — so downloads always land in a real `models/`
+/// folder and never in whatever the process CWD happens to be. Last resort
+/// is exe-adjacent `models/` (created on demand by the download command).
+/// Returns a path even if the file doesn't exist — caller decides how to report.
 pub(crate) fn find_nemo_model_path() -> PathBuf {
     if let Some(p) = whisper::resource_candidate(&format!("models/{NEMO_MODEL_FILE}")) {
         return p;
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let p = dir.join("models").join(NEMO_MODEL_FILE);
-            if p.exists() {
-                return p;
+            let adjacent = dir.join("models").join(NEMO_MODEL_FILE);
+            if adjacent.exists() {
+                return adjacent;
             }
             for ancestor in dir.ancestors() {
-                let candidate = ancestor.join("models").join(NEMO_MODEL_FILE);
-                if candidate.exists() {
-                    return candidate;
+                if ancestor.join("models").is_dir() {
+                    return ancestor.join("models").join(NEMO_MODEL_FILE);
                 }
             }
+            return adjacent;
         }
     }
     PathBuf::from(NEMO_MODEL_FILE)
@@ -340,7 +343,6 @@ mod tests {
         assert_eq!(overlap(0.0, 1.0, 2.0, 3.0), 0.0);
         assert_eq!(overlap(1.0, 1.0, 0.0, 2.0), 0.0);
     }
-
     #[test]
     fn temp_paths_should_never_repeat_within_a_process() {
         // Regression: the CLI refuses to overwrite `-o` targets, so a
@@ -349,6 +351,27 @@ mod tests {
         let b = nemo_unique_temp_path("json");
         assert_ne!(a, b);
         assert!(!a.exists(), "fresh temp path must not exist yet");
+    }
+
+    #[test]
+    fn model_path_should_resolve_inside_a_models_dir() {
+        // Regression: the bare-filename fallback let downloads land in
+        // whatever the process CWD was (e.g. `src-tauri/`). The resolver
+        // must always point inside a real `models/` folder in a checkout.
+        let resolved = find_nemo_model_path();
+        assert_eq!(
+            resolved.file_name().and_then(|n| n.to_str()),
+            Some(NEMO_MODEL_FILE)
+        );
+        assert_eq!(
+            resolved
+                .parent()
+                .and_then(|d| d.file_name())
+                .and_then(|n| n.to_str()),
+            Some("models"),
+            "weights must resolve inside models/, got {}",
+            resolved.display()
+        );
     }
 
     #[test]
@@ -382,9 +405,9 @@ mod tests {
         // production path — symphonia decode of a non-wav import, temp WAV
         // staging, spawn, `-o` parse. Needs vendored binary + GGUF weights.
         let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test");
-        let mp3 = test_dir.join("audio-diarize-test.mp3");
+        let mp3 = test_dir.join("diarized-test.mp3");
         if !mp3.exists() {
-            eprintln!("SKIP: audio-diarize-test.mp3 missing");
+            eprintln!("SKIP: diarized-test.mp3 missing");
             return;
         }
         if !find_nemo_cli_path().exists() || !find_nemo_model_path().exists() {

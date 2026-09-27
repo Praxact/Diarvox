@@ -1,5 +1,6 @@
 "use client"
 
+import type { ReactElement } from "react"
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip"
 
 import { cn } from "@/lib/utils"
@@ -63,4 +64,18 @@ function TooltipContent({
   )
 }
 
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider }
+/** A control with a hover tooltip: the trigger element with its own props
+ * plus a text label. Removes the Provider/Tooltip/Trigger/Content nesting
+ * at each call site for repeated icon-button + switch tips. */
+function TooltipTip({ label, children }: { label: string; children: ReactElement }) {
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger render={children} />
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+}
+
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, TooltipTip }

@@ -47,13 +47,16 @@ pub struct FileTranscriptionResult {
 }
 
 /// Progress event payload for `workspace:transcribe-progress`.
-/// `status` is one of `transcribing`, `labeling`, or `done`.
+/// `status` is one of `transcribing`, `labeling`, or `done`; `source` is
+/// the originating tab (`file` or `url`) so the frontend routes events to
+/// the right queue when both tabs run.
 #[derive(Debug, Clone, Serialize)]
 pub struct TranscribeProgress {
     pub job_id: String,
     pub chunk: usize,
     pub chunks: usize,
     pub status: String,
+    pub source: String,
 }
 
 /// Joins per-chunk transcripts, skipping empty chunks without stray spaces.

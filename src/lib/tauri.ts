@@ -257,6 +257,7 @@ export interface TranscribeProgress {
   chunk: number;
   chunks: number;
   status: string;
+  source: string; // originating tab: 'file' | 'url'
 }
 
 /** Opens the native audio picker (multi-select). Empty when cancelled or in browser dev. */
@@ -272,9 +273,15 @@ export async function pickAudioFiles(): Promise<string[]> {
 }
 
 /** Transcribes an audio file via the backend. Throws in plain browser dev. */
-export async function transcribeAudioFile(path: string): Promise<FileTranscriptionResult> {
+export async function transcribeAudioFile(
+  path: string,
+  speakerLabels?: boolean,
+): Promise<FileTranscriptionResult> {
   if (!isTauri()) throw new Error('File transcription runs in the app, not the browser');
-  return invoke<FileTranscriptionResult>('transcribe_audio_file', { path });
+  return invoke<FileTranscriptionResult>('transcribe_audio_file', {
+    path,
+    speakerLabels: speakerLabels ?? null,
+  });
 }
 
 /** Transcribes browser-captured 16k mono samples (Record tab). Throws in plain browser dev. */
@@ -284,9 +291,15 @@ export async function transcribeRecordedSamples(samples: number[]): Promise<File
 }
 
 /** Downloads audio from a URL and transcribes it. Throws in plain browser dev. */
-export async function transcribeAudioUrl(url: string): Promise<FileTranscriptionResult> {
+export async function transcribeAudioUrl(
+  url: string,
+  speakerLabels?: boolean,
+): Promise<FileTranscriptionResult> {
   if (!isTauri()) throw new Error('URL transcription runs in the app, not the browser');
-  return invoke<FileTranscriptionResult>('transcribe_audio_url', { url });
+  return invoke<FileTranscriptionResult>('transcribe_audio_url', {
+    url,
+    speakerLabels: speakerLabels ?? null,
+  });
 }
 
 /** Re-runs only the speaker-label pass for a previous transcription, reusing
