@@ -5,17 +5,17 @@ const sections = [
   {
     number: '01',
     title: 'Local stays local',
-    body: 'When you use a downloaded Whisper model, audio is transcribed on your PC. Dictation and transcription can work offline after the model is installed. Speaker labeling is also processed on-device when you opt in and install its model.',
+    body: 'With a downloaded Whisper model, the audio is transcribed on your PC. Dictation and file transcription work offline. Speaker labels run on-device too, once you turn them on and install that model.',
   },
   {
     number: '02',
-    title: 'Cloud is your choice',
-    body: 'If you select a cloud provider and add your API key, the audio for that request is sent to that provider for transcription. The provider’s own terms and data handling apply to that request.',
+    title: 'Cloud is your call',
+    body: 'If you pick a cloud provider and add your API key, that provider receives the audio for each request. Their data handling terms apply to it.',
   },
   {
     number: '03',
-    title: 'No account or telemetry',
-    body: 'OffRecord does not require an account and the project does not collect usage telemetry. Your history stays in the app on your PC, where you can export or clear it.',
+    title: 'No account, no telemetry',
+    body: 'There is no account to create, and the project collects no usage telemetry. Your history lives in the app on your PC, where you can export or clear it.',
   },
 ];
 ---
@@ -29,6 +29,6 @@ const sections = [
   ))}
 </div>
 <section class="privacy-check" aria-labelledby="privacy-check-title">
-  <strong id="privacy-check-title">Verify local-only mode</strong>
-  <span>Enable local-only lockdown to disable cloud providers. After downloading a local model, turn off your network and try a dictation.</span>
+  <strong id="privacy-check-title">Check it yourself</strong>
+  <span>Turn on local-only lockdown, which switches off every cloud provider. Then pull your network cable and dictate. A local model will not notice.</span>
 </section>

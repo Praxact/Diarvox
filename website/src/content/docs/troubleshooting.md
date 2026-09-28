@@ -3,10 +3,10 @@ title: Troubleshooting
 order: 7
 ---
 
-**Nothing happens when I press the hotkey.** Check that OffRecord is running (tray icon), that the hotkey in settings matches what you press, and that no other app has grabbed the same shortcut.
+**The hotkey does nothing.** Check that OffRecord is actually running by looking for the tray icon, that the shortcut in settings matches what you are pressing, and that another app has not claimed the same combination.
 
-**No text appears after dictating.** Confirm microphone access was granted in Windows privacy settings, and that the correct input device is selected. Try the test dictation in settings to isolate the problem.
+**No text appears.** Confirm microphone access was allowed in the Windows privacy settings, and that the right input device is selected. The test dictation in settings narrows it down from there.
 
-**Transcription is slow.** A larger model may be too heavy for the machine — drop to a smaller one. The app probes for Vulkan GPU acceleration at startup and falls back to CPU automatically.
+**Transcription is slow.** The model is probably too large for the machine. Step down to a smaller one. OffRecord checks for Vulkan acceleration at startup and falls back to the CPU on its own.
 
-**A file import failed.** Re-queue it with per-item retry from the Workspace; transient decode or download hiccups usually clear on a second attempt.
+**A file import failed.** Retry that one item from the Workspace. Decode and download hiccups usually clear on a second attempt.

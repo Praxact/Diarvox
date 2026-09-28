@@ -3,9 +3,9 @@ title: Dictation hotkey basics
 order: 2
 ---
 
-Hold the global hotkey, speak, and release — your words are transcribed and pasted wherever the cursor is. Two press behaviors are available:
+Hold the global hotkey, talk, and let go. The transcript is pasted wherever your cursor happens to be. There are two ways to trigger it:
 
-- **Hold-to-talk**: press and hold while speaking, release to transcribe.
-- **Toggle**: press once to start, press again to stop.
+- **Hold to talk.** Press and hold while you speak, then release to transcribe.
+- **Toggle.** Press once to start, press again to stop.
 
-Your clipboard is restored after auto-paste, so nothing you copied is lost. A live overlay visualizer shows recording state, and the system tray icon reflects status at a glance.
+The clipboard is put back after a paste, so whatever you copied earlier survives. A small overlay shows when it is listening, and the tray icon carries the same status.

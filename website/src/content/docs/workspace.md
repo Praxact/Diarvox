@@ -5,8 +5,8 @@ order: 5
 
 The Workspace has three tabs:
 
-- **From file** — drag & drop or browse for audio/video (wav, mp3, m4a, ogg, mp4, aac, flac). Files form a staged batch queue that transcribes sequentially with per-chunk progress; each item can be retried, removed, or cleared when done.
-- **Record** — capture from the mic with a live waveform, pause/resume, then one-shot transcribe.
-- **From URL** — paste links into their own batch queue with per-item status, results, and retry.
+- **From file.** Drag in or browse for audio and video: wav, mp3, m4a, ogg, mp4, aac, flac. Files queue up and run one at a time, each with its own progress. Retry one, drop one, or clear the finished ones.
+- **Record.** Capture from the mic with a live waveform, pause when you need to, then transcribe it in one go.
+- **From URL.** Paste links into a second queue that behaves the same way.
 
-Queues survive tab and page switches, so you can start a batch and keep working.
+Queues keep running when you switch tabs or pages, so you can start a batch and get on with something else.
