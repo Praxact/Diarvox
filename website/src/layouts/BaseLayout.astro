@@ -8,17 +8,16 @@ interface Props {
 
 const {
   title,
-  description = 'OffRecord is private voice dictation and audio transcription for Windows. Run local models on your own PC.',
+  description = 'OffRecord is voice dictation and audio transcription for Windows. Local models keep your audio on your own PC.',
 } = Astro.props;
 
 const nav = [
   { href: '/', label: 'Overview' },
-  { href: '/download', label: 'Download' },
   { href: '/docs', label: 'Guides' },
   { href: '/changelog', label: 'Changelog' },
 ];
 
-const current = Astro.url.pathname;
+const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const pageTitle = title === 'Overview' ? 'OffRecord — private voice dictation for Windows' : `${title} — OffRecord`;
 ---
 <!doctype html>
@@ -36,31 +35,41 @@ const pageTitle = title === 'Overview' ? 'OffRecord — private voice dictation 
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="site-header">
-      <nav class="site-shell site-nav-wrap" aria-label="Main navigation">
-        <a href="/" class="brand-lockup" aria-label="OffRecord home">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 20 20" fill="none">
-              <path d="M3.5 10h2.1l1.3-3.4 2.2 6.8 2.2-8 1.8 5.3h3.4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" />
+      <div class="site-shell">
+        <nav class="nav-pill" aria-label="Main navigation">
+          <a href="/" class="brand-lockup" aria-label="OffRecord home">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none">
+                <path d="M3.5 10h2.1l1.3-3.4 2.2 6.8 2.2-8 1.8 5.3h3.4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span>OffRecord</span>
+          </a>
+          <ul class="site-nav" role="list">
+            {nav.map((item) => (
+              <li>
+                <a href={item.href} aria-current={current === item.href ? 'page' : undefined}>{item.label}</a>
+              </li>
+            ))}
+          </ul>
+          <a href="/download" class="nav-download" aria-label="Get OffRecord for Windows">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <rect x="1" y="1" width="6" height="6" rx="1.1" />
+              <rect x="9" y="1" width="6" height="6" rx="1.1" />
+              <rect x="1" y="9" width="6" height="6" rx="1.1" />
+              <rect x="9" y="9" width="6" height="6" rx="1.1" />
             </svg>
-          </span>
-          <span>OffRecord</span>
-        </a>
-        <ul class="site-nav" role="list">
-          {nav.map((item) => (
-            <li>
-              <a href={item.href} aria-current={current === item.href ? 'page' : undefined}>{item.label}</a>
-            </li>
-          ))}
-          <li><a href="/download" class="nav-download">Get OffRecord</a></li>
-        </ul>
-      </nav>
+            <span class="nav-download-label">Get OffRecord</span>
+          </a>
+        </nav>
+      </div>
     </header>
     <main id="main-content" class="site-shell site-main">
       <slot />
     </main>
     <footer class="site-footer">
       <div class="site-shell footer-inner">
-        <div><a class="footer-brand" href="/">OffRecord</a><span> · Your voice, kept close.</span></div>
+        <div><a class="footer-brand" href="/">OffRecord</a><span class="footer-tagline">Your voice, kept close.</span></div>
         <nav class="footer-links" aria-label="Footer navigation">
           <a href="/docs">Guides</a>
           <a href="/changelog">Changelog</a>
