@@ -1,0 +1,269 @@
+﻿/* Responsive layout adjustments. */
+
+@media (max-width: 920px) {
+  .hero-section {
+    grid-template-columns: minmax(17rem, 0.84fr) minmax(22rem, 1.16fr);
+    gap: 2.25rem;
+  }
+
+  .nav-pill {
+    gap: 0.7rem;
+  }
+
+  .site-nav {
+    font-size: 0.75rem;
+  }
+
+  .site-nav a {
+    padding-inline: 0.65rem;
+  }
+
+  .feature-grid,
+  .policy-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .feature-card:last-child,
+  .policy-card:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .site-shell {
+    width: min(calc(100% - 2rem), 38rem);
+  }
+
+  .nav-pill {
+    min-height: 3.1rem;
+    padding: 0.3rem 0.35rem 0.3rem 0.7rem;
+  }
+
+  .site-nav a {
+    min-height: 2.1rem;
+    padding-inline: 0.6rem;
+    font-size: 0.74rem;
+  }
+
+  .site-nav li:last-child {
+    display: none;
+  }
+
+  .site-main {
+    padding-block: 3.75rem;
+  }
+
+  .home-flow {
+    gap: 5.75rem;
+  }
+
+  .hero-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3rem;
+  }
+
+  .hero-title {
+    max-width: 11ch;
+    font-size: clamp(3.4rem, 13vw, 5.2rem);
+  }
+
+  .story-visual {
+    width: 100%;
+  }
+
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .privacy-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+
+  .privacy-stamp {
+    justify-self: start;
+    width: 100%;
+  }
+
+  .capability-ribbon {
+    justify-content: flex-start;
+    gap: 0.8rem 1.2rem;
+  }
+
+  .ribbon-intro {
+    flex-basis: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .site-shell {
+    width: min(calc(100% - 1.5rem), 38rem);
+  }
+
+  .brand-lockup {
+    gap: 0.48rem;
+    font-size: 0.92rem;
+  }
+
+  .brand-mark {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+
+  .site-nav {
+    font-size: 0.72rem;
+  }
+
+  .site-nav li:nth-child(2) {
+    display: none;
+  }
+
+  .hero-title {
+    max-width: 10ch;
+    font-size: clamp(3rem, 12vw, 4rem);
+  }
+
+  .hero-actions {
+    align-items: stretch;
+    gap: 0.55rem;
+  }
+
+  .hero-actions .ui-button {
+    min-width: 0;
+    flex: 1 1 0;
+    padding-inline: 0.7rem;
+    font-size: 0.74rem;
+  }
+
+  .hero-facts {
+    gap: 0.55rem 0.75rem;
+    font-size: 0.62rem;
+  }
+
+  .story-window-top {
+    padding-inline: 0.85rem;
+  }
+
+  .story-window-body {
+    padding: 1rem;
+  }
+
+  .story-prompt {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .story-window-bottom {
+    flex-wrap: wrap;
+  }
+
+  .story-mic-row {
+    min-height: 8.8rem;
+    gap: 0.75rem;
+  }
+
+  .waveform {
+    gap: 0.13rem;
+  }
+
+  .waveform span {
+    width: 0.13rem;
+  }
+
+  .typing-line {
+    font-size: 0.74rem;
+  }
+
+  .feature-grid,
+  .policy-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .feature-card:last-child,
+  .policy-card:last-child {
+    grid-column: auto;
+  }
+
+  .feature-card {
+    min-height: 0;
+  }
+
+  .feature-card h3 {
+    margin-top: 1rem;
+  }
+
+  .changelog-entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .footer-inner {
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: center;
+    padding-block: 1.4rem;
+  }
+
+  .docs-entry-content {
+    padding-right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .typing-line span {
+    animation: none !important;
+    width: 38ch;
+    opacity: 1;
+  }
+
+  .status-rotator span {
+    animation: none !important;
+    opacity: 0;
+  }
+
+  .status-rotator .status-ready {
+    opacity: 1;
+  }
+
+  .ready-label {
+    animation: none !important;
+    opacity: 1;
+  }
+
+  .feature-typing-text {
+    animation: none !important;
+    width: auto;
+    overflow: visible;
+  }
+
+  .feature-caret {
+    display: none;
+  }
+
+  .feature-queue-track .feature-progress {
+    animation: none !important;
+    width: 68%;
+  }
+
+  .feature-queue-pulse {
+    animation: none !important;
+    opacity: 1;
+  }
+
+  .feature-speaker-row {
+    animation: none !important;
+    border-color: transparent;
+    background: transparent;
+  }
+}

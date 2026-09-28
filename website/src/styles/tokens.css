@@ -1,0 +1,119 @@
+/* Design tokens and the Tailwind theme mapping.
+   Imported first. The :root and .dark blocks stay unlayered on purpose, so
+   they always beat the component rules regardless of import order. */
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  color-scheme: light;
+  --background: #eff2e8;
+  --foreground: #0c0e07;
+  --card: #eff2e8;
+  --card-foreground: #0c0e07;
+  --popover: #eff2e8;
+  --popover-foreground: #0c0e07;
+  --primary: #22241e;
+  --primary-foreground: #eff2e8;
+  --secondary: #eff2e8;
+  --secondary-foreground: #22241e;
+  --muted: #eff2e8;
+  --muted-foreground: #5a5c57;
+  --accent: #eff2e8;
+  --accent-foreground: #22241e;
+  --destructive: #e7000b;
+  --border: #e2e6d8;
+  --input: #e2e6d8;
+  --ring: #9fa393;
+  --radius: 0.8rem;
+  --ink: var(--background);
+  --surface: var(--card);
+  --surface-raised: var(--secondary);
+  --paper: var(--foreground);
+  --quiet: var(--muted-foreground);
+  --signal: var(--primary);
+  --line: var(--border);
+  --line-strong: var(--input);
+  /* The one hue in an otherwise neutral scheme. Same lime family in both
+     modes, darkened for contrast on the sage page (5.0:1 vs 16.9:1). */
+  --highlight: #55700f;
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
+
+  /* Theme-aware values. --tint-rgb backs every alpha overlay, so the
+     same percentage works in both modes. */
+  --tint-rgb: 0 0 0;
+  --text-bright: #22241e;
+  --text-strong: #3b3d37;
+  --text-soft: #55574f;
+  --text-faint: #6e7066;
+  --meter: #e2e6d8;
+  --panel-a: #f7f9f1;
+  --panel-b: #e8ebdc;
+  --panel-c: #eef1e2;
+
+  /* The story card reads as a floating panel; in light mode a heavy halo
+     muddies the pale page, so the glow and shadow are both lighter. */
+  --story-glow: rgb(0 0 0 / 3%);
+  --story-shadow: 0 1.5rem 4rem rgb(0 0 0 / 20%);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0c0e07;
+  --foreground: #eff2e8;
+  --card: #22241e;
+  --card-foreground: #eff2e8;
+  --popover: #22241e;
+  --popover-foreground: #eff2e8;
+  --primary: #e2e6d8;
+  --primary-foreground: #22241e;
+  --secondary: #262625;
+  --secondary-foreground: #eff2e8;
+  --muted: #262625;
+  --muted-foreground: #9fa393;
+  --accent: #262625;
+  --accent-foreground: #eff2e8;
+  --destructive: #ff6467;
+  --border: #f7fce81a;
+  --input: #ffffff26;
+  --ring: #73756e;
+
+  --tint-rgb: 255 255 255;
+  --highlight: #d2ff67;
+  --text-bright: #eff2e8;
+  --text-strong: #c0c3ba;
+  --text-soft: #9da096;
+  --text-faint: #83867c;
+  --meter: #4e5046;
+  --panel-a: #292b24;
+  --panel-b: #181a13;
+  --panel-c: #232519;
+  --story-glow: rgb(255 255 255 / 6%);
+  --story-shadow: 0 2.5rem 7rem rgb(0 0 0 / 42%);
+}
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.65);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.35);
+}

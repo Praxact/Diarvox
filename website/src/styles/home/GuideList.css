@@ -1,0 +1,55 @@
+﻿/* Home: expandable setup guide list. */
+
+.docs-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.docs-entry {
+  border-bottom: 1px solid var(--line);
+}
+
+.docs-entry summary {
+  display: flex;
+  min-height: 4.4rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-block: 1rem;
+  color: var(--paper);
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 540;
+  letter-spacing: -0.03em;
+  list-style: none;
+}
+
+.docs-entry summary::-webkit-details-marker {
+  display: none;
+}
+
+.docs-entry summary::after {
+  display: grid;
+  width: 1.65rem;
+  height: 1.65rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--signal);
+  content: "+";
+  font-size: 1rem;
+  font-weight: 400;
+  transition: transform 180ms ease, background 180ms ease;
+}
+
+.docs-entry[open] summary::after {
+  transform: rotate(45deg);
+  background: rgb(var(--tint-rgb) / 8%);
+}
+
+.docs-entry-content {
+  max-width: 53rem;
+  padding: 0 3.2rem 1.65rem 0;
+}

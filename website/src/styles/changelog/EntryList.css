@@ -1,0 +1,31 @@
+﻿/* Changelog release list. */
+
+.changelog-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.changelog-entry {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.25fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 5vw, 4rem);
+  border-top: 1px solid var(--line);
+  padding-top: 1.5rem;
+}
+
+.changelog-meta h2 {
+  margin: 0;
+  color: var(--signal);
+  font-size: 1.1rem;
+  font-weight: 560;
+  letter-spacing: -0.04em;
+}
+
+.changelog-meta time {
+  display: block;
+  margin-top: 0.55rem;
+  color: var(--text-faint);
+  font-size: 0.72rem;
+}

@@ -1,0 +1,54 @@
+﻿/* Home: policy cards and verification note. */
+
+.policy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.policy-card {
+  min-height: 13rem;
+  padding: clamp(1.4rem, 2.5vw, 2rem);
+}
+
+.policy-card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 580;
+  letter-spacing: -0.04em;
+}
+
+.policy-mark {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 2.2rem;
+  place-items: center;
+  border: 1px solid rgb(var(--tint-rgb) / 18%);
+  border-radius: 0.65rem;
+  color: var(--signal);
+  font-size: 0.75rem;
+}
+
+.policy-card p {
+  margin: 0.7rem 0 0;
+  color: var(--quiet);
+  font-size: 0.8rem;
+  line-height: 1.72;
+}
+
+.privacy-check {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  border-left: 2px solid var(--signal);
+  padding: 0.2rem 0 0.2rem 1.2rem;
+  color: var(--text-strong);
+  font-size: 0.85rem;
+  line-height: 1.7;
+}
+
+.privacy-check strong {
+  color: var(--paper);
+  font-weight: 600;
+}
