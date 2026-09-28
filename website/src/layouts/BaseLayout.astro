@@ -18,19 +18,21 @@ const nav = [
 ];
 
 const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
-const pageTitle = title === 'Overview' ? 'OffRecord — private voice dictation for Windows' : `${title} — OffRecord`;
 ---
 <!doctype html>
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
+    <link rel="icon" href="/icon.ico" sizes="any" />
+    <link rel="icon" href="/OffRecord.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/offrecord.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <meta name="theme-color" content="#0b0e0b" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content={pageTitle} />
+    <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <title>{pageTitle}</title>
+    <title>{title}</title>
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -39,9 +41,7 @@ const pageTitle = title === 'Overview' ? 'OffRecord — private voice dictation 
         <nav class="nav-pill" aria-label="Main navigation">
           <a href="/" class="brand-lockup" aria-label="OffRecord home">
             <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 20 20" fill="none">
-                <path d="M3.5 10h2.1l1.3-3.4 2.2 6.8 2.2-8 1.8 5.3h3.4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+              <img src="/OffRecord.svg" alt="" width="30" height="30" />
             </span>
             <span>OffRecord</span>
           </a>
@@ -52,14 +52,14 @@ const pageTitle = title === 'Overview' ? 'OffRecord — private voice dictation 
               </li>
             ))}
           </ul>
-          <a href="/download" class="nav-download" aria-label="Get OffRecord for Windows">
+          <a href="/download" class="nav-download" aria-label="Download OffRecord for Windows">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <rect x="1" y="1" width="6" height="6" rx="1.1" />
               <rect x="9" y="1" width="6" height="6" rx="1.1" />
               <rect x="1" y="9" width="6" height="6" rx="1.1" />
               <rect x="9" y="9" width="6" height="6" rx="1.1" />
             </svg>
-            <span class="nav-download-label">Get OffRecord</span>
+            <span class="nav-download-label">Download OffRecord</span>
           </a>
         </nav>
       </div>
