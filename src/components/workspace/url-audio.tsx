@@ -12,11 +12,11 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Switch } from '@/components/ui/switch'
 import { TooltipTip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { diarizationModelStatus } from '@/lib/tauri'
 import { TranscriptionResultCard } from './transcription-result'
 import {
   MAX_URLS,
   ensureProgressDispatcher,
+  useLabelsReady,
   useUrlQueue,
 } from './queue-store'
 
@@ -24,26 +24,12 @@ export function UrlAudio({ className }: { className?: string }) {
   const queue = useUrlQueue()
   const { items, isTranscribing, notice, queuedCount, completedCount } = queue
   const [input, setInput] = useState('')
-  const [labelsReady, setLabelsReady] = useState(false)
+  const labelsReady = useLabelsReady()
 
   // Queue state lives in the module store so runs survive tab/page switches.
   // The progress dispatcher is app-lifetime: first mount wins.
   useEffect(() => {
     ensureProgressDispatcher()
-  }, [])
-
-  // Per-item labels switches stay hidden until the diarization weights
-  // exist. Each queued row carries its own choice, off by default.
-  useEffect(() => {
-    let cancelled = false
-    void diarizationModelStatus()
-      .then((ready) => {
-        if (!cancelled) setLabelsReady(ready)
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
   }, [])
 
   const trimmed = input.trim()

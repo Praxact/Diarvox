@@ -11,8 +11,9 @@
 // `workspace:transcribe-progress` events by their `source` field, so the two
 // tabs never cross-talk even when both run.
 
-import { useMemo, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
+  diarizationModelStatus,
   isTauri,
   listenTranscribeProgress,
   pickAudioFiles,
@@ -523,6 +524,27 @@ export function useUrlQueue() {
     }),
     [snapshot],
   )
+}
+
+// ── Shared labels-readiness hook ──────────────────────────────────────
+
+/** True once the diarization weights exist on disk. Both tabs gate their
+ * per-item labels switches on this; extracted so the effect lives once.
+ * Off/false by default (weights absent, browser dev, or check failed). */
+export function useLabelsReady(): boolean {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    void diarizationModelStatus()
+      .then((value) => {
+        if (!cancelled) setReady(value)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  return ready
 }
 
 // ── Shared progress dispatcher (app lifetime) ─────────────────────────

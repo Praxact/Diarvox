@@ -13,7 +13,7 @@ import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { TooltipTip } from '@/components/ui/tooltip'
 import { TranscriptionResultCard } from './transcription-result'
-import { diarizationModelStatus, isTauri } from '@/lib/tauri'
+import { isTauri } from '@/lib/tauri'
 import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
 import { cn } from '@/lib/utils'
 import {
@@ -21,6 +21,7 @@ import {
   MAX_FILE_LABEL,
   ensureProgressDispatcher,
   useFileQueue,
+  useLabelsReady,
   type QueueItem,
 } from './queue-store'
 
@@ -186,26 +187,12 @@ export function UploadAudio({ className }: { className?: string }) {
     busy,
   } = queue
   const [dragging, setDragging] = useState(false)
-  const [labelsReady, setLabelsReady] = useState(false)
+  const labelsReady = useLabelsReady()
 
   // Queue state lives in the module store so runs survive tab/page switches.
   // The progress dispatcher is app-lifetime: first mount wins.
   useEffect(() => {
     ensureProgressDispatcher()
-  }, [])
-
-  // Per-item labels switches stay hidden until the diarization weights
-  // exist. Each queued row carries its own choice, off by default.
-  useEffect(() => {
-    let cancelled = false
-    void diarizationModelStatus()
-      .then((ready) => {
-        if (!cancelled) setLabelsReady(ready)
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
   }, [])
 
   // OS-level file drop (Tauri drag-drop events carry real paths; the web
