@@ -3,6 +3,6 @@ title: Models and offline use
 order: 3
 ---
 
-Local transcription runs on Whisper through whisper.cpp, using a Vulkan GPU when one is available and the CPU when it is not. You download models from the Models page in the app. Only the base model ships with the installer.
+OffRecord runs local transcription with Whisper through whisper.cpp. It uses a Vulkan GPU when available and falls back to the CPU. The installer includes the base model; download others from the Models page in the app.
 
-After the first download, nothing else needs a network connection. Bigger models read more accurately and take longer, so start with the base model and only move up once you know your machine can keep up.
+Once a model is installed, dictation and file transcription work offline. Larger models can improve accuracy, but they take longer. Start with the base model and try a larger one if your PC can keep up.

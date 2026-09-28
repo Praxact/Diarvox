@@ -4,31 +4,31 @@ import Card from '../ui/Card.astro';
 const features = [
   {
     number: '01',
-    title: 'Speak wherever you work',
-    body: 'A global hotkey dictates into whatever app is already open. Hold the key while you talk, or tap it twice to toggle.',
-    note: 'Hotkey, overlay, auto-paste',
+    title: 'Dictate in any app',
+    body: 'Hold your hotkey while you speak, or press it once to start and again to stop in toggle mode. OffRecord pastes the transcript at your cursor.',
+    note: 'Global hotkey, auto-paste',
   },
   {
     number: '02',
-    title: 'Bring any audio workflow',
-    body: 'Drop in files, record from your mic, or paste links. Queue a batch, watch it move, and retry a single item without starting the whole thing over.',
-    note: 'Files, microphone, links',
+    title: 'Transcribe files, recordings, and links',
+    body: 'Add files to a queue, record from your mic, or paste links. Retry a failed item without restarting the batch.',
+    note: 'Files, mic, links',
   },
   {
     number: '03',
-    title: 'Keep a clear record',
-    body: 'Transcripts stay in your history until you export or clear them. Meeting recordings can pick up speaker labels, processed on your own machine.',
-    note: 'History, export, speaker labels',
+    title: 'Find past transcripts',
+    body: 'History keeps full transcripts until you export or clear them. Speaker labels for file and link imports run on your PC.',
+    note: 'History, export, labels',
   },
 ];
 ---
 <section aria-labelledby="features-title">
   <div class="section-heading">
     <div>
-      <p class="page-kicker">Four ways in</p>
+      <p class="page-kicker">More than dictation</p>
       <h2 id="features-title">Dictate a line or transcribe an hour.</h2>
     </div>
-    <p>Use it for the sentence you are typing now, or for the recording you will want to search later.</p>
+    <p>Type a quick reply or work through a longer recording.</p>
   </div>
   <div class="feature-grid">
     {features.map((feature) => (

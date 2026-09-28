@@ -2,12 +2,12 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PolicySections from '../components/privacy/PolicySections.astro';
 ---
-<BaseLayout title="Where your audio goes in OffRecord" description="What runs on your PC in OffRecord, what a cloud provider receives, and how to turn cloud off completely.">
+<BaseLayout title="Where your audio goes in OffRecord" description="Learn how OffRecord handles audio. Version 0.1.0 uses local Whisper for dictation and file transcription.">
   <div class="page-stack">
     <header class="page-intro">
       <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Know where your audio goes</p>
-      <h1>Privacy, by choice.</h1>
-      <p>Run the models on your own PC, or point a cloud provider at your own API key. Both are one setting apart.</p>
+      <h1>Transcription stays on your PC.</h1>
+      <p>OffRecord uses local Whisper for dictation and file transcription. Once a model is installed, both work offline.</p>
     </header>
     <PolicySections />
   </div>

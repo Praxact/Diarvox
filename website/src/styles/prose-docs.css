@@ -1,6 +1,6 @@
 /* Readable long-form content for the docs and release-note collections. */
 .prose-docs {
-  color: #adb7a9;
+  color: #b0b0b0;
   font-size: 0.87rem;
   line-height: 1.8;
 }
@@ -18,14 +18,14 @@
 }
 
 .prose-docs strong {
-  color: #e7ece1;
+  color: #f0f0f0;
   font-weight: 600;
 }
 
 .prose-docs a {
   color: var(--signal);
   text-decoration: underline;
-  text-decoration-color: rgb(210 255 103 / 30%);
+  text-decoration-color: rgb(255 255 255 / 30%);
   text-underline-offset: 0.2em;
 }
 
@@ -51,7 +51,7 @@
 }
 
 .prose-docs li::marker {
-  color: #899483;
+  color: #8a8a8a;
 }
 
 .prose-docs code {
@@ -59,7 +59,7 @@
   border-radius: 0.35rem;
   background: rgb(255 255 255 / 3%);
   padding: 0.12rem 0.35rem;
-  color: #e4ecd9;
+  color: #f0f0f0;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.88em;
 }

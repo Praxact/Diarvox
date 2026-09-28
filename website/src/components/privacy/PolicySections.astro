@@ -4,18 +4,18 @@ import Card from '../ui/Card.astro';
 const sections = [
   {
     number: '01',
-    title: 'Local stays local',
-    body: 'With a downloaded Whisper model, the audio is transcribed on your PC. Dictation and file transcription work offline. Speaker labels run on-device too, once you turn them on and install that model.',
+    title: 'Local transcription',
+    body: 'With a local Whisper model selected, OffRecord transcribes audio on your PC. Dictation and file transcription work offline once the model is installed. Speaker labels also run on-device after you install their model and turn them on.',
   },
   {
     number: '02',
-    title: 'Cloud is your call',
-    body: 'If you pick a cloud provider and add your API key, that provider receives the audio for each request. Their data handling terms apply to it.',
+    title: 'Cloud transcription',
+    body: 'Cloud providers are not available in OffRecord 0.1.0. This release uses local Whisper for transcription.',
   },
   {
     number: '03',
-    title: 'No account, no telemetry',
-    body: 'There is no account to create, and the project collects no usage telemetry. Your history lives in the app on your PC, where you can export or clear it.',
+    title: 'No account or telemetry',
+    body: 'OffRecord does not require an account or collect usage telemetry. Your history stays in the app on your PC until you export or clear it.',
   },
 ];
 ---
@@ -30,5 +30,5 @@ const sections = [
 </div>
 <section class="privacy-check" aria-labelledby="privacy-check-title">
   <strong id="privacy-check-title">Check it yourself</strong>
-  <span>Turn on local-only lockdown, which switches off every cloud provider. Then pull your network cable and dictate. A local model will not notice.</span>
+  <span>Install a local model, disconnect from the internet, and dictate. OffRecord keeps working offline.</span>
 </section>
