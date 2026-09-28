@@ -56,8 +56,8 @@ cargo build --release --manifest-path src-tauri/Cargo.toml  # -> src-tauri/targe
 Bundle the engine and installer:
 
 ```powershell
-.\bundle-whisper-cli.ps1          # stages whisper-cli + DLLs + models next to the exe
-.\bundle-nemo-sidecar.ps1         # stages nemo-speech sidecar next to the exe
+.\scripts\bundle-whisper-cli.ps1          # stages whisper-cli + DLLs + models next to the exe
+.\scripts\bundle-nemo-sidecar.ps1         # stages nemo-speech sidecar next to the exe
 npx tauri build                   # -> src-tauri/target/release/bundle/nsis/OffRecord_0.1.0_x64-setup.exe
 ```
 
