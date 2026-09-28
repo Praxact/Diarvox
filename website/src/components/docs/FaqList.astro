@@ -10,16 +10,16 @@ interface Props {
 const { entries } = Astro.props;
 const sorted = [...entries].sort((a, b) => a.data.order - b.data.order);
 ---
-<div class="flex flex-col gap-6">
-  {sorted.map(async (entry) => {
+<div class="docs-list">
+  {sorted.map(async (entry, index) => {
     const { Content } = await render(entry);
     return (
-      <article id={entry.id.replace(/\.md$/, '')}>
-        <h2 class="text-xl font-semibold">{entry.data.title}</h2>
-        <div class="prose-docs mt-3 text-sm leading-relaxed text-zinc-300">
+      <details class="docs-entry" id={entry.id.replace(/\.md$/, '')} open={index === 0}>
+        <summary>{entry.data.title}</summary>
+        <div class="docs-entry-content prose-docs">
           <Content />
         </div>
-      </article>
+      </details>
     );
   })}
 </div>

@@ -6,17 +6,20 @@ interface Props {
   description?: string;
 }
 
-const { title, description = 'OffRecord — private, on-device voice dictation for Windows.' } = Astro.props;
+const {
+  title,
+  description = 'OffRecord is private voice dictation and audio transcription for Windows. Run local models on your own PC.',
+} = Astro.props;
 
 const nav = [
-  { href: '/', label: 'Home' },
+  { href: '/', label: 'Overview' },
   { href: '/download', label: 'Download' },
-  { href: '/docs', label: 'Docs' },
+  { href: '/docs', label: 'Guides' },
   { href: '/changelog', label: 'Changelog' },
-  { href: '/privacy', label: 'Privacy' },
 ];
 
 const current = Astro.url.pathname;
+const pageTitle = title === 'Overview' ? 'OffRecord — private voice dictation for Windows' : `${title} — OffRecord`;
 ---
 <!doctype html>
 <html lang="en" class="dark">
@@ -24,34 +27,46 @@ const current = Astro.url.pathname;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
-    <title>{title} — OffRecord</title>
+    <meta name="theme-color" content="#0b0e0b" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <title>{pageTitle}</title>
   </head>
-  <body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased">
-    <header class="border-b border-zinc-800">
-      <nav class="mx-auto flex max-w-4xl items-center justify-between px-4 py-4">
-        <a href="/" class="text-lg font-semibold tracking-tight">OffRecord</a>
-        <ul class="flex gap-5 text-sm text-zinc-400">
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+      <nav class="site-shell site-nav-wrap" aria-label="Main navigation">
+        <a href="/" class="brand-lockup" aria-label="OffRecord home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none">
+              <path d="M3.5 10h2.1l1.3-3.4 2.2 6.8 2.2-8 1.8 5.3h3.4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span>OffRecord</span>
+        </a>
+        <ul class="site-nav" role="list">
           {nav.map((item) => (
             <li>
-              <a
-                href={item.href}
-                aria-current={current === item.href ? 'page' : undefined}
-                class="transition-colors hover:text-zinc-100 aria-[current=page]:text-zinc-100"
-              >
-                {item.label}
-              </a>
+              <a href={item.href} aria-current={current === item.href ? 'page' : undefined}>{item.label}</a>
             </li>
           ))}
+          <li><a href="/download" class="nav-download">Get OffRecord</a></li>
         </ul>
       </nav>
     </header>
-    <main class="mx-auto max-w-4xl px-4 py-12">
+    <main id="main-content" class="site-shell site-main">
       <slot />
     </main>
-    <footer class="border-t border-zinc-800">
-      <div class="mx-auto flex max-w-4xl items-center justify-between px-4 py-6 text-sm text-zinc-500">
-        <span>OffRecord — your mic, your machine, your words.</span>
-        <a href="/privacy" class="hover:text-zinc-300">Privacy</a>
+    <footer class="site-footer">
+      <div class="site-shell footer-inner">
+        <div><a class="footer-brand" href="/">OffRecord</a><span> · Your voice, kept close.</span></div>
+        <nav class="footer-links" aria-label="Footer navigation">
+          <a href="/docs">Guides</a>
+          <a href="/changelog">Changelog</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/download">Download</a>
+        </nav>
       </div>
     </footer>
   </body>

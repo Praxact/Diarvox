@@ -1,15 +1,29 @@
 ---
-import Card from '../ui/Card.astro';
 import Button from '../ui/Button.astro';
 ---
-<Card>
-  <h2 class="font-semibold">Private by architecture, not by promise</h2>
-  <p class="mt-2 text-sm text-zinc-400">
-    Dictation audio is captured, transcribed, and pasted locally. Nothing is uploaded unless you
-    explicitly pick a cloud provider and supply its key — and the local-only lockdown flag removes
-    even that path. No account, no telemetry.
-  </p>
-  <div class="mt-4">
-    <Button href="/privacy" variant="outline">How we handle your audio</Button>
-  </div>
-</Card>
+<>
+  <section class="privacy-panel" aria-labelledby="privacy-title">
+    <div class="privacy-copy">
+      <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Private by default</p>
+      <h2 id="privacy-title">Your voice stays on your PC.</h2>
+      <p>
+        With a local model selected, audio is transcribed on your computer and can work offline after the model is downloaded. Cloud transcription is available only when you choose a provider and add your own API key.
+      </p>
+      <Button href="/privacy" variant="outline">See how privacy works</Button>
+    </div>
+    <div class="privacy-stamp" aria-label="Your choice, your machine">
+      <strong>Local first.</strong>
+      <span>Choose the engine that fits the moment. Keep control of where your audio goes.</span>
+    </div>
+  </section>
+  <section class="closing-panel" aria-labelledby="closing-title">
+    <div class="closing-copy">
+      <h2 id="closing-title">Say it once. Keep moving.</h2>
+      <p>Try local voice dictation on Windows 10 or 11.</p>
+    </div>
+    <Button href="/download">
+      Download for Windows
+      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10h11m-4.5-4.5 4.5 4.5-4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </Button>
+  </section>
+</>

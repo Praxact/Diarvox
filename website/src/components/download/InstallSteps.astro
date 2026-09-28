@@ -2,15 +2,15 @@
 import Card from '../ui/Card.astro';
 
 const steps = [
-  'Run the installer — per-user, no admin rights needed.',
-  'Grant microphone access when Windows asks on first run.',
-  'Hold the hotkey, speak, release — text lands at the cursor.',
-  'Open Models in the app to download transcription voices; only the base model ships with the installer.',
+  'Run the installer. It installs for your Windows user and needs no administrator rights.',
+  'Allow microphone access when Windows asks the first time you dictate or record.',
+  'Choose the local Whisper model that fits your machine. The base model is included; other models can be downloaded in the app.',
+  'Hold the hotkey, speak, then release. Your words are pasted into the app at the cursor.',
 ];
 ---
-<Card>
-  <h2 class="font-semibold">Install in a minute</h2>
-  <ol class="mt-3 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-zinc-300">
+<Card class="install-card">
+  <h2>Get started</h2>
+  <ol class="install-list">
     {steps.map((step) => (
       <li>{step}</li>
     ))}

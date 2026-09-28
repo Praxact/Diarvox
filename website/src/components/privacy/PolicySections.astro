@@ -3,24 +3,32 @@ import Card from '../ui/Card.astro';
 
 const sections = [
   {
-    title: 'What runs locally',
-    body: 'Everything by default: hotkey capture, Whisper transcription, speaker diarization, transcript cleanup, and history storage all run on your PC. The app works fully offline once models are downloaded.',
+    number: '01',
+    title: 'Local stays local',
+    body: 'When you use a downloaded Whisper model, audio is transcribed on your PC. Dictation and transcription can work offline after the model is installed. Speaker labeling is also processed on-device when you opt in and install its model.',
   },
   {
-    title: 'What leaves your machine',
-    body: 'Nothing — unless you explicitly choose a cloud provider and enter your own API key. Each cloud request sends only the audio being transcribed, to the provider you picked, under your key.',
+    number: '02',
+    title: 'Cloud is your choice',
+    body: 'If you select a cloud provider and add your API key, the audio for that request is sent to that provider for transcription. The provider’s own terms and data handling apply to that request.',
   },
   {
-    title: 'How to verify',
-    body: 'Enable the local-only lockdown flag to disable every cloud code path. Unplug the network and dictate: local models keep working. No account exists to delete because no account is ever created, and there is no telemetry to opt out of.',
+    number: '03',
+    title: 'No account or telemetry',
+    body: 'OffRecord does not require an account and the project does not collect usage telemetry. Your history stays in the app on your PC, where you can export or clear it.',
   },
 ];
 ---
-<div class="flex flex-col gap-4">
+<div class="policy-grid">
   {sections.map((section) => (
-    <Card>
-      <h2 class="font-semibold">{section.title}</h2>
-      <p class="mt-2 text-sm leading-relaxed text-zinc-300">{section.body}</p>
+    <Card class="policy-card">
+      <span class="policy-mark" aria-hidden="true">{section.number}</span>
+      <h2>{section.title}</h2>
+      <p>{section.body}</p>
     </Card>
   ))}
 </div>
+<section class="privacy-check" aria-labelledby="privacy-check-title">
+  <strong id="privacy-check-title">Verify local-only mode</strong>
+  <span>Enable local-only lockdown to disable cloud providers. After downloading a local model, turn off your network and try a dictation.</span>
+</section>

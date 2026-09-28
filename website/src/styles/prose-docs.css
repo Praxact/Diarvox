@@ -1,15 +1,65 @@
-/* Shared Markdown rendering styles for content-collection lists. */
-.prose-docs p + p {
-  margin-top: 0.75rem;
+/* Readable long-form content for the docs and release-note collections. */
+.prose-docs {
+  color: #adb7a9;
+  font-size: 0.87rem;
+  line-height: 1.8;
 }
-.prose-docs ul {
-  margin-top: 0.75rem;
-  list-style: disc;
+
+.prose-docs > :first-child {
+  margin-top: 0;
+}
+
+.prose-docs > :last-child {
+  margin-bottom: 0;
+}
+
+.prose-docs p + p {
+  margin-top: 0.8rem;
+}
+
+.prose-docs strong {
+  color: #e7ece1;
+  font-weight: 600;
+}
+
+.prose-docs a {
+  color: var(--signal);
+  text-decoration: underline;
+  text-decoration-color: rgb(210 255 103 / 30%);
+  text-underline-offset: 0.2em;
+}
+
+.prose-docs a:hover {
+  text-decoration-color: currentColor;
+}
+
+.prose-docs ul,
+.prose-docs ol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  margin-block: 1rem;
   padding-left: 1.25rem;
 }
-.prose-docs li + li {
-  margin-top: 0.25rem;
+
+.prose-docs ul {
+  list-style: disc;
 }
-.prose-docs strong {
-  color: var(--color-zinc-100);
+
+.prose-docs ol {
+  list-style: decimal;
+}
+
+.prose-docs li::marker {
+  color: #899483;
+}
+
+.prose-docs code {
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: rgb(255 255 255 / 3%);
+  padding: 0.12rem 0.35rem;
+  color: #e4ecd9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
 }

@@ -4,9 +4,28 @@ import Hero from '../components/home/Hero.astro';
 import FeatureGrid from '../components/home/FeatureGrid.astro';
 import PrivacyTeaser from '../components/home/PrivacyTeaser.astro';
 ---
-<BaseLayout title="Private on-device voice dictation">
-  <div class="flex flex-col gap-8">
+<BaseLayout title="Overview" description="Speak naturally and turn your words into text wherever the cursor is. Private voice dictation and transcription for Windows.">
+  <div class="home-flow">
     <Hero />
+    <div class="capability-ribbon" aria-label="Audio workflows">
+      <span class="ribbon-intro">One workspace for audio</span>
+      <span class="ribbon-item">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 3.5h7l3 3v10H5v-13Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M12 3.8v3h2.7M7.5 10h5M7.5 12.7h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+        Audio files
+      </span>
+      <span class="ribbon-item">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10.5" rx="3" stroke="currentColor" stroke-width="1.3" /><path d="M4.5 9a5.5 5.5 0 0 0 11 0M10 14.5v3M7 17.5h6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+        Live recording
+      </span>
+      <span class="ribbon-item">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8.4 11.6a3 3 0 0 0 4.2 0l2.2-2.2a3 3 0 0 0-4.2-4.2l-1.2 1.2M11.6 8.4a3 3 0 0 0-4.2 0L5.2 10.6a3 3 0 0 0 4.2 4.2l1.2-1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+        Audio links
+      </span>
+      <span class="ribbon-item">
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="2.2" stroke="currentColor" stroke-width="1.3" /><circle cx="13.6" cy="8" r="1.8" stroke="currentColor" stroke-width="1.3" /><path d="M3.5 15a3.5 3.5 0 0 1 7 0m1.1-2a2.8 2.8 0 0 1 4.9 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+        Speaker labels
+      </span>
+    </div>
     <FeatureGrid />
     <PrivacyTeaser />
   </div>

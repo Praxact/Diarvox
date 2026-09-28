@@ -5,9 +5,13 @@ import EntryList from '../components/changelog/EntryList.astro';
 
 const entries = await getCollection('changelog');
 ---
-<BaseLayout title="Changelog" description="What changed in each OffRecord release.">
-  <div class="flex flex-col gap-8">
-    <h1 class="text-3xl font-bold tracking-tight">Changelog</h1>
+<BaseLayout title="Changelog" description="Release notes and product updates for OffRecord.">
+  <div class="page-stack">
+    <header class="page-intro">
+      <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Product updates</p>
+      <h1>Changelog</h1>
+      <p>What’s new in OffRecord, release by release.</p>
+    </header>
     <EntryList entries={entries} />
   </div>
 </BaseLayout>

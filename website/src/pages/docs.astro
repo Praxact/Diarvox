@@ -5,9 +5,13 @@ import FaqList from '../components/docs/FaqList.astro';
 
 const entries = await getCollection('docs');
 ---
-<BaseLayout title="Docs" description="OffRecord docs and FAQ.">
-  <div class="flex flex-col gap-8">
-    <h1 class="text-3xl font-bold tracking-tight">Docs</h1>
+<BaseLayout title="Guides" description="Setup and usage guides for OffRecord voice dictation, local models, and audio transcription.">
+  <div class="page-stack">
+    <header class="page-intro">
+      <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Guides and answers</p>
+      <h1>Make it yours.</h1>
+      <p>Set up your hotkey, choose a local model, and get more from the audio workspace.</p>
+    </header>
     <FaqList entries={entries} />
   </div>
 </BaseLayout>

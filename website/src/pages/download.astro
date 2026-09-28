@@ -3,9 +3,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import DownloadCard from '../components/download/DownloadCard.astro';
 import InstallSteps from '../components/download/InstallSteps.astro';
 ---
-<BaseLayout title="Download" description="Download OffRecord for Windows.">
-  <div class="flex flex-col gap-6">
-    <h1 class="text-3xl font-bold tracking-tight">Download</h1>
+<BaseLayout title="Download" description="Download OffRecord for Windows 10 and 11. Local-first voice dictation and audio transcription.">
+  <div class="page-stack">
+    <header class="page-intro">
+      <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Start with your voice</p>
+      <h1>Download OffRecord</h1>
+      <p>A small Windows install, local speech models, and a hotkey for getting words down wherever you work.</p>
+    </header>
     <DownloadCard />
     <InstallSteps />
   </div>

@@ -3,24 +3,41 @@ import Card from '../ui/Card.astro';
 
 const features = [
   {
-    title: 'Dictate anywhere',
-    body: 'Global hotkey with hold-to-talk and toggle modes, clipboard restore, and auto-paste at the cursor. Live overlay, tray status, launch at startup.',
+    number: '01',
+    title: 'Speak wherever you work',
+    body: 'Use a global hotkey to dictate into the app you already have open. Choose hold-to-talk or toggle mode and keep your hands on the work.',
+    note: 'Hotkey · overlay · auto-paste',
   },
   {
-    title: 'Transcribe anything',
-    body: 'Batch queues for files, mic recordings, and links — with per-item retry, progress that survives tab switches, and exportable history.',
+    number: '02',
+    title: 'Bring any audio workflow',
+    body: 'Transcribe files, record from your microphone, or add links. Queue a batch, follow its progress, and retry one item without starting over.',
+    note: 'Files · microphone · links',
   },
   {
-    title: 'Label every speaker',
-    body: 'Opt-in on-device diarization gives meeting recordings Speaker 1: / Speaker 2: lines. No audio uploaded, ever.',
+    number: '03',
+    title: 'Keep a clear record',
+    body: 'Save transcripts in your history, export them when you need to, and add optional speaker labels to meeting recordings on your own machine.',
+    note: 'History · export · speaker labels',
   },
 ];
 ---
-<div class="grid gap-4 sm:grid-cols-3">
-  {features.map((feature) => (
-    <Card>
-      <h2 class="font-semibold">{feature.title}</h2>
-      <p class="mt-2 text-sm text-zinc-400">{feature.body}</p>
-    </Card>
-  ))}
-</div>
+<section aria-labelledby="features-title">
+  <div class="section-heading">
+    <div>
+      <p class="page-kicker">Made for the way audio happens</p>
+      <h2 id="features-title">One simple tool. More ways to get words down.</h2>
+    </div>
+    <p>Quick dictation for the moment, or a full transcript for the recording you need to revisit.</p>
+  </div>
+  <div class="feature-grid">
+    {features.map((feature) => (
+      <Card class="feature-card">
+        <span class="feature-index">{feature.number}</span>
+        <h3>{feature.title}</h3>
+        <p>{feature.body}</p>
+        <span class="feature-note">{feature.note}</span>
+      </Card>
+    ))}
+  </div>
+</section>

@@ -1,14 +1,26 @@
 ---
 import Button from '../ui/Button.astro';
+import TranscriptionStory from './TranscriptionStory.astro';
 ---
-<div class="flex flex-col gap-4">
-  <h1 class="text-4xl font-bold tracking-tight">Your mic, your machine, your words.</h1>
-  <p class="max-w-2xl text-lg text-zinc-400">
-    Hold a hotkey, speak, release — your words land wherever the cursor is.
-    OffRecord runs Whisper on your own PC, so dictation works offline and audio never leaves the device.
-  </p>
-  <div class="flex gap-3">
-    <Button href="/download">Download for Windows</Button>
-    <Button href="/docs" variant="outline">Read the docs</Button>
+<section class="hero-section" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <p class="hero-kicker"><span class="kicker-dot" aria-hidden="true"></span> Voice input, kept private</p>
+    <h1 id="hero-title" class="hero-title">Let your <em>voice</em> do the typing.</h1>
+    <p class="hero-description">
+      Speak naturally. OffRecord turns your words into text wherever the cursor is, with transcription that can stay entirely on your Windows PC.
+    </p>
+    <div class="hero-actions">
+      <Button href="/download">
+        Get OffRecord
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10h11m-4.5-4.5 4.5 4.5-4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </Button>
+      <Button href="#how-it-works" variant="outline">See how it works</Button>
+    </div>
+    <ul class="hero-facts" aria-label="At a glance">
+      <li><span class="fact-check" aria-hidden="true">✓</span> Windows 10 and 11</li>
+      <li><span class="fact-check" aria-hidden="true">✓</span> Works offline with local models</li>
+      <li><span class="fact-check" aria-hidden="true">✓</span> No account</li>
+    </ul>
   </div>
-</div>
+  <TranscriptionStory />
+</section>

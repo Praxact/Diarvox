@@ -2,14 +2,13 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PolicySections from '../components/privacy/PolicySections.astro';
 ---
-<BaseLayout title="Privacy" description="What OffRecord records, where it goes, and how to verify.">
-  <div class="flex flex-col gap-6">
-    <h1 class="text-3xl font-bold tracking-tight">Privacy</h1>
-    <p class="max-w-2xl text-zinc-400">
-      Dictation audio is captured, transcribed, and pasted locally.
-      Nothing is uploaded unless you explicitly pick a cloud provider and supply its key.
-      No account, no telemetry.
-    </p>
+<BaseLayout title="Privacy" description="Understand local transcription, optional cloud requests, and how to keep audio on your device.">
+  <div class="page-stack">
+    <header class="page-intro">
+      <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Know where your audio goes</p>
+      <h1>Privacy, by choice.</h1>
+      <p>Run speech models on your own PC, or connect a cloud provider with your own API key. OffRecord puts that decision in your hands.</p>
+    </header>
     <PolicySections />
   </div>
 </BaseLayout>
