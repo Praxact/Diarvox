@@ -4,6 +4,8 @@ src-tauri/target/
 node_modules/
 dist/
 .astro/
+# Staged release installer for the website (copied from the NSIS bundle output)
+website/public/downloads/
 # Local env files (may contain API keys — never commit)
 *.local
 .env

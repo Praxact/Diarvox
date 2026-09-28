@@ -1,6 +1,7 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { render } from 'astro:content';
+import '../../styles/prose-docs.css';
 
 interface Props {
   entries: CollectionEntry<'changelog'>[];
@@ -25,16 +26,3 @@ const sorted = [...entries].sort((a, b) => b.data.version.localeCompare(a.data.v
     );
   })}
 </div>
-<style>
-  .prose-docs :global(p + p) {
-    margin-top: 0.75rem;
-  }
-  .prose-docs :global(ul) {
-    margin-top: 0.75rem;
-    list-style: disc;
-    padding-left: 1.25rem;
-  }
-  .prose-docs :global(li + li) {
-    margin-top: 0.25rem;
-  }
-</style>

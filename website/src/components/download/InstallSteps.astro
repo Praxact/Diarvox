@@ -1,0 +1,18 @@
+---
+import Card from '../ui/Card.astro';
+
+const steps = [
+  'Run the installer — per-user, no admin rights needed.',
+  'Grant microphone access when Windows asks on first run.',
+  'Hold the hotkey, speak, release — text lands at the cursor.',
+  'Open Models in the app to download transcription voices; only the base model ships with the installer.',
+];
+---
+<Card>
+  <h2 class="font-semibold">Install in a minute</h2>
+  <ol class="mt-3 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-zinc-300">
+    {steps.map((step) => (
+      <li>{step}</li>
+    ))}
+  </ol>
+</Card>
