@@ -3,8 +3,8 @@
 # Run after `cargo build --release --manifest-path src-tauri/Cargo.toml`. See BUILD_WHISPER_CLI.md for details.
 $ErrorActionPreference = "Stop"
 
-# Resolve repo root = this script's directory (the script lives in the repo root).
-$repo = $PSScriptRoot
+# Resolve repo root = parent of this script's directory (scripts/ lives in the repo root).
+$repo = Split-Path -Parent $PSScriptRoot
 # Runtime binaries are vendored in-repo (built once per BUILD_WHISPER_CLI.md
 # from C:/whisper-vulkan-test; the repo copy is the canonical one).
 $src = "$repo/vendor/whisper"

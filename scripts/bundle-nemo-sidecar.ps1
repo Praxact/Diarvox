@@ -11,8 +11,8 @@
 # and vendor/nemo/ in separate dirs, and each exe loads its own siblings.
 $ErrorActionPreference = "Stop"
 
-# Resolve repo root = this script's directory (the script lives in the repo root).
-$repo = $PSScriptRoot
+# Resolve repo root = parent of this script's directory (scripts/ lives in the repo root).
+$repo = Split-Path -Parent $PSScriptRoot
 # Runtime binary is vendored in-repo (source-built per the speaker
 # diarization plan, Phase 1; the repo copy is the canonical one).
 $src = "$repo/vendor/nemo"
