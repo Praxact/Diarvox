@@ -1,0 +1,18 @@
+---
+interface Props {
+  class?: string;
+  maxHeight?: string;
+  label?: string;
+}
+
+const { class: className, maxHeight = '38rem', label } = Astro.props;
+---
+<div
+  class:list={['scroll-area', className]}
+  style={`--scroll-area-max: ${maxHeight}`}
+  role="region"
+  aria-label={label}
+  tabindex="0"
+>
+  <slot />
+</div>

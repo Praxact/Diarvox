@@ -1,10 +1,14 @@
 ---
+import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Hero from '../components/home/Hero.astro';
 import FeatureGrid from '../components/home/FeatureGrid.astro';
+import GuideList from '../components/home/GuideList.astro';
 import PrivacyTeaser from '../components/home/PrivacyTeaser.astro';
+
+const guides = await getCollection('docs');
 ---
-<BaseLayout title="OffRecord: voice dictation that stays on your PC" description="Speak and the words land wherever your cursor is. Voice dictation and audio transcription for Windows, with local models that keep your audio on your own PC.">
+<BaseLayout title="OffRecord: voice dictation for Windows" description="Voice dictation and audio transcription for Windows. OffRecord uses local Whisper, so dictation and file transcription work offline after a model is installed.">
   <div class="home-flow">
     <Hero />
     <div class="capability-ribbon" aria-label="Audio workflows">
@@ -27,6 +31,16 @@ import PrivacyTeaser from '../components/home/PrivacyTeaser.astro';
       </span>
     </div>
     <FeatureGrid />
+    <section aria-labelledby="guides-title">
+      <div class="section-heading">
+        <div>
+          <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Guides and answers</p>
+          <h2 id="guides-title">Set it up your way.</h2>
+        </div>
+        <p>Short answers to the things people ask most.</p>
+      </div>
+      <GuideList entries={guides} />
+    </section>
     <PrivacyTeaser />
   </div>
 </BaseLayout>
