@@ -1,5 +1,6 @@
 ---
 import '../index.css';
+import ThemeToggle from '../components/ui/ThemeToggle.astro';
 import { installerUrl } from '../site';
 
 interface Props {
@@ -13,7 +14,7 @@ const {
 } = Astro.props;
 
 const nav = [
-  { href: '/', label: 'Overview' },
+  { href: '/', label: 'Home' },
   { href: '/changelog', label: 'Changelog' },
 ];
 
@@ -28,7 +29,25 @@ const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
     <link rel="apple-touch-icon" href="/offrecord.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#131313" />
+    <meta name="theme-color" content="#0b0e0b" />
+    <script is:inline>
+      // Runs before paint so a stored light theme never flashes dark.
+      (function () {
+        var THEMES = { dark: '#0b0e0b', light: '#ffffff' };
+        function apply(dark) {
+          document.documentElement.classList.toggle('dark', dark);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? THEMES.dark : THEMES.light);
+        }
+        window.__applyOffRecordTheme = apply;
+        try {
+          var stored = localStorage.getItem('theme');
+          apply(stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+        } catch (e) {
+          /* keep the markup default */
+        }
+      })();
+    </script>
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -52,15 +71,7 @@ const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
               </li>
             ))}
           </ul>
-          <a href={installerUrl} class="nav-download" download aria-label="Download OffRecord for Windows">
-            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-              <rect x="1" y="1" width="6" height="6" rx="1.1" />
-              <rect x="9" y="1" width="6" height="6" rx="1.1" />
-              <rect x="1" y="9" width="6" height="6" rx="1.1" />
-              <rect x="9" y="9" width="6" height="6" rx="1.1" />
-            </svg>
-            <span class="nav-download-label">Download OffRecord</span>
-          </a>
+          <ThemeToggle />
         </nav>
       </div>
     </header>

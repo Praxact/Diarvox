@@ -1,0 +1,49 @@
+---
+---
+<button class="theme-toggle" type="button" aria-label="Switch to light theme">
+  <svg class="theme-icon theme-icon-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <circle cx="10" cy="10" r="3.6" stroke="currentColor" stroke-width="1.5" />
+    <path
+      d="M10 1.8v2.1M10 16.1v2.1M18.2 10h-2.1M3.9 10H1.8M15.8 4.2l-1.5 1.5M5.7 14.3l-1.5 1.5M15.8 15.8l-1.5-1.5M5.7 5.7 4.2 4.2"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+    />
+  </svg>
+  <svg class="theme-icon theme-icon-moon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+    <path
+      d="M16.5 12.4A7 7 0 0 1 7.6 3.5a7 7 0 1 0 8.9 8.9Z"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linejoin="round"
+    />
+  </svg>
+</button>
+
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>('.theme-toggle');
+  const apply = (
+    window as Window & { __applyOffRecordTheme?: (dark: boolean) => void }
+  ).__applyOffRecordTheme;
+
+  const label = (dark: boolean) =>
+    dark ? 'Switch to dark theme' : 'Switch to light theme';
+
+  if (toggle) {
+    const isDark = () => document.documentElement.classList.contains('dark');
+    // The head script may have applied a stored or system theme before paint,
+    // so the label has to be corrected on load, not only after a click.
+    toggle.setAttribute('aria-label', label(isDark()));
+    toggle.addEventListener('click', () => {
+      const dark = !isDark();
+      try {
+        localStorage.setItem('theme', dark ? 'dark' : 'light');
+      } catch {
+        // Storage can be blocked; the theme still switches for this page view.
+      }
+      if (apply) apply(dark);
+      else document.documentElement.classList.toggle('dark', dark);
+      toggle.setAttribute('aria-label', label(dark));
+    });
+  }
+</script>

@@ -33,16 +33,6 @@ const guides = await getCollection('docs');
     </div>
     <FeatureGrid />
     <PrivacyTeaser />
-    <section aria-labelledby="guides-title">
-      <div class="section-heading">
-        <div>
-          <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Setup guides</p>
-          <h2 id="guides-title">Need help getting started?</h2>
-        </div>
-        <p>Find answers about hotkeys, models, and audio transcription.</p>
-      </div>
-      <GuideList entries={guides} />
-    </section>
     <section aria-labelledby="privacy-detail-title">
       <div class="section-heading">
         <div>
@@ -52,6 +42,16 @@ const guides = await getCollection('docs');
         <p>Here is exactly what runs where.</p>
       </div>
       <PolicySections />
+    </section>
+    <section aria-labelledby="guides-title">
+      <div class="section-heading">
+        <div>
+          <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Setup guides</p>
+          <h2 id="guides-title">Need help getting started?</h2>
+        </div>
+        <p>Find answers about hotkeys, models, and audio transcription.</p>
+      </div>
+      <GuideList entries={guides} />
     </section>
   </div>
 </BaseLayout>

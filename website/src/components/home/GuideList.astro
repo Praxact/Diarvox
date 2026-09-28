@@ -1,7 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { render } from 'astro:content';
-import ScrollArea from '../ui/scroll-area.astro';
 import '../../styles/prose-docs.css';
 
 interface Props {
@@ -11,18 +10,16 @@ interface Props {
 const { entries } = Astro.props;
 const sorted = [...entries].sort((a, b) => a.data.order - b.data.order);
 ---
-<ScrollArea class="docs-scroll" label="Guides and answers" maxHeight="40rem">
-  <div class="docs-list">
-    {sorted.map(async (entry, index) => {
-      const { Content } = await render(entry);
-      return (
-        <details class="docs-entry" id={entry.id.replace(/\.md$/, '')} open={index === 0}>
-          <summary>{entry.data.title}</summary>
-          <div class="docs-entry-content prose-docs">
-            <Content />
-          </div>
-        </details>
-      );
-    })}
-  </div>
-</ScrollArea>
+<div class="docs-list">
+  {sorted.map(async (entry, index) => {
+    const { Content } = await render(entry);
+    return (
+      <details class="docs-entry" id={entry.id.replace(/\.md$/, '')} open={index === 0}>
+        <summary>{entry.data.title}</summary>
+        <div class="docs-entry-content prose-docs">
+          <Content />
+        </div>
+      </details>
+    );
+  })}
+</div>
