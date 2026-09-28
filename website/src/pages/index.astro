@@ -1,0 +1,13 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Hero from '../components/home/Hero.astro';
+import FeatureGrid from '../components/home/FeatureGrid.astro';
+import PrivacyTeaser from '../components/home/PrivacyTeaser.astro';
+---
+<BaseLayout title="Private on-device voice dictation">
+  <div class="flex flex-col gap-8">
+    <Hero />
+    <FeatureGrid />
+    <PrivacyTeaser />
+  </div>
+</BaseLayout>

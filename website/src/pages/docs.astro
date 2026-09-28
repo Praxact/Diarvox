@@ -1,0 +1,13 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import FaqList from '../components/docs/FaqList.astro';
+
+const entries = await getCollection('docs');
+---
+<BaseLayout title="Docs" description="OffRecord docs and FAQ.">
+  <div class="flex flex-col gap-8">
+    <h1 class="text-3xl font-bold tracking-tight">Docs</h1>
+    <FaqList entries={entries} />
+  </div>
+</BaseLayout>

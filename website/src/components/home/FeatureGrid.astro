@@ -1,0 +1,26 @@
+---
+import Card from '../ui/Card.astro';
+
+const features = [
+  {
+    title: 'Dictate anywhere',
+    body: 'Global hotkey with hold-to-talk and toggle modes, clipboard restore, and auto-paste at the cursor. Live overlay, tray status, launch at startup.',
+  },
+  {
+    title: 'Transcribe anything',
+    body: 'Batch queues for files, mic recordings, and links — with per-item retry, progress that survives tab switches, and exportable history.',
+  },
+  {
+    title: 'Label every speaker',
+    body: 'Opt-in on-device diarization gives meeting recordings Speaker 1: / Speaker 2: lines. No audio uploaded, ever.',
+  },
+];
+---
+<div class="grid gap-4 sm:grid-cols-3">
+  {features.map((feature) => (
+    <Card>
+      <h2 class="font-semibold">{feature.title}</h2>
+      <p class="mt-2 text-sm text-zinc-400">{feature.body}</p>
+    </Card>
+  ))}
+</div>

@@ -1,0 +1,58 @@
+---
+import '../index.css';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = 'OffRecord — private, on-device voice dictation for Windows.' } = Astro.props;
+
+const nav = [
+  { href: '/', label: 'Home' },
+  { href: '/download', label: 'Download' },
+  { href: '/docs', label: 'Docs' },
+  { href: '/changelog', label: 'Changelog' },
+  { href: '/privacy', label: 'Privacy' },
+];
+
+const current = Astro.url.pathname;
+---
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <title>{title} — OffRecord</title>
+  </head>
+  <body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased">
+    <header class="border-b border-zinc-800">
+      <nav class="mx-auto flex max-w-4xl items-center justify-between px-4 py-4">
+        <a href="/" class="text-lg font-semibold tracking-tight">OffRecord</a>
+        <ul class="flex gap-5 text-sm text-zinc-400">
+          {nav.map((item) => (
+            <li>
+              <a
+                href={item.href}
+                aria-current={current === item.href ? 'page' : undefined}
+                class="transition-colors hover:text-zinc-100 aria-[current=page]:text-zinc-100"
+              >
+                {item.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </header>
+    <main class="mx-auto max-w-4xl px-4 py-12">
+      <slot />
+    </main>
+    <footer class="border-t border-zinc-800">
+      <div class="mx-auto flex max-w-4xl items-center justify-between px-4 py-6 text-sm text-zinc-500">
+        <span>OffRecord — your mic, your machine, your words.</span>
+        <a href="/privacy" class="hover:text-zinc-300">Privacy</a>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,26 @@
+---
+import Card from '../ui/Card.astro';
+
+const sections = [
+  {
+    title: 'What runs locally',
+    body: 'Everything by default: hotkey capture, Whisper transcription, speaker diarization, transcript cleanup, and history storage all run on your PC. The app works fully offline once models are downloaded.',
+  },
+  {
+    title: 'What leaves your machine',
+    body: 'Nothing — unless you explicitly choose a cloud provider and enter your own API key. Each cloud request sends only the audio being transcribed, to the provider you picked, under your key.',
+  },
+  {
+    title: 'How to verify',
+    body: 'Enable the local-only lockdown flag to disable every cloud code path. Unplug the network and dictate: local models keep working. No account exists to delete because no account is ever created, and there is no telemetry to opt out of.',
+  },
+];
+---
+<div class="flex flex-col gap-4">
+  {sections.map((section) => (
+    <Card>
+      <h2 class="font-semibold">{section.title}</h2>
+      <p class="mt-2 text-sm leading-relaxed text-zinc-300">{section.body}</p>
+    </Card>
+  ))}
+</div>

@@ -1,0 +1,40 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { render } from 'astro:content';
+
+interface Props {
+  entries: CollectionEntry<'changelog'>[];
+}
+
+const { entries } = Astro.props;
+const sorted = [...entries].sort((a, b) => b.data.version.localeCompare(a.data.version, undefined, { numeric: true }));
+---
+<div class="flex flex-col gap-8">
+  {sorted.map(async (entry) => {
+    const { Content } = await render(entry);
+    return (
+      <article>
+        <div class="flex items-baseline gap-3">
+          <h2 class="text-xl font-semibold">v{entry.data.version}</h2>
+          <time class="text-sm text-zinc-500">{entry.data.date}</time>
+        </div>
+        <div class="prose-docs mt-3 text-sm leading-relaxed text-zinc-300">
+          <Content />
+        </div>
+      </article>
+    );
+  })}
+</div>
+<style>
+  .prose-docs :global(p + p) {
+    margin-top: 0.75rem;
+  }
+  .prose-docs :global(ul) {
+    margin-top: 0.75rem;
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  .prose-docs :global(li + li) {
+    margin-top: 0.25rem;
+  }
+</style>
