@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState } from 'react'
-import { Check, Copy, FileAudio, FolderOpen, RotateCcw, Trash2, Upload, X } from 'lucide-react'
+import { FileAudio, FolderOpen, RotateCcw, Trash2, Upload, X } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dropzone } from '@/components/ui/dropzone'
@@ -10,9 +11,9 @@ import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
-import { SpeakerTranscript } from '@/components/shared/speaker-transcript'
 import { TooltipTip } from '@/components/ui/tooltip'
-import { copyText, diarizationModelStatus, isTauri } from '@/lib/tauri'
+import { TranscriptionResultCard } from './transcription-result'
+import { diarizationModelStatus, isTauri } from '@/lib/tauri'
 import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
 import { cn } from '@/lib/utils'
 import {
@@ -25,54 +26,32 @@ import {
 
 function FileQueueStatus({ item }: { item: QueueItem }) {
   return (
-    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-      {item.status === 'queued' && 'Queued'}
-      {item.status === 'transcribing' &&
-        (item.labeling
-          ? 'Labeling speakers…'
-          : item.chunks > 0
-            ? `Chunk ${item.chunk} of ${item.chunks}`
-            : 'Starting…')}
-      {item.status === 'done' &&
-        item.result &&
-        `${item.result.audio_secs.toFixed(1)}s · ${item.result.chars} chars`}
-      {item.status === 'error' && 'Failed'}
-    </span>
+    <>
+      {item.status === 'queued' && <Badge variant="secondary">Queued</Badge>}
+      {item.status === 'transcribing' && <Badge variant="default">Active</Badge>}
+      {item.status === 'done' && <Badge variant="outline">Done</Badge>}
+      {item.status === 'error' && <Badge variant="destructive">Failed</Badge>}
+    </>
   )
 }
 
 function FileQueueActions({
   item,
-  copiedId,
   activeId,
   busy,
-  onCopy,
   onRemove,
   onRetry,
   onRetryLabels,
 }: {
   item: QueueItem
-  copiedId: string | null
   activeId: string | null
   busy: boolean
-  onCopy: (item: QueueItem) => void
   onRemove: (id: string) => void
   onRetry: (id: string) => void
   onRetryLabels: (id: string) => void
 }) {
   return (
     <>
-      {item.status === 'done' && item.result && (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="shrink-0"
-          aria-label={`Copy transcript for ${item.name}`}
-          onClick={() => void onCopy(item)}
-        >
-          {copiedId === item.id ? <Check /> : <Copy />}
-        </Button>
-      )}
       {item.status === 'error' && !item.result && (
         <Button
           variant="outline"
@@ -117,23 +96,21 @@ function FileQueueBody({ item }: { item: QueueItem }) {
   return (
     <>
       {item.status === 'transcribing' && !item.labeling && (
-        <Progress
-          value={item.chunks > 0 ? Math.round((item.chunk / item.chunks) * 100) : 0}
-          aria-label={`Transcription progress for ${item.name}`}
-        />
+        <>
+          <Progress
+            value={item.chunks > 0 ? Math.round((item.chunk / item.chunks) * 100) : 0}
+            aria-label={`Transcription progress for ${item.name}`}
+          />
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {item.chunks > 0 ? `Chunk ${item.chunk} of ${item.chunks}` : 'Starting…'}
+          </p>
+        </>
       )}
       {item.status === 'transcribing' && item.labeling && (
         <p className="text-xs text-muted-foreground">Labeling speakers…</p>
       )}
       {item.status === 'done' && item.result && (
-        <ScrollArea viewportClassName="max-h-48">
-          <SpeakerTranscript
-            transcript={
-              item.result.transcript.length > 0 ? item.result.transcript : 'No speech detected.'
-            }
-            className="pr-4 text-sm whitespace-pre-wrap"
-          />
-        </ScrollArea>
+        <TranscriptionResultCard result={item.result} />
       )}
       {item.status === 'done' && item.result?.label_error && (
         <p className="text-sm text-amber-600 dark:text-amber-400">
@@ -149,22 +126,18 @@ function FileQueueBody({ item }: { item: QueueItem }) {
 
 function FileQueueRow({
   item,
-  copiedId,
   activeId,
   busy,
   labelsReady,
-  onCopy,
   onRemove,
   onRetry,
   onRetryLabels,
   onItemLabels,
 }: {
   item: QueueItem
-  copiedId: string | null
   activeId: string | null
   busy: boolean
   labelsReady: boolean
-  onCopy: (item: QueueItem) => void
   onRemove: (id: string) => void
   onRetry: (id: string) => void
   onRetryLabels: (id: string) => void
@@ -188,10 +161,8 @@ function FileQueueRow({
         )}
         <FileQueueActions
           item={item}
-          copiedId={copiedId}
           activeId={activeId}
           busy={busy}
-          onCopy={onCopy}
           onRemove={onRemove}
           onRetry={onRetry}
           onRetryLabels={onRetryLabels}
@@ -214,7 +185,6 @@ export function UploadAudio({ className }: { className?: string }) {
     completedCount,
     busy,
   } = queue
-  const [copiedId, setCopiedId] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const [labelsReady, setLabelsReady] = useState(false)
 
@@ -257,15 +227,6 @@ export function UploadAudio({ className }: { className?: string }) {
       }),
     )
   })
-
-  const handleCopy = async (item: QueueItem) => {
-    if (!item.result || item.result.transcript.length === 0) return
-    await copyText(item.result.transcript)
-    setCopiedId(item.id)
-    window.setTimeout(() => {
-      setCopiedId((current) => (current === item.id ? null : current))
-    }, 1500)
-  }
 
   return (
     <Card className={cn(className)}>
@@ -348,11 +309,9 @@ export function UploadAudio({ className }: { className?: string }) {
                 <FileQueueRow
                   key={item.id}
                   item={item}
-                  copiedId={copiedId}
                   activeId={activeId}
                   busy={busy}
                   labelsReady={labelsReady}
-                  onCopy={handleCopy}
                   onRemove={queue.remove}
                   onRetry={(id) => void queue.retry(id)}
                   onRetryLabels={(id) => void queue.retryLabels(id)}

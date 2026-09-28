@@ -42,7 +42,7 @@ export function TranscriptionResultCard({
         )}
       </div>
       <span className="text-xs tabular-nums text-muted-foreground">
-        {result.audio_secs.toFixed(1)}s transcribe
+        {result.audio_secs.toFixed(1)}s · {result.chars} chars
       </span>
     </div>
   )
