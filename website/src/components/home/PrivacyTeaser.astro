@@ -1,30 +1,16 @@
 ---
-import Button from '../ui/Button.astro';
 ---
-<>
-  <section class="privacy-panel" aria-labelledby="privacy-title">
-    <div class="privacy-copy">
-      <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Private by default</p>
-      <h2 id="privacy-title">Keep transcription on your PC.</h2>
-      <p>
-        OffRecord uses local Whisper for dictation and file transcription. Install a model once,
-        then use both offline.
-      </p>
-      <Button href="/privacy" variant="outline">See how privacy works</Button>
-    </div>
-    <div class="privacy-stamp" aria-label="Your choice, your machine">
-      <strong>Local only.</strong>
-      <span>Cloud transcription is not available in OffRecord 0.1.0.</span>
-    </div>
-  </section>
-  <section class="closing-panel" aria-labelledby="closing-title">
-    <div class="closing-copy">
-      <h2 id="closing-title">Say it once. Keep moving.</h2>
-      <p>Windows 10 or 11, 64-bit. No account.</p>
-    </div>
-    <Button href="/download">
-      Download for Windows
-      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10h11m-4.5-4.5 4.5 4.5-4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-    </Button>
-  </section>
-</>
+<section class="privacy-panel" aria-labelledby="privacy-title">
+  <div class="privacy-copy">
+    <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Private by default</p>
+    <h2 id="privacy-title">Keep transcription on your PC.</h2>
+    <p>
+      OffRecord uses local Whisper for dictation and file transcription. Install a model once,
+      then use both offline.
+    </p>
+  </div>
+  <div class="privacy-stamp" aria-label="Your choice, your machine">
+    <strong>Local only.</strong>
+    <span>Cloud transcription is not available in OffRecord 0.1.0.</span>
+  </div>
+</section>

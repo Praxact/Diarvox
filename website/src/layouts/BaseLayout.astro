@@ -1,5 +1,6 @@
 ---
 import '../index.css';
+import { installerUrl } from '../site';
 
 interface Props {
   title: string;
@@ -51,7 +52,7 @@ const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
               </li>
             ))}
           </ul>
-          <a href="/download" class="nav-download" aria-label="Download OffRecord for Windows">
+          <a href={installerUrl} class="nav-download" download aria-label="Download OffRecord for Windows">
             <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <rect x="1" y="1" width="6" height="6" rx="1.1" />
               <rect x="9" y="1" width="6" height="6" rx="1.1" />
@@ -71,8 +72,7 @@ const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
         <div><a class="footer-brand" href="/">OffRecord</a><span class="footer-tagline">Your voice, kept close.</span></div>
         <nav class="footer-links" aria-label="Footer navigation">
           <a href="/changelog">Changelog</a>
-          <a href="/privacy">Privacy</a>
-          <a href="/download">Download</a>
+          <a href={installerUrl} download>Download</a>
         </nav>
       </div>
     </footer>

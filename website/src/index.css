@@ -806,8 +806,7 @@
 }
 
 .section-heading h2,
-.privacy-copy h2,
-.closing-copy h2 {
+.privacy-copy h2 {
   max-width: 14ch;
   margin: 0.85rem 0 0;
   font-size: clamp(2.3rem, 4.4vw, 4rem);
@@ -932,27 +931,7 @@
   line-height: 1.6;
 }
 
-.closing-panel {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2rem;
-  border-top: 1px solid var(--line);
-  padding-top: 2.5rem;
-}
-
-.closing-copy h2 {
-  max-width: 16ch;
-  font-size: clamp(1.9rem, 3.4vw, 3rem);
-}
-
-.closing-copy p {
-  margin: 0.8rem 0 0;
-  color: var(--quiet);
-  font-size: 0.88rem;
-}
-
-/* Page shell (shared by download, privacy, changelog) */
+/* Page shell (shared by privacy and changelog) */
 
 .page-stack {
   display: flex;
@@ -985,137 +964,11 @@
   line-height: 1.75;
 }
 
-/* Download: installer card */
-
-.download-card {
-  position: relative;
-  display: grid;
-  overflow: hidden;
-  align-items: center;
-  grid-template-columns: 1fr auto;
-  gap: 2rem;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 1.1rem;
-  background: linear-gradient(120deg, #292929, #191919 68%);
-  padding: clamp(1.5rem, 4vw, 3rem);
-}
-
-.download-card::after {
-  position: absolute;
-  top: -9rem;
-  right: -5rem;
-  width: 22rem;
-  height: 22rem;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 4%);
-  content: "";
-  filter: blur(2rem);
-  pointer-events: none;
-}
-
-.download-version {
-  display: inline-flex;
-  margin-left: 0.55rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  padding: 0.32rem 0.55rem;
-  color: #c4c4c4;
-  font-size: 0.67rem;
-  vertical-align: 0.16rem;
-}
-
-.download-card h2 {
-  margin: 0.8rem 0 0;
-  font-size: clamp(1.4rem, 2.8vw, 2rem);
-  font-weight: 550;
-  letter-spacing: -0.055em;
-}
-
-.download-card p {
-  max-width: 34rem;
-  margin: 0.65rem 0 0;
-  color: var(--quiet);
-  font-size: 0.84rem;
-  line-height: 1.65;
-}
-
-.download-card .ui-button {
-  position: relative;
-  z-index: 1;
-  min-height: 3.15rem;
-  white-space: nowrap;
-}
-
-.checksum-block {
-  margin-top: 1.4rem;
-}
-
-.checksum-label {
-  display: block;
-  margin-bottom: 0.4rem;
-  color: #8a8a8a;
-  font-size: 0.64rem;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.checksum-value {
-  display: block;
-  overflow-wrap: anywhere;
-  color: #b0b0b0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.67rem;
-  line-height: 1.65;
-}
-
-/* Download: install steps */
-
-.install-card {
-  padding: clamp(1.4rem, 3vw, 2.25rem);
-}
-
-.install-card h2,
 .policy-card h2 {
   margin: 0;
   font-size: 1.1rem;
   font-weight: 580;
   letter-spacing: -0.04em;
-}
-
-.install-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.3rem 2rem;
-  margin: 1.6rem 0 0;
-  padding: 0;
-  counter-reset: install;
-  list-style: none;
-}
-
-.install-list li {
-  position: relative;
-  min-height: 3rem;
-  padding-left: 2.5rem;
-  color: #b0b0b0;
-  counter-increment: install;
-  font-size: 0.81rem;
-  line-height: 1.7;
-}
-
-.install-list li::before {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: grid;
-  width: 1.7rem;
-  height: 1.7rem;
-  place-items: center;
-  border: 1px solid rgb(255 255 255 / 20%);
-  border-radius: 50%;
-  color: var(--signal);
-  content: counter(install, decimal-leading-zero);
-  font-size: 0.58rem;
-  font-weight: 650;
 }
 
 /* Privacy: policy grid and verification note */
@@ -1426,11 +1279,6 @@
   .ribbon-intro {
     flex-basis: 100%;
   }
-
-  .closing-panel {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }
 
 @media (max-width: 520px) {
@@ -1537,20 +1385,6 @@
 
   .feature-card h3 {
     margin-top: 1.7rem;
-  }
-
-  .download-card {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.4rem;
-  }
-
-  .download-card .ui-button {
-    justify-self: start;
-  }
-
-  .install-list {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
   }
 
   .changelog-entry {

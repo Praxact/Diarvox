@@ -1,6 +1,7 @@
 ---
 import Button from '../ui/Button.astro';
 import TranscriptionStory from './TranscriptionStory.astro';
+import { installerUrl } from '../../site';
 ---
 <section class="hero-section" aria-labelledby="hero-title">
   <div class="hero-copy">
@@ -11,7 +12,7 @@ import TranscriptionStory from './TranscriptionStory.astro';
       never leaves your PC.
     </p>
     <div class="hero-actions">
-      <Button href="/download">
+      <Button href={installerUrl} download>
         Get OffRecord
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4.5 10h11m-4.5-4.5 4.5 4.5-4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </Button>

@@ -5,6 +5,7 @@ import Hero from '../components/home/Hero.astro';
 import FeatureGrid from '../components/home/FeatureGrid.astro';
 import GuideList from '../components/home/GuideList.astro';
 import PrivacyTeaser from '../components/home/PrivacyTeaser.astro';
+import PolicySections from '../components/home/PolicySections.astro';
 
 const guides = await getCollection('docs');
 ---
@@ -31,16 +32,26 @@ const guides = await getCollection('docs');
       </span>
     </div>
     <FeatureGrid />
+    <PrivacyTeaser />
     <section aria-labelledby="guides-title">
       <div class="section-heading">
         <div>
-          <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Guides and answers</p>
-          <h2 id="guides-title">Set it up your way.</h2>
+          <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Setup guides</p>
+          <h2 id="guides-title">Need help getting started?</h2>
         </div>
-        <p>Short answers to the things people ask most.</p>
+        <p>Find answers about hotkeys, models, and audio transcription.</p>
       </div>
       <GuideList entries={guides} />
     </section>
-    <PrivacyTeaser />
+    <section aria-labelledby="privacy-detail-title">
+      <div class="section-heading">
+        <div>
+          <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Know where your audio goes</p>
+          <h2 id="privacy-detail-title">Nothing leaves your machine.</h2>
+        </div>
+        <p>Here is exactly what runs where.</p>
+      </div>
+      <PolicySections />
+    </section>
   </div>
 </BaseLayout>
