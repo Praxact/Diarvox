@@ -9,13 +9,57 @@ interface Props {
 
 const { entries } = Astro.props;
 const sorted = [...entries].sort((a, b) => a.data.order - b.data.order);
+
+const guideDetails: Record<string, { category: string; summary: string }> = {
+  requirements: {
+    category: 'First steps',
+    summary: 'Windows setup, microphone access, and installation details.',
+  },
+  'hotkey-basics': {
+    category: 'Dictation',
+    summary: 'Hold to talk, toggle mode, and clipboard behavior.',
+  },
+  'models-offline': {
+    category: 'Models',
+    summary: 'Choose a local model and work offline after setup.',
+  },
+  'cloud-lockdown': {
+    category: 'Audio privacy',
+    summary: 'How OffRecord handles audio and local transcription.',
+  },
+  workspace: {
+    category: 'Workspace',
+    summary: 'Transcribe files, mic recordings, and audio links.',
+  },
+  'speaker-labels': {
+    category: 'Workspace',
+    summary: 'Add speaker labels to recordings on your PC.',
+  },
+  troubleshooting: {
+    category: 'Troubleshooting',
+    summary: 'Fix common hotkey, microphone, model, and import issues.',
+  },
+};
 ---
 <div class="docs-list">
   {sorted.map(async (entry, index) => {
+    const id = entry.id.replace(/\.md$/, '');
+    const guide = guideDetails[id] ?? {
+      category: 'Guide',
+      summary: 'Open this guide for practical setup and usage details.',
+    };
     const { Content } = await render(entry);
+
     return (
-      <details class="docs-entry" id={entry.id.replace(/\.md$/, '')} open={index === 0}>
-        <summary>{entry.data.title}</summary>
+      <details class="docs-entry" id={id} open={index === 0}>
+        <summary>
+          <span class="docs-category">{guide.category}</span>
+          <span class="docs-summary">
+            <span class="docs-title">{entry.data.title}</span>
+            <span class="docs-preview">{guide.summary}</span>
+          </span>
+          <span class="docs-toggle" aria-hidden="true"></span>
+        </summary>
         <div class="docs-entry-content prose-docs">
           <Content />
         </div>

@@ -1,55 +1,235 @@
-﻿/* Home: privacy teaser panel. */
+/* Home: local privacy and on-device processing path. */
 
 .privacy-panel {
-  position: relative;
   display: grid;
-  overflow: hidden;
   align-items: center;
-  grid-template-columns: 1.1fr 0.9fr;
-  gap: clamp(2rem, 7vw, 7rem);
-  border: 1px solid rgb(var(--tint-rgb) / 13%);
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
+  gap: clamp(2.25rem, 6vw, 6rem);
+  border: 1px solid rgb(var(--tint-rgb) / 12%);
   border-radius: 1.15rem;
-  background: linear-gradient(115deg, var(--panel-c) 0%, var(--panel-b) 66%, var(--panel-c) 100%);
-  padding: clamp(1.6rem, 4vw, 3.5rem);
+  background: var(--panel-c);
+  padding: clamp(1.5rem, 4vw, 3.5rem);
+}
+
+.privacy-copy {
+  max-width: 31rem;
 }
 
 .privacy-copy h2 {
-  max-width: 11ch;
+  max-width: 10ch;
+  margin: 0.9rem 0 0;
+  font-size: clamp(2.35rem, 4.2vw, 3.75rem);
+  font-weight: 490;
+  letter-spacing: -0.075em;
+  line-height: 0.98;
 }
 
-.privacy-copy p {
-  max-width: 40rem;
-  margin: 1rem 0 0;
+.privacy-copy > p:not(.page-kicker) {
+  max-width: 38ch;
+  margin: 1.15rem 0 0;
   color: var(--text-soft);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   line-height: 1.75;
 }
 
-.privacy-copy .ui-button {
-  margin-top: 1.4rem;
+.privacy-assurance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.2rem;
+  margin: 1.65rem 0 0;
+  border-top: 1px solid rgb(var(--tint-rgb) / 12%);
+  padding: 0.9rem 0 0;
+  color: var(--text-strong);
+  font-size: 0.68rem;
+  list-style: none;
 }
 
-.privacy-stamp {
-  justify-self: end;
-  width: min(100%, 20rem);
-  border-left: 1px solid rgb(var(--tint-rgb) / 24%);
-  padding-left: clamp(1.2rem, 3vw, 2.5rem);
+.privacy-assurance li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
-.privacy-stamp strong {
-  display: block;
-  color: var(--signal);
-  font-size: clamp(2.5rem, 5vw, 4.6rem);
-  font-weight: 480;
-  letter-spacing: -0.08em;
-  line-height: 1;
+.privacy-assurance svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--highlight);
 }
 
-.privacy-stamp span {
-  display: block;
-  max-width: 19ch;
-  margin-top: 0.7rem;
+.privacy-visual {
+  display: flex;
+  min-width: 0;
+  min-height: 17rem;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid rgb(var(--tint-rgb) / 11%);
+  border-radius: 0.9rem;
+  background-color: var(--background);
+  background-image:
+    linear-gradient(rgb(var(--tint-rgb) / 3%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--tint-rgb) / 3%) 1px, transparent 1px);
+  background-position: center;
+  background-size: 2rem 2rem;
+  padding: 1rem;
+}
+
+.privacy-visual-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
   color: var(--text-soft);
-  font-size: 0.76rem;
-  line-height: 1.6;
+  font-size: 0.66rem;
+}
+
+.privacy-ready {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.38rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 0.32rem 0.55rem;
+  color: var(--text-strong);
+  font-size: 0.58rem;
+}
+
+.privacy-ready i {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 50%;
+  background: var(--highlight);
+}
+
+.privacy-route {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 1.25rem minmax(0, 1.12fr) 1.25rem minmax(0, 1fr);
+  gap: 0.3rem;
+  padding-block: 1.2rem;
+}
+
+.privacy-route-node {
+  display: flex;
+  min-width: 0;
+  min-height: 7.2rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: rgb(var(--tint-rgb) / 3%);
+  padding: 0.7rem 0.35rem;
+  text-align: center;
+}
+
+.privacy-route-node.is-local {
+  border-color: rgb(var(--tint-rgb) / 24%);
+  background: rgb(var(--tint-rgb) / 7%);
+}
+
+.privacy-node-icon {
+  display: grid;
+  width: 2.1rem;
+  height: 2.1rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--surface);
+  color: var(--text-strong);
+}
+
+.privacy-node-icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.privacy-route-node.is-local .privacy-node-icon {
+  border-color: transparent;
+  background: var(--highlight);
+  color: var(--background);
+}
+
+.privacy-node-copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.22rem;
+}
+
+.privacy-node-copy strong {
+  overflow: hidden;
+  color: var(--text-bright);
+  font-size: 0.67rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.privacy-node-copy small {
+  color: var(--quiet);
+  font-size: 0.53rem;
+  line-height: 1.35;
+}
+
+.privacy-connector {
+  position: relative;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.privacy-connector i {
+  position: absolute;
+  top: -0.14rem;
+  left: 0;
+  width: 0.28rem;
+  height: 0.28rem;
+  border-radius: 50%;
+  background: var(--highlight);
+  box-shadow: 0 0 0.7rem rgb(var(--tint-rgb) / 35%);
+  animation: privacy-signal-travel 2.8s ease-in-out infinite;
+}
+
+.privacy-connector.is-second i {
+  animation-delay: 1.4s;
+}
+
+.privacy-device-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.48rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.8rem;
+  color: var(--text-strong);
+  font-size: 0.64rem;
+}
+
+.privacy-device-mark {
+  display: grid;
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--highlight);
+}
+
+.privacy-device-mark svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.privacy-device-name {
+  margin-left: auto;
+  color: var(--quiet);
+  font-size: 0.59rem;
+}
+
+@keyframes privacy-signal-travel {
+  0%, 12% { transform: translateX(0); opacity: 0; }
+  24% { opacity: 1; }
+  82% { transform: translateX(calc(1.25rem - 0.28rem)); opacity: 1; }
+  94%, 100% { transform: translateX(calc(1.25rem - 0.28rem)); opacity: 0; }
 }

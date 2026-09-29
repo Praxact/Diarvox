@@ -96,15 +96,6 @@
 
 /* Shared utility classes */
 
-.empty-note {
-  border: 1px dashed var(--line-strong);
-  border-radius: 0.9rem;
-  padding: 2rem;
-  color: var(--quiet);
-  font-size: 0.86rem;
-  line-height: 1.7;
-}
-
 .sr-only {
   position: absolute;
   width: 1px;

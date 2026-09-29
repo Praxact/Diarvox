@@ -1,54 +1,282 @@
-﻿/* Home: policy cards and verification note. */
+/* Home: privacy details and a practical offline check. */
 
-.policy-grid {
+.policy-layout {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.9rem;
+  align-items: stretch;
+  grid-template-columns: minmax(15rem, 0.82fr) minmax(0, 1.45fr);
+  gap: clamp(1.2rem, 3vw, 2.25rem);
 }
 
-.policy-card {
-  min-height: 13rem;
-  padding: clamp(1.4rem, 2.5vw, 2rem);
+.policy-boundary {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  min-height: 20rem;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--panel-b);
+  padding: clamp(1rem, 2vw, 1.5rem);
 }
 
-.policy-card h2 {
-  margin: 0;
-  font-size: 1.1rem;
-  font-weight: 580;
-  letter-spacing: -0.04em;
+.policy-boundary::before,
+.policy-boundary::after {
+  position: absolute;
+  right: -4.5rem;
+  bottom: -5rem;
+  width: 14rem;
+  height: 14rem;
+  border: 1px solid rgb(var(--tint-rgb) / 7%);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
 }
 
-.policy-mark {
+.policy-boundary::after {
+  right: -2.75rem;
+  bottom: -3.25rem;
+  width: 10.5rem;
+  height: 10.5rem;
+}
+
+.policy-boundary-top,
+.policy-boundary-caption {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.policy-boundary-top {
+  color: var(--text-soft);
+  font-size: 0.66rem;
+}
+
+.policy-local-status {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.38rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgb(var(--tint-rgb) / 3%);
+  padding: 0.32rem 0.5rem;
+  color: var(--text-strong);
+  font-size: 0.57rem;
+}
+
+.policy-local-status i {
+  width: 0.38rem;
+  height: 0.38rem;
+  border-radius: 50%;
+  background: var(--highlight);
+}
+
+.policy-machine-art {
   display: grid;
-  width: 2rem;
-  height: 2rem;
-  margin-bottom: 2.2rem;
+  flex: 1;
+  place-items: center;
+  padding: 1.1rem 0;
+}
+
+.policy-machine-ring {
+  position: relative;
+  display: grid;
+  width: 8rem;
+  height: 8rem;
   place-items: center;
   border: 1px solid rgb(var(--tint-rgb) / 18%);
-  border-radius: 0.65rem;
-  color: var(--signal);
-  font-size: 0.75rem;
+  border-radius: 50%;
+  background: rgb(var(--tint-rgb) / 3%);
+  color: var(--highlight);
 }
 
-.policy-card p {
-  margin: 0.7rem 0 0;
+.policy-machine-ring::before,
+.policy-machine-ring::after {
+  position: absolute;
+  inset: 0.65rem;
+  border: 1px solid rgb(var(--tint-rgb) / 10%);
+  border-radius: inherit;
+  content: "";
+}
+
+.policy-machine-ring::after {
+  inset: 1.3rem;
+}
+
+.policy-machine-ring svg {
+  position: relative;
+  z-index: 1;
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+.policy-boundary-caption {
+  border-top: 1px solid var(--line);
+  padding-top: 0.85rem;
+  color: var(--text-strong);
+  font-size: 0.66rem;
+}
+
+.policy-boundary-caption > span:last-child {
   color: var(--quiet);
-  font-size: 0.8rem;
-  line-height: 1.72;
+  font-size: 0.57rem;
+  text-align: right;
+}
+
+.policy-details {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.policy-entry {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.9rem;
+  border-bottom: 1px solid var(--line);
+  padding: 1rem 0.2rem;
+}
+
+.policy-entry:first-child {
+  border-top: 1px solid var(--line);
+}
+
+.policy-entry-icon {
+  display: grid;
+  width: 2.35rem;
+  height: 2.35rem;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: var(--surface);
+  color: var(--text-strong);
+}
+
+.policy-entry-icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.policy-entry-copy {
+  min-width: 0;
+}
+
+.policy-entry-copy h3 {
+  margin: 0;
+  color: var(--text-bright);
+  font-size: 0.94rem;
+  font-weight: 570;
+  letter-spacing: -0.035em;
+}
+
+.policy-entry-copy p {
+  max-width: 52ch;
+  margin: 0.35rem 0 0;
+  color: var(--quiet);
+  font-size: 0.72rem;
+  line-height: 1.6;
+}
+
+.policy-entry-status {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.32rem 0.5rem;
+  color: var(--text-soft);
+  font-size: 0.56rem;
+  white-space: nowrap;
 }
 
 .privacy-check {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  border-left: 2px solid var(--signal);
-  padding: 0.2rem 0 0.2rem 1.2rem;
-  color: var(--text-strong);
-  font-size: 0.85rem;
-  line-height: 1.7;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 2rem;
+  margin-top: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+  padding: clamp(1rem, 2.5vw, 1.5rem);
 }
 
-.privacy-check strong {
-  color: var(--paper);
+.privacy-check-copy {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.privacy-check-icon {
+  display: grid;
+  width: 2.65rem;
+  height: 2.65rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--panel-c);
+  color: var(--highlight);
+}
+
+.privacy-check-icon svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+.privacy-check-copy h3 {
+  margin: 0;
+  color: var(--text-bright);
+  font-size: 0.87rem;
   font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.privacy-check-copy p {
+  margin: 0.28rem 0 0;
+  color: var(--quiet);
+  font-size: 0.66rem;
+  line-height: 1.55;
+}
+
+.privacy-check-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  counter-reset: offline-step;
+  list-style: none;
+}
+
+.privacy-check-steps li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.42rem;
+  color: var(--text-soft);
+  font-size: 0.62rem;
+  line-height: 1.35;
+  counter-increment: offline-step;
+}
+
+.privacy-check-steps li::before {
+  display: grid;
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: 0 0 1.35rem;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--text-strong);
+  content: counter(offline-step);
+  font-size: 0.54rem;
 }
