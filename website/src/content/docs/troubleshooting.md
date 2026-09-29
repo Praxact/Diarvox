@@ -3,7 +3,7 @@ title: Troubleshooting
 order: 7
 ---
 
-**The hotkey does nothing.** Make sure OffRecord is running; check the tray icon. Confirm the shortcut in Settings matches the keys you press. Another app may already be using it.
+**The hotkey does nothing.** Make sure OffRecord is running; check the tray icon. Confirm the hotkey in Settings matches the keys you press. Another app may already be using it.
 
 **No text appears.** Check microphone access in Windows privacy settings and confirm OffRecord is using the right input device. Try the test dictation in Settings to narrow down the problem.
 
