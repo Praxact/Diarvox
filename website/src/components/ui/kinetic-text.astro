@@ -1,0 +1,27 @@
+---
+/**
+ * Ported from MagicUI `kinetic-text` (by @abdmjd1).
+ * The original is a React component; the effect is pure CSS, so this
+ * renders the same markup with no framework and no client JS.
+ */
+interface Props {
+  text: string;
+  as?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'em' | 'span';
+  class?: string;
+}
+
+const { text, as: Tag = 'em', class: className } = Astro.props;
+
+const style = {
+  '--hover-padding': 'calc(1em / 12)',
+  '--text-stroke-width': 'calc(1em * 125 / 6000)',
+};
+---
+<Tag class:list={['kinetic-text', className]} style={style}>
+  {text.split('').map((letter) => (
+    <span class="kinetic-letter" aria-hidden="true">
+      {letter === ' ' ? '\u00A0' : letter}
+    </span>
+  ))}
+  <span class="sr-only">{text}</span>
+</Tag>

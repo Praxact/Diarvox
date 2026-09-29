@@ -1,18 +1,19 @@
-/* Home: hero */
+/* Home: centered introduction */
 
 .hero-section {
-  display: grid;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: clamp(34rem, 68vh, 50rem);
+  min-height: clamp(34rem, 68svh, 50rem);
+  flex-direction: column;
   align-items: center;
-  grid-template-columns: minmax(19rem, 0.9fr) minmax(25rem, 1.1fr);
-  gap: clamp(2.5rem, 6vw, 6.75rem);
-}
-
-.hero-section > * {
-  min-width: 0;
+  justify-content: center;
 }
 
 .hero-copy {
-  max-width: 37rem;
+  width: min(100%, 67rem);
+  text-align: center;
 }
 
 .hero-kicker,
@@ -28,36 +29,42 @@
   text-transform: uppercase;
 }
 
+.hero-kicker {
+  justify-content: center;
+}
+
 .kicker-dot {
   width: 0.42rem;
   height: 0.42rem;
+  flex: 0 0 auto;
   border-radius: 999px;
-  background: var(--signal);
+  background: var(--highlight);
   box-shadow: 0 0 0.9rem rgb(var(--tint-rgb) / 42%);
 }
 
 .hero-title {
-  max-width: 10ch;
-  margin: 1.45rem 0 1.35rem;
-  font-size: clamp(3.35rem, 7.4vw, 6.7rem);
+  max-width: none;
+  margin: 1.1rem auto 1.35rem;
+  font-size: clamp(3.5rem, 7.8vw, 7.4rem);
   font-weight: 490;
   letter-spacing: -0.085em;
-  line-height: 0.94;
+  line-height: 0.98;
+  text-wrap: balance;
 }
 
 .hero-title em {
   color: var(--highlight);
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 0.99em;
+  font-size: 1.02em;
   font-weight: 400;
   letter-spacing: -0.085em;
 }
 
 .hero-description {
-  max-width: 31rem;
-  margin: 0;
+  max-width: 39rem;
+  margin: 0 auto;
   color: var(--quiet);
-  font-size: clamp(1rem, 1.3vw, 1.12rem);
+  font-size: clamp(1rem, 1.25vw, 1.1rem);
   line-height: 1.75;
 }
 
@@ -65,30 +72,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 0.8rem;
-  margin-top: 2rem;
-}
-
-.hero-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem 1rem;
-  margin: 1.9rem 0 0;
-  padding: 0;
-  color: var(--text-faint);
-  font-size: 0.71rem;
-  list-style: none;
-}
-
-.hero-facts li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
-.fact-check {
-  color: var(--signal);
-  font-size: 0.8rem;
+  margin-top: 1.7rem;
 }
 
 .ui-button {
@@ -119,20 +105,88 @@
   background: var(--primary);
 }
 
-.ui-button-outline {
-  border-color: var(--line-strong);
-  background: rgb(var(--tint-rgb) / 2%);
-  color: var(--paper);
-}
-
-.ui-button-outline:hover {
-  border-color: rgb(var(--tint-rgb) / 33%);
-  background: rgb(var(--tint-rgb) / 6%);
-}
-
 .ui-button svg {
   width: 1rem;
   height: 1rem;
+}
+
+.ui-button.hero-download {
+  min-height: 4.05rem;
+  gap: 0.8rem;
+  border-radius: 0.9rem;
+  padding: 0.5rem 0.9rem 0.5rem 0.55rem;
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 18%);
+  text-align: left;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.ui-button.hero-download:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 1rem 2.3rem rgb(0 0 0 / 24%);
+}
+
+.hero-download-mark {
+  display: grid;
+  width: 2.85rem;
+  height: 2.85rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.65rem;
+  background: var(--primary-foreground);
+  color: var(--primary);
+}
+
+.hero-download-mark svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.hero-download-copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.25rem;
+}
+
+.hero-download-copy strong {
+  font-size: 0.84rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.hero-download-copy > span {
+  opacity: 0.72;
+  font-size: 0.67rem;
+  font-weight: 480;
+}
+
+.hero-download-arrow {
+  width: 1.1rem !important;
+  height: 1.1rem !important;
+  margin-left: 0.65rem;
+  opacity: 0.8;
+}
+
+.hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.55rem 1.4rem;
+  margin: 1.15rem 0 0;
+  padding: 0;
+  color: var(--text-faint);
+  font-size: 0.69rem;
+  list-style: none;
+}
+
+.hero-facts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+}
+
+.fact-check {
+  color: var(--highlight);
+  font-size: 0.78rem;
 }
 
 .ui-card {
@@ -140,6 +194,38 @@
   border-radius: 1rem;
   background: var(--surface);
   color: var(--paper);
+}
+
+@media (max-width: 920px) {
+  .hero-title {
+    font-size: clamp(3.85rem, 8.1vw, 7rem);
+  }
+}
+
+@media (max-width: 720px) {
+  .hero-section {
+    min-height: 0;
+  }
+
+  .hero-title {
+    font-size: clamp(3.1rem, 10.5vw, 5.7rem);
+  }
+
+  .hero-description {
+    max-width: 34rem;
+    font-size: 1rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .hero-title {
+    font-size: clamp(2.65rem, 10.5vw, 4.1rem);
+  }
+
+  .hero-facts {
+    gap: 0.55rem 0.9rem;
+    font-size: 0.65rem;
+  }
 }
 
 /* Home: capability ribbon */

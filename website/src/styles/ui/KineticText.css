@@ -1,0 +1,39 @@
+/* KineticText: weight and stroke ramp that falls off either side of the
+   hovered letter. Pure CSS, so it costs nothing at runtime. */
+.kinetic-text {
+  --hover-padding: calc(1em / 12);
+  --text-stroke-width: calc(1em * 125 / 6000);
+}
+
+.kinetic-letter {
+  display: inline-block;
+  font-weight: 300;
+  padding-inline: 0;
+  -webkit-text-stroke-color: transparent;
+  -webkit-text-stroke-width: var(--text-stroke-width);
+  transition:
+    font-weight 0.4s,
+    -webkit-text-stroke-color 0.4s,
+    padding 0.4s;
+  will-change: font-weight, -webkit-text-stroke-width, padding;
+}
+
+.kinetic-letter:hover {
+  padding-inline: var(--hover-padding);
+  font-weight: 900;
+  -webkit-text-stroke-color: currentColor;
+  -webkit-text-stroke-width: calc(var(--text-stroke-width) * 2);
+}
+
+/* one letter either side of the hovered one */
+.kinetic-letter:has(+ .kinetic-letter:hover),
+.kinetic-letter:hover + .kinetic-letter {
+  padding-inline: var(--hover-padding);
+  font-weight: 600;
+}
+
+/* two letters either side, so the ramp fades out */
+.kinetic-letter:has(+ .kinetic-letter + .kinetic-letter:hover),
+.kinetic-letter:hover + .kinetic-letter + .kinetic-letter {
+  font-weight: 400;
+}

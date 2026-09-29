@@ -1,0 +1,103 @@
+/* LightRays: soft beams falling from above, animated with CSS keyframes.
+   The colour and blend mode both flip per theme. Dark uses lime with a
+   screen blend. Light cannot screen-blend a pale beam onto a near-white
+   page and expect to see it, so it uses a tinted beam with normal
+   blending — the tint is what makes it read as light at all. */
+.light-rays {
+  --light-rays-color: rgb(188 224 100 / 42%);
+  --light-rays-blend: normal;
+  position: absolute;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  isolation: isolate;
+  pointer-events: none;
+  /* The hero sits inside .site-shell (capped at 78rem) and below the
+     sticky header plus .site-main's top padding, so a plain inset:0
+     would light a centred box. Reach the full viewport in both axes:
+     width across the screen, height from the very top of the document. */
+  top: calc(-1 * (var(--main-pad) + var(--site-chrome)));
+  bottom: auto;
+  left: 50%;
+  width: 100vw;
+  height: 100vh;
+  transform: translateX(-50%);
+  /* The layer is a full viewport tall but the hero is shorter, so the
+     sections below paint over it and would otherwise leave a hard seam
+     across the page background. Fade the rays out before that seam so
+     the light dissolves into the background instead of being cut. */
+  mask-image: linear-gradient(to bottom, #000 0%, #000 42%, transparent 94%);
+}
+
+.light-rays-glow {
+  position: absolute;
+  opacity: 0.3;
+}
+
+.light-rays-glow-a {
+  background: radial-gradient(
+    circle at 20% 15%,
+    color-mix(in srgb, var(--light-rays-color) 30%, transparent),
+    transparent 70%
+  );
+  inset: 0;
+}
+
+.light-rays-glow-b {
+  background: radial-gradient(
+    circle at 80% 10%,
+    color-mix(in srgb, var(--light-rays-color) 22%, transparent),
+    transparent 75%
+  );
+  inset: 0;
+}
+
+.light-ray {
+  position: absolute;
+  top: -10%;
+  left: var(--ray-left);
+  width: var(--ray-width);
+  height: var(--light-rays-length);
+  border-radius: 999px;
+  transform: translateX(-50%);
+  transform-origin: top;
+  /* Three stops so the beam keeps its body lower down and the light
+     reaches the bottom of the section instead of dying halfway. */
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--light-rays-color) 62%, transparent) 0%,
+    color-mix(in srgb, var(--light-rays-color) 26%, transparent) 52%,
+    transparent 100%
+  );
+  filter: blur(var(--light-rays-blur));
+  mix-blend-mode: var(--light-rays-blend);
+  animation: ray-sway var(--ray-duration) ease-in-out var(--ray-delay) infinite;
+}
+
+@keyframes ray-sway {
+  0% {
+    rotate: calc(var(--ray-rotate) - var(--ray-swing));
+    opacity: 0;
+  }
+  50% {
+    rotate: calc(var(--ray-rotate) + var(--ray-swing));
+    opacity: var(--ray-intensity);
+  }
+  100% {
+    rotate: calc(var(--ray-rotate) - var(--ray-swing));
+    opacity: 0;
+  }
+}
+
+.dark .light-rays {
+  --light-rays-color: rgb(210 255 103 / 20%);
+  --light-rays-blend: screen;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .light-ray {
+    animation: none;
+    rotate: var(--ray-rotate);
+    opacity: calc(var(--ray-intensity) * 0.5);
+  }
+}

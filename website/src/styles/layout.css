@@ -131,8 +131,9 @@
 }
 
 .site-main {
+  --main-pad: clamp(3.75rem, 8vw, 7.5rem);
   min-height: calc(100vh - 13rem);
-  padding-block: clamp(3.75rem, 8vw, 7.5rem);
+  padding-block: var(--main-pad);
 }
 
 .site-footer {

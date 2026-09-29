@@ -25,9 +25,11 @@
   --input: #e2e6d8;
   --ring: #9fa393;
   --radius: 0.8rem;
+  /* Header height: pill min-height plus its padding-block. Exposed so
+     full-bleed layers can reach the top of the document. */
+  --site-chrome: 5.1rem;
   --ink: var(--background);
   --surface: var(--card);
-  --surface-raised: var(--secondary);
   --paper: var(--foreground);
   --quiet: var(--muted-foreground);
   --signal: var(--primary);
@@ -45,15 +47,8 @@
   --text-strong: #3b3d37;
   --text-soft: #55574f;
   --text-faint: #6e7066;
-  --meter: #e2e6d8;
-  --panel-a: #f7f9f1;
   --panel-b: #e8ebdc;
   --panel-c: #eef1e2;
-
-  /* The story card reads as a floating panel; in light mode a heavy halo
-     muddies the pale page, so the glow and shadow are both lighter. */
-  --story-glow: rgb(0 0 0 / 3%);
-  --story-shadow: 0 1.5rem 4rem rgb(0 0 0 / 20%);
 }
 
 .dark {
@@ -83,12 +78,8 @@
   --text-strong: #c0c3ba;
   --text-soft: #9da096;
   --text-faint: #83867c;
-  --meter: #4e5046;
-  --panel-a: #292b24;
   --panel-b: #181a13;
   --panel-c: #232519;
-  --story-glow: rgb(255 255 255 / 6%);
-  --story-shadow: 0 2.5rem 7rem rgb(0 0 0 / 42%);
 }
 
 @theme inline {

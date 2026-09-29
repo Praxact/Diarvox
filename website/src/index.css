@@ -7,10 +7,11 @@
 @import "./styles/base.css";
 @import "./styles/layout.css";
 @import "./styles/home/Hero.css";
-@import "./styles/home/TranscriptionStory.css";
 @import "./styles/home/FeatureGrid.css";
 @import "./styles/home/PrivacyTeaser.css";
 @import "./styles/home/PolicySections.css";
 @import "./styles/home/GuideList.css";
 @import "./styles/changelog/EntryList.css";
+@import "./styles/ui/KineticText.css";
+@import "./styles/ui/LightRays.css";
 @import "./styles/responsive.css";
