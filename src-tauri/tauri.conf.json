@@ -52,6 +52,11 @@
       "icons/icon.ico",
       "icons/icon.png"
     ],
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico"
+      }
+    },
     "resources": [
       "../vendor/whisper/whisper-cli.exe",
       "../vendor/whisper/whisper.dll",
