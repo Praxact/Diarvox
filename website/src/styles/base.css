@@ -1,46 +1,46 @@
 ﻿/* Shared resets, accessibility helpers, and browser chrome. */
 
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
+/* Shared resets, accessibility helpers, and browser chrome. */
 
-  html {
-    @apply font-sans;
-    overflow-x: clip;
-    scroll-behavior: smooth;
-    scroll-padding-top: 6rem;
-  }
+html {
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  scroll-padding-top: 6rem;
+}
 
-  body {
-    @apply min-h-screen bg-background text-foreground antialiased;
-    margin: 0;
-    background-image: radial-gradient(ellipse at 50% -28rem, rgb(var(--tint-rgb) / 5%), transparent 55%);
-    font-feature-settings: "ss01" on, "cv11" on;
-    text-rendering: optimizeLegibility;
-  }
+body {
+  min-height: 100vh;
+  background-color: var(--background);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  margin: 0;
+  background-image: radial-gradient(ellipse at 50% -28rem, rgb(var(--tint-rgb) / 5%), transparent 55%);
+  font-feature-settings: "ss01" on, "cv11" on;
+  text-rendering: optimizeLegibility;
+}
 
-  a {
-    color: inherit;
-    text-decoration: none;
-  }
+a {
+  color: inherit;
+  text-decoration: none;
+}
 
-  button,
-  [role="button"] {
-    cursor: pointer;
-  }
+button,
+[role="button"] {
+  cursor: pointer;
+}
 
-  button:focus-visible,
-  a:focus-visible,
-  summary:focus-visible {
-    outline: 2px solid var(--signal);
-    outline-offset: 4px;
-  }
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 4px;
+}
 
-  ::selection {
-    color: var(--primary-foreground);
-    background: var(--signal);
-  }
+::selection {
+  color: var(--primary-foreground);
+  background: var(--signal);
 }
 
 /* Keyboard access */

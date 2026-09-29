@@ -190,6 +190,7 @@
 }
 
 .ui-card {
+  border-width: 1px;
   border-color: var(--line);
   border-radius: 1rem;
   background: var(--surface);

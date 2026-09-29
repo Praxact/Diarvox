@@ -7,6 +7,6 @@ interface Props {
 
 const { class: className } = Astro.props;
 ---
-<section class={cn('ui-card rounded-2xl border border-border bg-card p-6', className)}>
+<section class={cn('ui-card', className)}>
   <slot />
 </section>
