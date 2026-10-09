@@ -1,0 +1,9 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+
+  // shadcn/ui exports every part of a component's composition API from one
+  // file, and each cva variant object (buttonVariants, badgeVariants,
+  // WaveVisualizerVariants) is referenced only inside its declaring file.
+  // Without this, fallow reports the whole shadcn surface as dead code.
+  "ignoreExportsUsedInFile": true
+}

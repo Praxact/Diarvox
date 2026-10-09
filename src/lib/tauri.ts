@@ -318,9 +318,6 @@ export async function relabelTranscription(
   });
 }
 
-/** GGUF filename for the vendored diarization weights (mirrors the backend). */
-export const DIARIZATION_MODEL_FILE = 'Nemotron-3-Diarization.q8_0.gguf';
-
 /** Whether the diarization GGUF is already on disk. False in browser dev. */
 export async function diarizationModelStatus(): Promise<boolean> {
   if (!isTauri()) return false;
