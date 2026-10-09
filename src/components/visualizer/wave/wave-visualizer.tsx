@@ -2,12 +2,13 @@
 
 import { useMemo, type ComponentProps } from 'react';
 import { type VariantProps, cva } from 'class-variance-authority';
-import { type AgentState, type TrackReferenceOrPlaceholder } from '@livekit/components-react';
 
 import { ReactShaderToy } from '@/components/visualizer/wave/react-shader-toy';
-import { useAgentAudioVisualizerWave } from '@/hooks/use-wave-visualizer';
+import {
+  type VisualizerState,
+  useWaveVisualizer,
+} from '@/hooks/use-wave-visualizer';
 import { cn } from '@/lib/utils';
-import { LocalAudioTrack, RemoteAudioTrack } from 'livekit-client';
 
 const DEFAULT_COLOR = '#1FD5F9';
 
@@ -243,7 +244,7 @@ WaveShader.displayName = 'WaveShader';
 
 /* eslint-disable react-refresh/only-export-components -- variants co-located with component is intentional shadcn/cva pattern; Fast Refresh not needed for variant object */
 // react-doctor-disable-next-line react-doctor/only-export-components -- same intentional colocation as above
-export const AgentAudioVisualizerWaveVariants = cva(['aspect-square'], {
+export const WaveVisualizerVariants = cva(['aspect-square'], {
   variants: {
     size: {
       icon: 'h-[24px]',
@@ -258,17 +259,17 @@ export const AgentAudioVisualizerWaveVariants = cva(['aspect-square'], {
   },
 });
 
-export interface AgentAudioVisualizerWaveProps {
+export interface WaveVisualizerProps {
   /**
    * The size of the visualizer.
    * @defaultValue 'lg'
    */
   size?: 'icon' | 'sm' | 'md' | 'lg' | 'xl';
   /**
-   * The agent state.
+   * The visualizer state.
    * @defaultValue 'speaking'
    */
-  state?: AgentState;
+  state?: VisualizerState;
   /**
    * The color of the wave in hexidecimal format.
    * @defaultValue '#1FD5F9'
@@ -290,11 +291,7 @@ export interface AgentAudioVisualizerWaveProps {
    */
   blur?: number;
   /**
-   * The audio track to visualize. Can be a local/remote audio track or a track reference.
-   */
-  audioTrack?: LocalAudioTrack | RemoteAudioTrack | TrackReferenceOrPlaceholder;
-  /**
-   * Externally supplied scalar volume. When provided, this overrides audioTrack volume data.
+   * Externally supplied scalar volume, typically streamed from the daemon.
    */
   volume?: number;
   /**
@@ -304,39 +301,38 @@ export interface AgentAudioVisualizerWaveProps {
 }
 
 /**
- * A wave-style audio visualizer that responds to agent state and audio levels.
- * Displays an animated wave that reacts to the current agent state (connecting, thinking, speaking, etc.)
+ * A wave-style audio visualizer that responds to visualizer state and audio levels.
+ * Displays an animated wave that reacts to the current state (listening, thinking, speaking)
  * and audio volume when speaking.
  *
  * @extends ComponentProps<'div'>
  *
  * @example ```tsx
- * <AgentAudioVisualizerWave
+ * <WaveVisualizer
  *   size="lg"
  *   state="speaking"
  *   color="#1FD5F9"
  *   colorShift={0.3}
  *   lineWidth={2}
  *   blur={0.5}
- *   audioTrack={audioTrack}
+ *   volume={0.4}
  * />
  * ```
  */
-export function AgentAudioVisualizerWave({
+export function WaveVisualizer({
   size = 'lg',
   state = 'speaking',
   color,
   colorShift = 0.05,
   lineWidth,
   blur,
-  audioTrack,
   volume,
   className,
   ref,
   ...props
-}: AgentAudioVisualizerWaveProps &
+}: WaveVisualizerProps &
   ComponentProps<'div'> &
-  VariantProps<typeof AgentAudioVisualizerWaveVariants>) {
+  VariantProps<typeof WaveVisualizerVariants>) {
   const _lineWidth = useMemo(() => {
     if (lineWidth !== undefined) {
       return lineWidth;
@@ -350,16 +346,15 @@ export function AgentAudioVisualizerWave({
     }
   }, [lineWidth, size]);
 
-  const { speed, amplitude, frequency, opacity } = useAgentAudioVisualizerWave({
+  const { speed, amplitude, frequency, opacity } = useWaveVisualizer({
     state,
-    audioTrack,
     volume,
   });
 
   return (
     <WaveShader
       ref={ref}
-      data-lk-state={state}
+      data-visualizer-state={state}
       speed={speed}
       color={color}
       colorShift={colorShift}
@@ -369,7 +364,7 @@ export function AgentAudioVisualizerWave({
       lineWidth={_lineWidth}
       blur={blur}
       className={cn(
-        AgentAudioVisualizerWaveVariants({ size }),
+        WaveVisualizerVariants({ size }),
         'mask-[linear-gradient(90deg,transparent_0%,black_20%,black_80%,transparent_100%)]',
         className,
       )}

@@ -19,7 +19,6 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "react-vendor", test: /[\\/]node_modules[\\/](react|react-dom)[\\/]/ },
-            { name: "livekit-vendor", test: /[\\/]node_modules[\\/](livekit-client|@livekit)[\\/]/ },
             { name: "motion-vendor", test: /[\\/]node_modules[\\/](motion)[\\/]/ },
             {
               name: "ui-vendor",

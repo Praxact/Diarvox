@@ -4,7 +4,7 @@ import { useState } from 'react'
 import VisualizerSettings from '@/components/visualizer/visualizer-settings'
 import { BackgroundGradient } from '@/components/visualizer/shared/background-gradient'
 import { FlickeringGrid } from '@/components/visualizer/shared/flickering-grid'
-import { AgentAudioVisualizerWave } from '@/components/visualizer/wave/wave-visualizer'
+import { WaveVisualizer } from '@/components/visualizer/wave/wave-visualizer'
 import type { DictationSettings } from '@/lib/tauri'
 import { isLightBackground } from '@/lib/color'
 
@@ -47,7 +47,7 @@ export default function VisualizerPage({
                 maxOpacity={isLightBg ? 0.06 : 0.08}
                 flickerChance={0.05}
               />
-              <AgentAudioVisualizerWave
+              <WaveVisualizer
                 size="xl"
                 state={status === 'recording' ? 'speaking' : status === 'processing' ? 'thinking' : 'listening'}
                 color={visualizerColor as `#${string}`}

@@ -1,9 +1,10 @@
-import { AgentAudioVisualizerWave } from '@/components/visualizer/wave/wave-visualizer';
+import { WaveVisualizer } from '@/components/visualizer/wave/wave-visualizer';
 import { FlickeringGrid } from '@/components/visualizer/shared/flickering-grid';
 import { BackgroundGradient } from '@/components/visualizer/shared/background-gradient';
 import { useEffect, useMemo, useRef } from 'react';
 import { getCurrentWindow, PhysicalPosition } from '@tauri-apps/api/window';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { type VisualizerState } from '@/hooks/use-wave-visualizer';
 import { saveOverlayPosition } from '@/lib/tauri';
 import { isLightBackground } from '@/lib/color';
 import { type GradientColors, type GradientMode } from '@/lib/gradient';
@@ -17,8 +18,8 @@ export function isTauri(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
-/** Wave state the LiveKit visualizer understands, mapped from daemon status. */
-function waveStateFor(status: DictationStatus): 'speaking' | 'thinking' | 'listening' {
+/** Wave state the visualizer understands, mapped from daemon status. */
+function waveStateFor(status: DictationStatus): VisualizerState {
   switch (status) {
     case 'recording':
       return 'speaking';
@@ -142,7 +143,7 @@ export function OverlayWindow({
           maxOpacity={isLightBg ? 0.06 : 0.08}
           flickerChance={status === 'recording' ? 0.08 : 0.03}
         />
-        <AgentAudioVisualizerWave
+        <WaveVisualizer
           size="md"
           state={waveState}
           color={visualizerColor as `#${string}`}
