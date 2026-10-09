@@ -1,18 +1,21 @@
 "use client"
 
 import { useEffect, useState } from 'react'
-import { Link2, RotateCcw, Trash2, X } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Link2, RotateCcw, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Switch } from '@/components/ui/switch'
 import { TooltipTip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { TranscriptionResultCard } from './transcription-result'
+import {
+  QueueCardHeader,
+  QueueItemOutcome,
+  QueueList,
+  QueueNotice,
+} from './queue-parts'
 import {
   MAX_URLS,
   ensureProgressDispatcher,
@@ -40,26 +43,12 @@ export function UrlAudio({ className }: { className?: string }) {
 
   return (
     <Card className={cn(className)}>
-      <CardHeader className="pb-4">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Link2 className="size-4 text-muted-foreground" />
-          New transcription
-          {completedCount > 0 && (
-            <TooltipTip label={`Clear completed (${completedCount})`}>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="ml-auto shrink-0"
-                aria-label={`Clear completed (${completedCount})`}
-                onClick={queue.clearCompleted}
-              >
-                <Trash2 />
-              </Button>
-            </TooltipTip>
-          )}
-        </CardTitle>
-        <CardDescription>Paste a direct link to an audio or video file.</CardDescription>
-      </CardHeader>
+      <QueueCardHeader
+        icon={<Link2 className="size-4 text-muted-foreground" />}
+        description="Paste a direct link to an audio or video file."
+        completedCount={completedCount}
+        onClearCompleted={queue.clearCompleted}
+      />
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <Label htmlFor="url-audio-input">Import from URL</Label>
@@ -96,20 +85,11 @@ export function UrlAudio({ className }: { className?: string }) {
         </div>
 
         {notice && (
-          <Alert variant="destructive">
-            <AlertTitle>Can&apos;t use that URL</AlertTitle>
-            <AlertDescription>{notice}</AlertDescription>
-          </Alert>
+          <QueueNotice title="Can't use that URL" message={notice} />
         )}
 
-        {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No URLs yet. Add links above to build a batch.
-          </p>
-        ) : (
-          <ScrollArea viewportClassName="max-h-64">
-            <div className="flex flex-col gap-2 pr-3">
-              {items.map((item) => (
+        <QueueList count={items.length} emptyText="No URLs yet. Add links above to build a batch.">
+          {items.map((item) => (
                 <div
                   key={item.id}
                   className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3"
@@ -175,22 +155,10 @@ export function UrlAudio({ className }: { className?: string }) {
                       {item.labeling ? 'Labeling speakers…' : 'Transcribing…'}
                     </p>
                   )}
-                  {item.status === 'done' && item.result && (
-                    <TranscriptionResultCard result={item.result} />
-                  )}
-                  {item.status === 'done' && item.result?.label_error && (
-                    <p className="text-sm text-amber-600 dark:text-amber-400">
-                      Speaker labels unavailable: {item.result.label_error}
-                    </p>
-                  )}
-                  {item.status === 'error' && item.message && (
-                    <p className="text-sm text-destructive">{item.message}</p>
-                  )}
+                  <QueueItemOutcome item={item} />
                 </div>
               ))}
-            </div>
-          </ScrollArea>
-        )}
+        </QueueList>
 
         <Button
           size="lg"

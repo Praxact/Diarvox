@@ -131,6 +131,16 @@ function mapFileItems(map: (items: QueueItem[]) => QueueItem[]) {
   setFile((s) => ({ ...s, items: map(s.items) }))
 }
 
+/** Counts every queue view exposes. Both statuses agree on these three values. */
+function queueCounts(items: { status: string }[]) {
+  return {
+    queuedCount: items.filter((item) => item.status === 'queued').length,
+    completedCount: items.filter(
+      (item) => item.status === 'done' || item.status === 'error',
+    ).length,
+  }
+}
+
 function patchFileItem(id: string, patch: Partial<QueueItem>) {
   mapFileItems((items) => items.map((item) => (item.id === id ? { ...item, ...patch } : item)))
 }
@@ -249,10 +259,7 @@ export function useFileQueue() {
   return useMemo(
     () => ({
       ...snapshot,
-      queuedCount: snapshot.items.filter((item) => item.status === 'queued').length,
-      completedCount: snapshot.items.filter(
-        (item) => item.status === 'done' || item.status === 'error',
-      ).length,
+      ...queueCounts(snapshot.items),
       busy: snapshot.isPicking || snapshot.isTranscribing,
       stagePaths: stageFilePaths,
       browse: browseFiles,
@@ -445,10 +452,7 @@ export function useUrlQueue() {
   return useMemo(
     () => ({
       ...snapshot,
-      queuedCount: snapshot.items.filter((item) => item.status === 'queued').length,
-      completedCount: snapshot.items.filter(
-        (item) => item.status === 'done' || item.status === 'error',
-      ).length,
+      ...queueCounts(snapshot.items),
       add: addUrlCandidates,
       remove: removeUrlItem,
       setItemLabels: setUrlItemLabels,

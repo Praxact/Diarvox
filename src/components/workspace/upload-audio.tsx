@@ -1,18 +1,21 @@
 "use client"
 
 import { useEffect, useState } from 'react'
-import { FileAudio, FolderOpen, RotateCcw, Trash2, Upload, X } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { FileAudio, FolderOpen, RotateCcw, Upload, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Dropzone } from '@/components/ui/dropzone'
 import { Progress } from '@/components/ui/progress'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
 import { TooltipTip } from '@/components/ui/tooltip'
-import { TranscriptionResultCard } from './transcription-result'
+import {
+  QueueCardHeader,
+  QueueItemOutcome,
+  QueueList,
+  QueueNotice,
+} from './queue-parts'
 import { isTauri } from '@/lib/tauri'
 import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
 import { cn } from '@/lib/utils'
@@ -110,17 +113,7 @@ function FileQueueBody({ item }: { item: QueueItem }) {
       {item.status === 'transcribing' && item.labeling && (
         <p className="text-xs text-muted-foreground">Labeling speakers…</p>
       )}
-      {item.status === 'done' && item.result && (
-        <TranscriptionResultCard result={item.result} />
-      )}
-      {item.status === 'done' && item.result?.label_error && (
-        <p className="text-sm text-amber-600 dark:text-amber-400">
-          Speaker labels unavailable: {item.result.label_error}
-        </p>
-      )}
-      {item.status === 'error' && item.message && (
-        <p className="text-sm text-destructive">{item.message}</p>
-      )}
+      <QueueItemOutcome item={item} />
     </>
   )
 }
@@ -217,28 +210,12 @@ export function UploadAudio({ className }: { className?: string }) {
 
   return (
     <Card className={cn(className)}>
-      <CardHeader className="pb-4">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <FileAudio className="size-4 text-muted-foreground" />
-          New transcription
-          {completedCount > 0 && (
-            <TooltipTip label={`Clear completed (${completedCount})`}>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="ml-auto shrink-0"
-                aria-label={`Clear completed (${completedCount})`}
-                onClick={queue.clearCompleted}
-              >
-                <Trash2 />
-              </Button>
-            </TooltipTip>
-          )}
-        </CardTitle>
-        <CardDescription>
-          Drop audio files or browse your files.
-        </CardDescription>
-      </CardHeader>
+      <QueueCardHeader
+        icon={<FileAudio className="size-4 text-muted-foreground" />}
+        description="Drop audio files or browse your files."
+        completedCount={completedCount}
+        onClearCompleted={queue.clearCompleted}
+      />
       <CardContent className="flex flex-col gap-4">
         <Dropzone
           noClick
@@ -279,35 +256,24 @@ export function UploadAudio({ className }: { className?: string }) {
         </Dropzone>
 
         {notice && (
-          <Alert variant="destructive">
-            <AlertTitle>Can&apos;t use that file</AlertTitle>
-            <AlertDescription>{notice}</AlertDescription>
-          </Alert>
+          <QueueNotice title="Can't use that file" message={notice} />
         )}
 
-        {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No files yet. Drop files above or browse.
-          </p>
-        ) : (
-          <ScrollArea viewportClassName="max-h-64">
-            <div className="flex flex-col gap-2 pr-3">
-              {items.map((item) => (
-                <FileQueueRow
-                  key={item.id}
-                  item={item}
-                  activeId={activeId}
-                  busy={busy}
-                  labelsReady={labelsReady}
-                  onRemove={queue.remove}
-                  onRetry={(id) => void queue.retry(id)}
-                  onRetryLabels={(id) => void queue.retryLabels(id)}
-                  onItemLabels={queue.setItemLabels}
-                />
-              ))}
-            </div>
-          </ScrollArea>
-        )}
+        <QueueList count={items.length} emptyText="No files yet. Drop files above or browse.">
+          {items.map((item) => (
+              <FileQueueRow
+                key={item.id}
+                item={item}
+                activeId={activeId}
+                busy={busy}
+                labelsReady={labelsReady}
+                onRemove={queue.remove}
+                onRetry={(id) => void queue.retry(id)}
+                onRetryLabels={(id) => void queue.retryLabels(id)}
+                onItemLabels={queue.setItemLabels}
+              />
+            ))}
+        </QueueList>
 
         <Button
           size="lg"
