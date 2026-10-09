@@ -6,7 +6,10 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // Generated output only - never linted:
+  // - src-tauri/target: Rust build output, incl. brotli-compressed assets
+  // - website/.astro: Astro-generated types (already gitignored)
+  globalIgnores(['dist', 'src-tauri/target', 'website/.astro']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

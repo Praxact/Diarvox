@@ -49,5 +49,6 @@ function Badge({
   })
 }
 
+/* eslint-disable react-refresh/only-export-components -- CLI-generated barrel export (component + variants); toolchain-owned file */
 // react-doctor-disable-next-line react-doctor/only-export-components -- badgeVariants is intentional co-located variant for shadcn (base-nova)
 export { Badge, badgeVariants }
