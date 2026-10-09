@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppSidebar } from '@/components/shared/app-sidebar'
 import { MainHeader } from '@/components/shared/main-header'
+import { UnsavedChangesDialog } from '@/components/shared/unsaved-changes-dialog'
 import DashboardPage from '@/pages/dashboard'
 import GeneralPage from '@/pages/general'
 import HistoryPage from '@/pages/history'
@@ -23,23 +24,12 @@ export default function Root() {
   const [isLoaded, setIsLoaded] = useState(false)
   const [micDevices, setMicDevices] = useState<{ id: string; label: string }[]>([])
   const [isSaving, setIsSaving] = useState(false)
+  // Page we were asked to go to, held while the unsaved-changes dialog is up.
+  const [pendingPath, setPendingPath] = useState<string | null>(null)
   // Below the sidebar breakpoint the sidebar is a locked icon rail —
   // never the Sheet overlay (see ui/sidebar).
   const isNarrow = useIsMobile()
   const [sidebarOpen, setSidebarOpen] = useState(true)
-
-  useEffect(() => {
-    const onPop = () => setRoute(window.location.pathname || '/')
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [])
-
-  const navigate = (path: string) => {
-    if (window.location.pathname !== path) {
-      window.history.pushState({}, '', path)
-      setRoute(path)
-    }
-  }
 
   // Load persisted settings + devices once (Tauri invoke; browser falls back)
   useEffect(() => {
@@ -68,11 +58,43 @@ export default function Root() {
     [isLoaded, savedSettings, settings],
   )
 
+  useEffect(() => {
+    const onPop = () => {
+      const target = window.location.pathname || '/'
+      if (hasChanges) {
+        // The browser already moved the URL. Put it back so cancelling leaves the
+        // user exactly where they were, then ask about the page they wanted.
+        window.history.pushState({}, '', route)
+        setPendingPath(target)
+        return
+      }
+      setRoute(target)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [hasChanges, route])
+
+  const commitNavigation = (path: string) => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path)
+      setRoute(path)
+    }
+  }
+
+  const navigate = (path: string) => {
+    if (path === route) return
+    if (hasChanges) {
+      setPendingPath(path)
+      return
+    }
+    commitNavigation(path)
+  }
+
   const update = <K extends keyof DictationSettings>(key: K, value: DictationSettings[K]) => {
     setSettings((s) => ({ ...s, [key]: value }))
   }
 
-  const handleSave = async () => {
+  const handleSave = async (): Promise<boolean> => {
     setIsSaving(true)
     try {
       const saved = await saveSettings(settings as unknown as never)
@@ -82,8 +104,10 @@ export default function Root() {
       const persisted = saved as unknown as DictationSettings
       setSettings(persisted)
       setSavedSettings(persisted)
+      return true
     } catch (error) {
       console.error('save failed', error)
+      return false
     } finally {
       setIsSaving(false)
     }
@@ -127,6 +151,28 @@ export default function Root() {
 
 
 
+  // Unsaved-changes guard: each choice ends the same way, only the settings differ.
+  const resumePendingNavigation = () => {
+    const target = pendingPath
+    setPendingPath(null)
+    if (target) commitNavigation(target)
+  }
+
+  const handleGuardSave = async () => {
+    // If the write failed the edits are still only in memory, so stay put and
+    // let the error surface rather than navigating away and losing them.
+    if (await handleSave()) resumePendingNavigation()
+  }
+
+  const handleGuardDontSave = () => {
+    // Back to the last persisted snapshot, not to defaults - resetting to
+    // defaults is the separate Reset action in the header.
+    setSettings(savedSettings)
+    resumePendingNavigation()
+  }
+
+  const handleGuardCancel = () => setPendingPath(null)
+
   return (
     <SidebarProvider
       open={isNarrow ? false : sidebarOpen}
@@ -166,6 +212,13 @@ export default function Root() {
           </div>
         </ScrollArea>
       </SidebarInset>
+      <UnsavedChangesDialog
+        open={pendingPath !== null}
+        isSaving={isSaving}
+        onSave={() => void handleGuardSave()}
+        onDontSave={handleGuardDontSave}
+        onCancel={handleGuardCancel}
+      />
     </SidebarProvider>
   )
 }
