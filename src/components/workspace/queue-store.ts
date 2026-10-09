@@ -75,6 +75,7 @@ const fileNewId = () =>
   globalThis.crypto?.randomUUID?.() ?? `file-${Date.now()}-${Math.floor(Math.random() * 1e6)}`
 
 const basename = (path: string) => path.split(/[\\/]/).pop() ?? path
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 const isSupported = (path: string) => {
   const ext = path.split('.').pop()?.toLowerCase() ?? ''
@@ -130,6 +131,10 @@ function mapFileItems(map: (items: QueueItem[]) => QueueItem[]) {
   setFile((s) => ({ ...s, items: map(s.items) }))
 }
 
+function patchFileItem(id: string, patch: Partial<QueueItem>) {
+  mapFileItems((items) => items.map((item) => (item.id === id ? { ...item, ...patch } : item)))
+}
+
 function stageFilePaths(paths: string[]) {
   const valid = paths.filter(isSupported)
   const rejected = paths.length - valid.length
@@ -153,9 +158,7 @@ function removeFileItem(id: string) {
 }
 
 function setFileItemLabels(id: string, value: boolean) {
-  mapFileItems((items) =>
-    items.map((item) => (item.id === id ? { ...item, wantLabels: value } : item)),
-  )
+  patchFileItem(id, { wantLabels: value })
 }
 
 async function transcribeFileQueue() {
@@ -168,32 +171,14 @@ async function transcribeFileQueue() {
     if (targets.length === 0) break
     for (const target of targets) {
       setFile({ activeId: target.id })
-      mapFileItems((items) =>
-        items.map((item) =>
-          item.id === target.id
-            ? { ...item, status: 'transcribing', chunk: 0, chunks: 0, labeling: false }
-            : item,
-        ),
-      )
+      patchFileItem(target.id, { status: 'transcribing', chunk: 0, chunks: 0, labeling: false })
       try {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM and break progress routing
         const result = await transcribeAudioFile(target.path, target.wantLabels)
-        mapFileItems((items) =>
-          items.map((item) =>
-            item.id === target.id
-              ? { ...item, status: 'done', result, labeling: false }
-              : item,
-          ),
-        )
+        patchFileItem(target.id, { status: 'done', result, labeling: false })
       } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error)
-        mapFileItems((items) =>
-          items.map((item) =>
-            item.id === target.id
-              ? { ...item, status: 'error', message, labeling: false }
-              : item,
-          ),
-        )
+        const message = errorMessage(error)
+        patchFileItem(target.id, { status: 'error', message, labeling: false })
       }
     }
   }
@@ -205,31 +190,19 @@ async function retryFileItem(id: string) {
   const target = fileState.items.find((item) => item.id === id)
   if (!target || target.status !== 'error') return
   setFile({ isTranscribing: true, notice: null, activeId: target.id })
-  mapFileItems((items) =>
-    items.map((item) =>
-      item.id === target.id
-        ? { ...item, status: 'transcribing', chunk: 0, chunks: 0, labeling: false, message: undefined }
-        : item,
-    ),
-  )
+  patchFileItem(target.id, {
+    status: 'transcribing',
+    chunk: 0,
+    chunks: 0,
+    labeling: false,
+    message: undefined,
+  })
   try {
       const result = await transcribeAudioFile(target.path, target.wantLabels)
-      mapFileItems((items) =>
-        items.map((item) =>
-          item.id === target.id
-            ? { ...item, status: 'done', result, message: undefined, labeling: false }
-            : item,
-        ),
-      )
+      patchFileItem(target.id, { status: 'done', result, message: undefined, labeling: false })
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error)
-      mapFileItems((items) =>
-        items.map((item) =>
-          item.id === target.id
-            ? { ...item, status: 'error', message, labeling: false }
-            : item,
-        ),
-      )
+      const message = errorMessage(error)
+      patchFileItem(target.id, { status: 'error', message, labeling: false })
     } finally {
       setFile({ activeId: null, isTranscribing: false })
     }
@@ -244,22 +217,12 @@ async function retryFileLabels(id: string) {
   if (!target || target.status !== 'done' || !target.result?.label_error || !segments?.length) return
   const previous = target.result
   setFile({ isTranscribing: true, notice: null, activeId: target.id })
-  mapFileItems((items) =>
-    items.map((item) =>
-      item.id === target.id ? { ...item, status: 'transcribing', labeling: true } : item,
-    ),
-  )
+  patchFileItem(target.id, { status: 'transcribing', labeling: true })
   try {
     const result = await relabelTranscription(target.path, segments, previous.audio_secs)
-    mapFileItems((items) =>
-      items.map((item) =>
-        item.id === target.id
-          ? { ...item, status: 'done', result, labeling: false }
-          : item,
-      ),
-    )
+    patchFileItem(target.id, { status: 'done', result, labeling: false })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorMessage(error)
     mapFileItems((items) =>
       items.map((item) =>
         item.id === target.id
@@ -366,6 +329,10 @@ function mapUrlItems(map: (items: UrlQueueItem[]) => UrlQueueItem[]) {
   setUrl((s) => ({ ...s, items: map(s.items) }))
 }
 
+function patchUrlItem(id: string, patch: Partial<UrlQueueItem>) {
+  mapUrlItems((items) => items.map((item) => (item.id === id ? { ...item, ...patch } : item)))
+}
+
 /** Stages raw input text; returns how many URLs were added (for input clearing). */
 function addUrlCandidates(input: string): number {
   const candidates = splitCandidates(input)
@@ -421,9 +388,7 @@ function removeUrlItem(id: string) {
 }
 
 function setUrlItemLabels(id: string, value: boolean) {
-  mapUrlItems((items) =>
-    items.map((item) => (item.id === id ? { ...item, wantLabels: value } : item)),
-  )
+  patchUrlItem(id, { wantLabels: value })
 }
 
 async function transcribeUrlQueue() {
@@ -435,28 +400,14 @@ async function transcribeUrlQueue() {
     const targets = urlState.items.filter((item) => item.status === 'queued')
     if (targets.length === 0) break
     for (const target of targets) {
-      mapUrlItems((items) =>
-        items.map((item) =>
-          item.id === target.id ? { ...item, status: 'active', labeling: false } : item,
-        ),
-      )
+      patchUrlItem(target.id, { status: 'active', labeling: false })
       try {
         // react-doctor-disable-next-line react-doctor/async-await-in-loop -- sequential by design: whisper-cli is single-flight; parallel runs contend CPU/VRAM
         const result = await transcribeAudioUrl(target.url, target.wantLabels)
-        mapUrlItems((items) =>
-          items.map((item) =>
-            item.id === target.id ? { ...item, status: 'done', result, labeling: false } : item,
-          ),
-        )
+        patchUrlItem(target.id, { status: 'done', result, labeling: false })
       } catch (e: unknown) {
-        const message = e instanceof Error ? e.message : String(e)
-        mapUrlItems((items) =>
-          items.map((item) =>
-            item.id === target.id
-              ? { ...item, status: 'error', message, labeling: false }
-              : item,
-          ),
-        )
+        const message = errorMessage(e)
+        patchUrlItem(target.id, { status: 'error', message, labeling: false })
       }
     }
   }
@@ -473,29 +424,13 @@ async function retryUrlItem(id: string) {
     target?.status === 'done' && !!target.result?.label_error
   if (!target || (target.status !== 'error' && !isLabelRetry)) return
   setUrl({ isTranscribing: true, notice: null })
-  mapUrlItems((items) =>
-    items.map((item) =>
-      item.id === id
-        ? { ...item, status: 'active', message: undefined, labeling: false }
-        : item,
-    ),
-  )
+  patchUrlItem(id, { status: 'active', message: undefined, labeling: false })
   try {
       const result = await transcribeAudioUrl(target.url, target.wantLabels)
-    mapUrlItems((items) =>
-      items.map((item) =>
-        item.id === id
-          ? { ...item, status: 'done', result, message: undefined, labeling: false }
-          : item,
-      ),
-    )
+    patchUrlItem(id, { status: 'done', result, message: undefined, labeling: false })
   } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : String(e)
-    mapUrlItems((items) =>
-      items.map((item) =>
-        item.id === id ? { ...item, status: 'error', message, labeling: false } : item,
-      ),
-    )
+    const message = errorMessage(e)
+    patchUrlItem(id, { status: 'error', message, labeling: false })
   } finally {
     setUrl({ isTranscribing: false })
   }
