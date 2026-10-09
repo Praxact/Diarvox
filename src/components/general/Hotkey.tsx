@@ -102,7 +102,7 @@ function HotkeyCapture({ value, onChange }: { value: string; onChange: (v: strin
   )
 }
 
-export function General({ hotkey, onHotkeyChange, hotkeyMode, onHotkeyModeChange }: {
+function General({ hotkey, onHotkeyChange, hotkeyMode, onHotkeyModeChange }: {
   hotkey: string
   onHotkeyChange: (v: string) => void
   hotkeyMode: 'hold' | 'toggle'

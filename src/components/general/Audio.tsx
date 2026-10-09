@@ -21,7 +21,7 @@ export interface MicDevice {
   label: string
 }
 
-export function Audio({
+function Audio({
   availableMicDevices = [],
   micDeviceId,
   onMicChange,

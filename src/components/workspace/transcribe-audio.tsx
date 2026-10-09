@@ -7,7 +7,7 @@ import { UploadAudio } from './upload-audio'
 import { UrlAudio } from './url-audio'
 import { cn } from '@/lib/utils'
 
-export function TranscribeAudio({ className }: { className?: string }) {
+function TranscribeAudio({ className }: { className?: string }) {
   return (
     <div className={cn('flex flex-col gap-4', className)}>
       <Tabs defaultValue="file">

@@ -102,7 +102,7 @@ function ReadinessRows({ health }: { health: HealthSnapshot }) {
   )
 }
 
-export function Readiness({
+function Readiness({
   health,
   checking,
   onRefresh,

@@ -6,7 +6,7 @@ import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_SETTINGS, getSettings, isTauri, type DictationSettingsPayload } from '@/lib/tauri';
 import { DEFAULT_GRADIENT_COLORS, type GradientColors, type GradientMode } from '@/lib/gradient';
 
-export function App() {
+function App() {
   const [visualizerColor, setVisualizerColor] = useState(DEFAULT_SETTINGS.visualizerColor);
   const [visualizerBackground, setVisualizerBackground] = useState(DEFAULT_SETTINGS.visualizerBackground);
   const [status, setStatus] = useState<DictationStatus>('idle');

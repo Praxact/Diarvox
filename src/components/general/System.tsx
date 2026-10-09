@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
-export function System({
+function System({
   launchAtLogin = false,
   restoreClipboard = true,
   onLaunchChange,

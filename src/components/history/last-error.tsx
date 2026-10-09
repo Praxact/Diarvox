@@ -3,7 +3,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { LastErrorInfo } from '@/lib/tauri'
 
-export function LastError({
+function LastError({
   lastError,
   checking,
 }: {

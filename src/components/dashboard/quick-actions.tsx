@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import type { TestDictationResult } from '@/lib/tauri'
 
-export function QuickActions({
+function QuickActions({
   testing,
   testResult,
   testError,

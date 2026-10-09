@@ -17,7 +17,7 @@ import { COMPUTE_OPTIONS, NO_DOWNLOAD_PROGRESS, NO_WHISPER_MODELS } from './opti
 import { FEATURES } from '@/config/features'
 import { diarizationModelStatus, downloadDiarizationModel, isTauri } from '@/lib/tauri'
 
-export function Model({
+function Model({
   initialPrompt,
   onInitialPromptChange,
   whisperProvider,

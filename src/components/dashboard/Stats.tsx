@@ -47,7 +47,7 @@ function StatTile({
   )
 }
 
-export function Stats({ entries }: { entries: HistoryEntry[] }) {
+function Stats({ entries }: { entries: HistoryEntry[] }) {
   const today = entries.filter((e) => isToday(e.at_unix_ms))
   const yesterdayCount = entries.filter((e) => isYesterday(e.at_unix_ms)).length
   const delta =
