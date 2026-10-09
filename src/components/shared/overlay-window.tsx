@@ -5,18 +5,11 @@ import { useEffect, useMemo, useRef } from 'react';
 import { getCurrentWindow, PhysicalPosition } from '@tauri-apps/api/window';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { type VisualizerState } from '@/hooks/use-wave-visualizer';
-import { saveOverlayPosition } from '@/lib/tauri';
+import { isTauri, saveOverlayPosition } from '@/lib/tauri';
 import { isLightBackground } from '@/lib/color';
 import { type GradientColors, type GradientMode } from '@/lib/gradient';
 
-export type DictationStatus = 'idle' | 'recording' | 'processing';
-
-/* eslint-disable react-refresh/only-export-components -- isTauri/DictationStatus are co-located with their sole consumer on purpose; matches wave-visualizer */
-/** True when running inside the Tauri shell (vs plain browser dev at localhost). */
-// react-doctor-disable-next-line react-doctor/only-export-components -- isTauri/DictationStatus are co-located with their sole consumer on purpose; matches wave-visualizer
-export function isTauri(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
+export type DictationStatus = 'idle' | 'recording' | 'processing'
 
 /** Wave state the visualizer understands, mapped from daemon status. */
 function waveStateFor(status: DictationStatus): VisualizerState {
@@ -154,8 +147,6 @@ export function OverlayWindow({
           className="pointer-events-none relative w-[85%] max-w-md"
         />
       </BackgroundGradient>
-    </div>
-  );
+</div>
+  )
 }
-
-export default OverlayWindow;

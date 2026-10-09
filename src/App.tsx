@@ -1,9 +1,9 @@
 import Root from '@/layout';
-import { OverlayWindow, isTauri, type DictationStatus } from '@/components/shared/overlay-window';
+import { OverlayWindow, type DictationStatus } from '@/components/shared/overlay-window';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { listen } from '@tauri-apps/api/event';
-import { DEFAULT_SETTINGS, getSettings, type DictationSettingsPayload } from '@/lib/tauri';
+import { DEFAULT_SETTINGS, getSettings, isTauri, type DictationSettingsPayload } from '@/lib/tauri';
 import { DEFAULT_GRADIENT_COLORS, type GradientColors, type GradientMode } from '@/lib/gradient';
 
 export function App() {

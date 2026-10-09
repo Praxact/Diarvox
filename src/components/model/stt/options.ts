@@ -1,9 +1,11 @@
 // Shared STT option catalogs + types (imported by the model/ sections).
 // Kept data-only: no components, no hooks, no side effects.
 
-export type DtypeOption = 'f32' | 'f16' | 'bf16'
+import type { WhisperProviderOption } from '@/lib/tauri'
 
-export type WhisperProviderOption = 'local' | 'groq' | 'openai' | 'openrouter'
+// Canonically declared in lib/tauri.ts, next to the settings payload that
+// uses it. Re-exported here because the model/ sections import from here.
+export type { WhisperProviderOption }
 
 export interface WhisperModelOption {
   value: string
