@@ -27,6 +27,14 @@ fn main() {
     // every file: content edits trigger via file mtimes, add/remove/rename
     // via the directory mtimes.
     // NOTE: path is relative to src-tauri/ (this manifest's directory).
-    watch_directory(Path::new("../dist"));
-    tauri_build::build()
+watch_directory(Path::new("../dist"));
+
+      // Embed the multi-size ICO as the exe icon resource. Without this, tauri-build
+      // falls back to `icons/icon.png` (a single 256x256 bitmap), so Windows gets one
+      // oversized image and downscales it for the taskbar/titlebar — visibly blurry.
+      // icon.ico carries 16/24/32/48/64/128/256 and lets Windows pick an exact match.
+      let mut windows = tauri_build::WindowsAttributes::new();
+      windows = windows.window_icon_path("icons/icon.ico");
+      let attributes = tauri_build::Attributes::new().windows_attributes(windows);
+      tauri_build::try_build(attributes).expect("failed to run tauri-build")
 }

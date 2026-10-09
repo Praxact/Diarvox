@@ -21,7 +21,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 # Tauri shell (Step 6) — transparent always-on-top overlay + settings window + tray (spec §3.5)
-tauri = { version = "2", features = ["tray-icon"] }
+# `image-png` decodes the pre-rendered tray icon (icons/tray.png) at runtime.
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
 # Native file picker for Workspace file import (Phase 2)
 tauri-plugin-dialog = "2"
 # Audio decoding (16kHz mono WAV) — kept for debug WAV dump mode

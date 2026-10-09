@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, PhysicalPosition};
 use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
 use windows::Win32::System::Threading::CreateMutexW;
@@ -34,30 +34,21 @@ mod nemotron;
 // Tauri shell — spec §3.5 / Step 6
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Builds a 32x32 orange-filled RGBA icon (used when the bundle has no icon).
-fn fallback_tray_icon() -> tauri::image::Image<'static> {
-    const S: usize = 32;
-    let mut rgba = vec![0u8; S * S * 4];
-    let cx = (S as f32 - 1.0) / 2.0;
-    let cy = cx;
-    let r = cx - 2.0;
-    for y in 0..S {
-        for x in 0..S {
-            let dx = x as f32 - cx;
-            let dy = y as f32 - cy;
-            let inside = dx * dx + dy * dy <= r * r;
-            let i = (y * S + x) * 4;
-            if inside {
-                rgba[i] = 0xE6; // #E67E22 orange
-                rgba[i + 1] = 0x7E;
-                rgba[i + 2] = 0x22;
-                rgba[i + 3] = 0xFF;
-            } else {
-                rgba[i + 3] = 0x00; // transparent
-            }
-        }
-    }
-    tauri::image::Image::new_owned(rgba, S as u32, S as u32)
+/// The tray icon: your own OffRecord mark, pre-rendered at tray size.
+///
+/// `icons/tray.png` is extracted verbatim from the 32x32 entry of
+/// `icons/icon.ico`, so it is the same artwork as the app/taskbar icon — not a
+/// redraw. Rendering the 256x256 `icon.png` here instead made Windows downscale
+/// 8-16x, which smeared the waveform; a native 32px copy keeps it crisp.
+fn tray_icon() -> tauri::image::Image<'static> {
+    // `tray.png` is embedded at compile time, so a decode failure means the asset
+    // is corrupt rather than missing. `default_window_icon` is not a usable
+    // fallback here: it borrows from the `AppHandle`, and the tray outlives it.
+    tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png")).unwrap_or_else(|error| {
+        eprintln!("failed to decode tray.png: {error}");
+        // Flat brand plate, so the tray is never iconless.
+        tauri::image::Image::new_owned([0x0B, 0x0E, 0x0B, 0xFF].repeat(32 * 32), 32, 32)
+    })
 }
 
 /// Tooltip text reflecting the configured hotkey + press behavior.
@@ -84,6 +75,20 @@ pub(crate) fn refresh_tray_tooltip(app: &AppHandle) {
     }
 }
 
+/// Brings the settings window forward from the tray.
+///
+/// The window is created hidden by `--minimized` autostart and hidden again on
+/// close, so the tray icon is the only way back: it must un-hide, un-minimize
+/// and focus. `show` is a no-op on a minimized window, hence the ordering.
+fn show_settings_window(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("settings") else {
+        return;
+    };
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
+}
+
 /// Creates the tray (status line + Quit). Returns the status MenuItem so the
 /// daemon thread can update it per state. Menu events handled via on_menu_event.
 fn build_tray(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
@@ -91,15 +96,25 @@ fn build_tray(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&status, &PredefinedMenuItem::separator(app)?, &quit])?;
 
-    let mut builder = TrayIconBuilder::with_id("main-tray")
+    TrayIconBuilder::with_id("main-tray")
         .menu(&menu)
-        .tooltip("OffRecord — hold Ctrl+Alt to dictate");
-    if let Some(icon) = app.default_window_icon() {
-        builder = builder.icon(icon.clone());
-    } else {
-        builder = builder.icon(fallback_tray_icon());
-    }
-    builder.build(app)?;
+        .tooltip("OffRecord — hold Ctrl+Alt to dictate")
+        .icon(tray_icon())
+        // Without this, a left click pops the context menu instead of emitting a
+        // Click event, so the window could never be opened from the tray. The
+        // menu stays reachable on right click.
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_settings_window(tray.app_handle());
+            }
+        })
+        .build(app)?;
     Ok(status)
 }
 
@@ -218,6 +233,18 @@ pub fn run() {
         .on_menu_event(|app, event| {
             if event.id().as_ref() == "quit" {
                 app.exit(0);
+            }
+        })
+        // Closing the settings window hides it instead of destroying it, so the
+        // app stays resident in the tray (dictation must keep running) and the
+        // tray icon can reopen the window. `app.exit` requests the exit directly
+        // via the runtime, so Quit still tears down normally.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "settings" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
