@@ -205,4 +205,3 @@ export function UrlAudio({ className }: { className?: string }) {
   )
 }
 
-export default UrlAudio

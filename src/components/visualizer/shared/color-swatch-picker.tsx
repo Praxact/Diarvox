@@ -133,4 +133,3 @@ export function ColorSwatchPicker({
   )
 }
 
-export default ColorSwatchPicker

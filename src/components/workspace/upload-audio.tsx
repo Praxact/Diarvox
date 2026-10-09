@@ -322,4 +322,3 @@ export function UploadAudio({ className }: { className?: string }) {
   )
 }
 
-export default UploadAudio

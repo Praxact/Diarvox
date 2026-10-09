@@ -70,4 +70,3 @@ export function OptionDropdown({
   )
 }
 
-export default OptionDropdown

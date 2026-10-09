@@ -82,4 +82,3 @@ export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) 
   )
 }
 
-export default ApiKeySection

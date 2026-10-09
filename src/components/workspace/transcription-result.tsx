@@ -48,4 +48,3 @@ export function TranscriptionResultCard({
   )
 }
 
-export default TranscriptionResultCard

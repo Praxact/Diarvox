@@ -29,4 +29,3 @@ export function PromptSection({
   )
 }
 
-export default PromptSection

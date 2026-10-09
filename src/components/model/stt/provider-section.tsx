@@ -53,4 +53,3 @@ export function ProviderSection({
   )
 }
 
-export default ProviderSection

@@ -511,4 +511,3 @@ export function RecordAudio({ className }: { className?: string }) {
   )
 }
 
-export default RecordAudio

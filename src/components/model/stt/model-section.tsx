@@ -210,4 +210,3 @@ export function ModelSection({
   )
 }
 
-export default ModelSection
