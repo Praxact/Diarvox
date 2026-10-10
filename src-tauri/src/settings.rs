@@ -119,6 +119,29 @@ pub struct GpuProbeVerdict {
     /// verdict from an older probe revision is discarded and re-probed, so a
     /// buggy probe can never permanently whitelist a broken GPU.
     pub probe_rev: u32,
+    /// Which GPU compute path the probe cleared. Some Vulkan drivers advertise
+    /// fp16 but produce numerically wrong results with it (observed on an AMD
+    /// Vega 8 with a 2021 driver: every transcription was silently corrupted).
+    /// Forcing f32 via `GGML_VK_DISABLE_F16` costs 22-48% throughput but yields
+    /// bit-identical output to CPU, so the probe tries fp16 first and records
+    /// which path passed rather than assuming one is correct everywhere.
+    #[serde(default)]
+    pub mode: GpuProbeMode,
+}
+
+/// GPU compute path that passed the self-test. `Cpu` means no GPU path worked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GpuProbeMode {
+    Cpu,
+    GpuF16,
+    GpuF32,
+}
+
+impl Default for GpuProbeMode {
+    fn default() -> Self {
+        Self::Cpu
+    }
 }
 
 impl Default for GpuProbeVerdict {
@@ -127,6 +150,7 @@ impl Default for GpuProbeVerdict {
             verified_ok: false,
             whisper_version: String::new(),
             probe_rev: 0,
+            mode: GpuProbeMode::Cpu,
         }
     }
 }

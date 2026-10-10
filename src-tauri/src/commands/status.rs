@@ -14,10 +14,13 @@ pub struct HealthSnapshot {
     pub mic: Option<String>,
     pub key_present: bool,
     pub cli_present: bool,
-    pub hotkey: String,
-    pub hotkey_mode: String,
-    pub gpu_verified: Option<bool>,
-}
+      pub hotkey: String,
+      pub hotkey_mode: String,
+      pub gpu_verified: Option<bool>,
+      /// Device a transcription will actually use, given the current `compute`
+      /// setting. `None` while the GPU self-test is still pending.
+      pub active_compute: Option<String>,
+  }
 
 #[tauri::command]
 pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
@@ -39,11 +42,34 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
             whisper::get_api_key(&settings.whisper_provider).is_some()
         },
         cli_present: find_whisper_cli_path().exists(),
-        hotkey: settings.hotkey.clone(),
-        hotkey_mode: settings.hotkey_mode.clone(),
-        gpu_verified: *state.gpu_verified.lock(),
-    }
-}
+          hotkey: settings.hotkey.clone(),
+          hotkey_mode: settings.hotkey_mode.clone(),
+          gpu_verified: *state.gpu_verified.lock(),
+          active_compute: active_compute_label(&settings, &state),
+      }
+  }
+
+  /// Human-readable device label for the settings page. A forced setting wins
+  /// over the probe verdict; `auto` reports what the probe cleared, or nothing
+  /// while it is still running.
+  fn active_compute_label(
+      settings: &crate::settings::DictationSettings,
+      state: &State<'_, Arc<AppState>>,
+  ) -> Option<String> {
+      match settings.compute.as_str() {
+          "cpu" => Some("CPU (forced)".into()),
+          "gpu" => Some("GPU (forced, unverified)".into()),
+          _ => match *state.gpu_verified.lock() {
+              Some(true) => Some(match settings.gpu_probe.mode {
+                  crate::settings::GpuProbeMode::GpuF32 => "GPU (fp32)",
+                  _ => "GPU (fp16)",
+              }
+              .into()),
+              Some(false) => Some("CPU (self-test found no working GPU path)".into()),
+              None => None,
+          },
+      }
+  }
 
 /// Most recent daemon failure for the dashboard (`None` = all clear).
 #[tauri::command]

@@ -335,11 +335,12 @@ pub fn run() {
                     let ok = whisper::run_gpu_probe();
                     {
                         let mut settings = probe_state.settings.lock();
-                        settings.gpu_probe = crate::settings::GpuProbeVerdict {
-                            verified_ok: ok,
-                            whisper_version: version.clone(),
-                            probe_rev: whisper::GPU_PROBE_REV,
-                        };
+                          settings.gpu_probe = crate::settings::GpuProbeVerdict {
+                              verified_ok: ok,
+                              whisper_version: version.clone(),
+                              probe_rev: whisper::GPU_PROBE_REV,
+                              mode: whisper::probed_gpu_mode(),
+                          };
                         if let Err(e) = settings.save() {
                             eprintln!("gpu probe: failed to persist verdict ({e:#})");
                         }
