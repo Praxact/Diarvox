@@ -9,6 +9,7 @@ import {
   ColorPickerHue,
   ColorPickerSelection,
 } from './color-picker'
+import { TooltipTip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 const PANEL_WIDTH = 256
@@ -83,16 +84,17 @@ export function ColorSwatchPicker({
 
   return (
     <div className="shrink-0">
-      <button
-        ref={triggerRef}
-        type="button"
-        title={label}
-        aria-label={label}
-        aria-expanded={open}
-        onClick={handleToggle}
-        className={cn('h-9 w-9 rounded-md border', open && 'ring-2 ring-primary')}
-        style={{ background: safeValue }}
-      />
+      <TooltipTip label={label}>
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label={label}
+          aria-expanded={open}
+          onClick={handleToggle}
+          className={cn('h-9 w-9 rounded-md border', open && 'ring-2 ring-primary')}
+          style={{ background: safeValue }}
+        />
+      </TooltipTip>
       {createPortal(
         <>
           {open && (
