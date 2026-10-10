@@ -26,6 +26,12 @@ pub struct HealthSnapshot {
 pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
     let settings = state.settings.lock().clone();
     let local = settings.whisper_provider == "local";
+    // Copy the probe verdict out before building the snapshot. A guard held in a
+    // struct-literal field survives until the end of the statement, so taking it
+    // inline and then calling a helper that locks again would deadlock — the
+    // mutex is not reentrant.
+    let gpu_verified = *state.gpu_verified.lock();
+    let active_compute = active_compute_label(&settings, gpu_verified);
     HealthSnapshot {
         provider: settings.whisper_provider.clone(),
         model: settings.whisper_model.clone(),
@@ -42,29 +48,31 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
             whisper::get_api_key(&settings.whisper_provider).is_some()
         },
         cli_present: find_whisper_cli_path().exists(),
-          hotkey: settings.hotkey.clone(),
-          hotkey_mode: settings.hotkey_mode.clone(),
-          gpu_verified: *state.gpu_verified.lock(),
-          active_compute: active_compute_label(&settings, &state),
-      }
+        hotkey: settings.hotkey.clone(),
+        hotkey_mode: settings.hotkey_mode.clone(),
+        gpu_verified,
+        active_compute,
+    }
   }
 
   /// Human-readable device label for the settings page. A forced setting wins
   /// over the probe verdict; `auto` reports what the probe cleared, or nothing
-  /// while it is still running.
+  /// while it is still running. Takes the verdict as a value, not the mutex.
   fn active_compute_label(
       settings: &crate::settings::DictationSettings,
-      state: &State<'_, Arc<AppState>>,
+      gpu_verified: Option<bool>,
   ) -> Option<String> {
       match settings.compute.as_str() {
           "cpu" => Some("CPU (forced)".into()),
           "gpu" => Some("GPU (forced, unverified)".into()),
-          _ => match *state.gpu_verified.lock() {
-              Some(true) => Some(match settings.gpu_probe.mode {
-                  crate::settings::GpuProbeMode::GpuF32 => "GPU (fp32)",
-                  _ => "GPU (fp16)",
-              }
-              .into()),
+          _ => match gpu_verified {
+              Some(true) => Some(
+                  match settings.gpu_probe.mode {
+                      crate::settings::GpuProbeMode::GpuF32 => "GPU (fp32)",
+                      _ => "GPU (fp16)",
+                  }
+                  .into(),
+              ),
               Some(false) => Some("CPU (self-test found no working GPU path)".into()),
               None => None,
           },
