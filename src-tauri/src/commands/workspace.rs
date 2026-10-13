@@ -55,9 +55,10 @@ pub(crate) async fn transcribe_audio_url(
         .unwrap_or("")
         .to_ascii_lowercase();
     if !audio_decode::extension_allowed(std::path::Path::new(&format!("x.{ext}"))) {
-        return Err(format!(
+        return Err(
             "URL must end in a supported audio type — use one of: wav, mp3, m4a, ogg, mp4, aac, flac"
-        ));
+                .to_string(),
+        );
     }
 
     let client = reqwest::Client::new();

@@ -221,7 +221,7 @@ unsafe extern "system" fn low_level_keyboard_proc(
             || (combo.win && (is_async_down(VK_LWIN.0) || is_async_down(VK_RWIN.0)));
         let key_down = combo.key.is_none()
             || state.key_pressed.load(Ordering::Relaxed)
-            || combo.key.map(|k| is_async_down(k)).unwrap_or(false);
+            || combo.key.map(is_async_down).unwrap_or(false);
 
         let all_down = (!combo.ctrl || ctrl_down)
             && (!combo.alt || alt_down)

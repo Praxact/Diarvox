@@ -4,7 +4,7 @@ use crate::history::HistoryEntry;
 #[tauri::command]
 pub(crate) fn list_history() -> Vec<HistoryEntry> {
     let mut entries = history::load();
-    entries.sort_by(|a, b| b.at_unix_ms.cmp(&a.at_unix_ms));
+    entries.sort_by_key(|e| std::cmp::Reverse(e.at_unix_ms));
     entries
 }
 

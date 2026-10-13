@@ -58,7 +58,7 @@ fn llm_warm_load() -> Result<LlmCleaner> {
     let tokenizer = Tokenizer::from_file(&tokenizer_path).map_err(|e| anyhow::anyhow!("tokenizer load: {e}"))?;
     let device = Device::Cpu;
     let dtype = llm_dtype();
-    let vb = unsafe { VarBuilder::from_mmaped_safetensors(&[weights_path.clone()], dtype, &device).with_context(|| format!("VarBuilder from {}", weights_path.display()))? };
+    let vb = unsafe { VarBuilder::from_mmaped_safetensors(std::slice::from_ref(&weights_path), dtype, &device).with_context(|| format!("VarBuilder from {}", weights_path.display()))? };
     let model = Llama::load(vb, &config).context("SmolLM model load")?;
     let cache = Cache::new(true, dtype, &config, &device)?;
     let eos_token_id = tokenizer.token_to_id("<|im_end|>").unwrap_or(128009);

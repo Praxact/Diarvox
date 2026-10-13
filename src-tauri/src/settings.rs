@@ -178,18 +178,13 @@ impl HostCalibration {
 }
 
 /// GPU compute path that passed the self-test. `Cpu` means no GPU path worked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum GpuProbeMode {
+    #[default]
     Cpu,
     GpuF16,
     GpuF32,
-}
-
-impl Default for GpuProbeMode {
-    fn default() -> Self {
-        Self::Cpu
-    }
 }
 
 impl Default for GpuProbeVerdict {
