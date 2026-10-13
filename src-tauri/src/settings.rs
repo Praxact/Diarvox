@@ -118,7 +118,7 @@ pub struct OverlayPosition {
 pub struct GpuProbeVerdict {
     pub verified_ok: bool,
     pub whisper_version: String,
-    /// Self-test logic revision (see `GPU_PROBE_REV` in whisper.rs). A cached
+    /// Self-test logic revision (see `GPU_PROBE_REV` in whisper/mod.rs). A cached
     /// verdict from an older probe revision is discarded and re-probed, so a
     /// buggy probe can never permanently whitelist a broken GPU.
     pub probe_rev: u32,

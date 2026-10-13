@@ -1,7 +1,7 @@
 pub(crate) const WHISPER_MODEL_PATH: &str = "models/ggml-distil-medium.en.bin";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Submodules — split out from this file; see .project/plans/whisper-module-split-plan.md
+// Submodules; see .project/plans/whisper-module-split-plan.md for the split.
 // ─────────────────────────────────────────────────────────────────────────────
 
 mod calibration;
