@@ -6,17 +6,11 @@
 //! Pure functions: parse stdout/stderr, stage temp WAVs, size the time budget.
 //! Nothing here spawns a process, so the parsing rules are testable alone.
 //!
-//! NOTE: also holds `transcribe_timeout`, which is a budget calculation rather
-//! than output handling. It moves to `process.rs` with the driver in Phase 3.
-
 use anyhow::{Context, Result};
 use std::path::PathBuf;
-use std::time::Duration;
 
 use std::sync::atomic::Ordering;
 
-use super::calibration::{effective_cost_rate, model_cost_units, TIMEOUT_SAFETY_FACTOR};
-use crate::settings::GpuProbeMode;
 
 /// Writes 16k mono `samples` to a uniquely-named temp WAV and returns the path.
 /// Caller must delete the file after use (success or failure).
@@ -224,22 +218,4 @@ pub(crate) fn parse_whisper_segments(stdout: &str, stderr: &str) -> Vec<WhisperS
         }
     }
     segments
-}
-
-/// Timeout for `whisper-cli`: `max(MIN, clip_secs * cost_units * k * safety)`.
-///
-/// Both clip length and model size matter, and the model term dominates: on a
-/// Vega 8, `medium` needed 131s for a 7.5s clip where `tiny` needed 4.0s. A flat
-/// clip-length budget cannot express that, and the 30s floor it used to apply
-/// killed every model above `base`. `device_factor` halves the budget on the GPU
-/// path, where the same work measured ~2x faster.
-pub(super) fn transcribe_timeout(clip_secs: f32, model_file: &str, mode: GpuProbeMode) -> Duration {
-    const MIN_TIMEOUT_SECS: f32 = 30.0;
-    let device_factor = if mode == GpuProbeMode::Cpu { 1.0 } else { 0.5 };
-    let budget = clip_secs.max(1.0)
-        * model_cost_units(model_file)
-        * effective_cost_rate()
-        * TIMEOUT_SAFETY_FACTOR
-        * device_factor;
-    Duration::from_secs_f32(budget.max(MIN_TIMEOUT_SECS))
 }

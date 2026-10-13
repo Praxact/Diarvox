@@ -7,8 +7,10 @@
 use anyhow::{Context, Result};
 
 use super::catalog::{get_api_key, is_allowed_model};
-use super::output::{transcribe_timeout, write_temp_wav_16k};
-use super::{probed_gpu_mode, transcribe_via_cli, WhisperSegment};
+use super::output::write_temp_wav_16k;
+use super::process::{transcribe_timeout, transcribe_via_cli};
+use super::process::probed_gpu_mode;
+use super::WhisperSegment;
 use crate::settings::GpuProbeMode;
 
 
