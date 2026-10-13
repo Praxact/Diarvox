@@ -11,8 +11,9 @@ use std::sync::OnceLock;
 
 use crate::settings::GpuProbeMode;
 
+use super::output::unique_temp_path;
 use super::{
-    find_whisper_cli_path, transcribe_via_cli_inner, unique_temp_path, whisper_cli_version,
+    find_whisper_cli_path, transcribe_via_cli_inner, whisper_cli_version,
 };
 
 /// Headroom over the measured cost. Load contention (Chrome sharing the iGPU)
