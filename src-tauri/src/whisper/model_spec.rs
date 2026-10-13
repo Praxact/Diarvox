@@ -18,7 +18,7 @@ pub(crate) struct ModelRequirements {
 /// the file begins with the bytes of `0x67676d6c` — `"lmgg"`, the reverse of
 /// `"ggml"`. Every local model file starts that way. Comparing against `b"ggml"`
 /// directly rejects all of them on Windows.
-pub(super) fn has_ggml_magic(header: &[u8]) -> bool {
+fn has_ggml_magic(header: &[u8]) -> bool {
     const MAGIC: u32 = 0x6767_6d6c;
     match header[..4].try_into() {
         Ok(bytes) => u32::from_le_bytes(bytes) == MAGIC,
@@ -64,7 +64,7 @@ const COMPUTE_BUFFER_FACTOR: f64 = 1.6;
 /// Weights are stored at `ftype` precision: 1 is f16 (2 bytes), 2+ are quantized
 /// (1 byte). Used only as a sanity check against the real file length — the file
 /// is authoritative, since quantization blocks carry per-block scales.
-pub(super) fn expected_weight_bytes(
+fn expected_weight_bytes(
     n_vocab: i32,
     audio_state: i32,
     audio_layer: i32,
@@ -81,18 +81,18 @@ pub(super) fn expected_weight_bytes(
 }
 
 #[derive(Debug, Clone, Copy)]
-pub(super) struct HeaderVocab {
-    pub(super) n_vocab: i32,
-    pub(super) audio_state: i32,
-    pub(super) audio_layer: i32,
-    pub(super) text_state: i32,
-    pub(super) text_layer: i32,
-    pub(super) n_mels: i32,
-    pub(super) ftype: i32,
+struct HeaderVocab {
+    n_vocab: i32,
+    audio_state: i32,
+    audio_layer: i32,
+    text_state: i32,
+    text_layer: i32,
+    n_mels: i32,
+    ftype: i32,
 }
 
 impl HeaderVocab {
-    pub(super) fn parse(header: &[u8]) -> Option<Self> {
+    fn parse(header: &[u8]) -> Option<Self> {
         const HEADER_BYTES: usize = 4 + 11 * 4;
         if header.len() < HEADER_BYTES || !has_ggml_magic(header) {
             return None;
@@ -170,7 +170,7 @@ impl ModelRequirements {
     }
 }
 
-pub(super) fn read_header(path: &std::path::Path) -> Option<Vec<u8>> {
+fn read_header(path: &std::path::Path) -> Option<Vec<u8>> {
     use std::io::Read;
     let mut header = vec![0u8; 4 + 11 * 4];
     std::fs::File::open(path)

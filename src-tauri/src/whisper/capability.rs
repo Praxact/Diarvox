@@ -54,17 +54,17 @@ pub(crate) enum ModelCapability {
 /// demanded 50% slack on top of `peak + reserve`, which compounded the two and
 /// refused models with comfortable headroom. That second margin is gone;
 /// `TIGHT_SLACK_BYTES` is an absolute figure, not a fraction.
-pub(super) const MEMORY_RESERVE_BYTES: u64 = 768 * 1_048_576;
+const MEMORY_RESERVE_BYTES: u64 = 768 * 1_048_576;
 
 /// Free memory left over after the reserve at which the verdict is "tight" rather
 /// than fine: enough headroom to load, not enough to be comfortable.
-pub(super) const TIGHT_SLACK_BYTES: u64 = 512 * 1_048_576;
+const TIGHT_SLACK_BYTES: u64 = 512 * 1_048_576;
 
 /// Verdict for a known peak and a given amount of free memory.
 ///
 /// Split out from [`model_capability`] so the thresholds can be tested against
 /// real model files without depending on whatever else is running on the host.
-pub(super) fn capability_from_peak(peak_bytes: u64, available_bytes: u64) -> ModelCapability {
+fn capability_from_peak(peak_bytes: u64, available_bytes: u64) -> ModelCapability {
     if available_bytes == u64::MAX {
         return ModelCapability::Ok;
     }
@@ -95,7 +95,7 @@ pub(crate) fn model_capability(model_file: &str, available_bytes: u64) -> ModelC
 /// Formats a memory figure for display: megabytes below a gigabyte, gigabytes
 /// above. Whole-GB rounding reported a 343 MB requirement as "0 GB", which reads
 /// as nonsense to the user.
-pub(super) fn format_memory(mb: u64) -> String {
+fn format_memory(mb: u64) -> String {
     if mb < 1024 {
         format!("{mb} MB")
     } else {

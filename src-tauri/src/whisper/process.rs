@@ -140,7 +140,7 @@ pub(crate) fn probe_text_matches(output: &str) -> bool {
 }
 
 /// End timestamp (secs) of one `[HH:MM:SS.mmm --> HH:MM:SS.mmm]` segment line.
-pub(super) fn parse_segment_end(line: &str) -> Option<f32> {
+fn parse_segment_end(line: &str) -> Option<f32> {
     let t = line.trim().strip_prefix('[')?;
     let (_, end) = t.split_once("-->")?;
     // Cut at the first `]` — transcript text follows it on the same line.
@@ -156,7 +156,7 @@ pub(super) fn parse_segment_end(line: &str) -> Option<f32> {
 }
 
 /// Fraction of the clip covered by timestamped segments (0.0 when none).
-pub(super) fn segment_coverage(stdout: &str, audio_secs: f32) -> f32 {
+fn segment_coverage(stdout: &str, audio_secs: f32) -> f32 {
     if audio_secs <= 0.0 {
         return 0.0;
     }
@@ -168,7 +168,7 @@ pub(super) fn segment_coverage(stdout: &str, audio_secs: f32) -> f32 {
 }
 
 /// True when the samples carry real signal (not digital silence).
-pub(super) fn audio_is_audible(samples: &[f32]) -> bool {
+fn audio_is_audible(samples: &[f32]) -> bool {
     if samples.is_empty() {
         return false;
     }
@@ -308,7 +308,7 @@ pub(crate) fn run_gpu_probe() -> bool {
 static PROBED_GPU_MODE: OnceLock<AtomicU8> = OnceLock::new();
 
 impl GpuProbeMode {
-    pub(super) const fn as_u8(self) -> u8 {
+    const fn as_u8(self) -> u8 {
         match self {
             Self::Cpu => 0,
             Self::GpuF16 => 1,
@@ -316,7 +316,7 @@ impl GpuProbeMode {
         }
     }
 
-    pub(super) const fn from_u8(value: u8) -> Self {
+    const fn from_u8(value: u8) -> Self {
         match value {
             1 => Self::GpuF16,
             2 => Self::GpuF32,
@@ -327,7 +327,7 @@ impl GpuProbeMode {
 
 /// Records the mode the probe cleared. Called by `run_gpu_probe` for each rung it
 /// tries, and by `seed_gpu_mode_from_cache` when a stored verdict is reused.
-pub(super) fn record_gpu_mode(mode: GpuProbeMode) {
+fn record_gpu_mode(mode: GpuProbeMode) {
     PROBED_GPU_MODE
         .get_or_init(|| AtomicU8::new(mode.as_u8()))
         .store(mode.as_u8(), Ordering::Relaxed);

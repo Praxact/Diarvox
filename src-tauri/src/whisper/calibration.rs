@@ -35,14 +35,14 @@ pub(super) const TIMEOUT_SAFETY_FACTOR: f32 = 2.0;
 /// `tiny` (1.0 unit) took 4.0s for a 7.5s clip, giving 0.533. Multiplying by this
 /// rate is what converts cost units into seconds. A faster host measures a
 /// *smaller* rate and therefore gets a *smaller* budget — the correct direction.
-pub(super) const COST_RATE_PER_UNIT: f32 = 0.5316;
+const COST_RATE_PER_UNIT: f32 = 0.5316;
 
 /// Per-model cost in units relative to `tiny`, ordered by increasing cost.
 /// `large` and `large-v3-turbo` are distinct from `medium` on the evidence of
 /// their ggml headers: 32 encoder layers against 24, and turbo runs 128 mel
 /// bands against 80. Values beyond `medium` are estimates extrapolated from
 /// those headers, not measurements.
-pub(super) const MODEL_COST_UNITS: &[(&str, f32)] = &[
+const MODEL_COST_UNITS: &[(&str, f32)] = &[
     ("ggml-tiny", 1.0),
     ("ggml-base", 2.1),
     ("ggml-distil-small", 6.5),
@@ -96,7 +96,7 @@ fn host_rate_per_unit() -> Option<f64> {
 /// reports a larger figure — and a faster host needs a *smaller* budget, so the
 /// budget divides by it. Multiplying would invert the relationship and make fast
 /// machines wait longer, not less.
-pub(super) fn cost_rate_for(measured: Option<f64>) -> f32 {
+fn cost_rate_for(measured: Option<f64>) -> f32 {
     measured
         .filter(|value| value.is_finite() && *value > 0.0)
         .map_or(COST_RATE_PER_UNIT, |value| value as f32)

@@ -1,7 +1,9 @@
 //! Turning whisper-cli output into text, and speech into a file it can read.
 //!
-//! Widened to `pub(super)` because the driver and the test module still live in
-//! the parent and call these directly.
+//! Two items here are `pub(super)` because sibling modules reach them:
+//! `unique_temp_path` (staging for calibration and the driver) and
+//! `stderr_has_vulkan_backend` (the driver checks it to confirm a GPU actually
+//! engaged rather than silently falling back to CPU).
 //!
 //! Pure functions: parse stdout/stderr, stage temp WAVs, size the time budget.
 //! Nothing here spawns a process, so the parsing rules are testable alone.
@@ -60,7 +62,7 @@ pub(crate) struct WhisperSegment {
 }
 
 /// Parses `HH:MM:SS.mmm` into seconds. Returns None on malformed input.
-pub(super) fn parse_hms(s: &str) -> Option<f32> {
+fn parse_hms(s: &str) -> Option<f32> {
     let s = s.trim();
     let (hms, ms) = s.split_once('.')?;
     let mut parts = hms.split(':');
@@ -76,7 +78,7 @@ pub(super) fn parse_hms(s: &str) -> Option<f32> {
 
 /// Splits a `[START --> END] text` line into times + text. Returns None when
 /// the line has no valid timestamp block or the text is empty.
-pub(super) fn split_timestamped_line(line: &str) -> Option<(f32, f32, &str)> {
+fn split_timestamped_line(line: &str) -> Option<(f32, f32, &str)> {
     let t = line.trim();
     if !t.starts_with('[') || !t.contains("-->") {
         return None;
@@ -92,7 +94,7 @@ pub(super) fn split_timestamped_line(line: &str) -> Option<(f32, f32, &str)> {
 
 /// Strips whisper-cli timestamp prefix like `[00:00:00.000 --> 00:00:03.000]  hello`
 /// leaving just the transcript text.
-pub(super) fn strip_timestamp_prefix(line: &str) -> &str {
+fn strip_timestamp_prefix(line: &str) -> &str {
     if let Some(idx) = line.find(']') {
         // `]  ` pattern after the timestamp block
         let after = &line[idx + 1..];
@@ -122,7 +124,7 @@ pub(super) fn stderr_has_vulkan_backend(stderr: &str) -> bool {
 /// The wrapper must enclose the ENTIRE string with no interior delimiter of the
 /// same kind: `(coughing) hello (sneezing)` starts with `(` and ends with `)`
 /// but is real speech with two marker spans — it must NOT be swallowed.
-pub(super) fn is_pure_nonspeech_marker(text: &str) -> bool {
+fn is_pure_nonspeech_marker(text: &str) -> bool {
     let t = text.trim();
     let len = t.len();
     if len < 2 {
