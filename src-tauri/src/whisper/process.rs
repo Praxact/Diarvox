@@ -544,6 +544,15 @@ pub(super) fn transcribe_via_cli_inner(
 /// the guard retries once on CPU when GPU segments under-cover audible audio.
 /// Use `transcribe_via_cli_inner` directly only when the RAW backend output
 /// is needed (e.g. `run_gpu_probe`, which must see un-laundered GPU output).
+/// Whether a GPU run's output is too short to trust and should be redone on CPU.
+///
+/// The thresholds are policy, not mechanics, so they live apart from the
+/// subprocess: `[BLANK_AUDIO]` and a truncated clip must both be able to
+/// trigger the retry without a child process ever being spawned.
+fn coverage_retry_needed(use_gpu: bool, clip_secs: f32, coverage: f32) -> bool {
+    use_gpu && clip_secs >= COVERAGE_MIN_AUDIO_SECS && coverage < COVERAGE_MIN_RATIO
+}
+
 pub(crate) fn transcribe_via_cli(
     samples: &[f32],
     model_file: &str,
@@ -562,11 +571,7 @@ pub(crate) fn transcribe_via_cli(
     // retry once on CPU. False positives cost one extra CLI call and still
     // return a transcript; they never corrupt output (the retry calls the
     // inner function directly, so it cannot recurse).
-    if use_gpu
-        && clip_secs >= COVERAGE_MIN_AUDIO_SECS
-        && audio_is_audible(samples)
-        && coverage < COVERAGE_MIN_RATIO
-    {
+    if coverage_retry_needed(use_gpu, clip_secs, coverage) && audio_is_audible(samples) {
         eprintln!(
             "whisper-cli: low segment coverage on GPU path — retrying once on CPU"
         );
@@ -600,6 +605,36 @@ mod tests {
     use super::*;
     use std::path::Path;
     use wait_timeout::ChildExt;
+
+    /// The coverage guard is the backstop for a GPU backend that exits 0 with
+    /// truncated output. Its thresholds were previously only reachable through a
+    /// real subprocess, so they were untested.
+    #[test]
+    fn coverage_guard_should_retry_a_long_gpu_clip_that_covers_too_little_audio() {
+        assert!(coverage_retry_needed(true, 6.5, 0.31));
+    }
+
+    #[test]
+    fn coverage_guard_should_never_retry_the_cpu_path() {
+        // Even a hopeless coverage figure is not a reason to re-run on CPU.
+        assert!(!coverage_retry_needed(false, 6.5, 0.0));
+    }
+
+    #[test]
+    fn coverage_guard_should_never_retry_a_short_clip() {
+        // Short utterances can legitimately cover a fraction of their window.
+        assert!(!coverage_retry_needed(true, 5.99, 0.0));
+        // The floor itself does retry, so the boundary is inclusive.
+        assert!(coverage_retry_needed(true, COVERAGE_MIN_AUDIO_SECS, 0.0));
+    }
+
+    #[test]
+    fn coverage_guard_should_accept_output_at_or_above_the_minimum_ratio() {
+        assert!(!coverage_retry_needed(true, 6.5, COVERAGE_MIN_RATIO));
+        assert!(!coverage_retry_needed(true, 6.5, 1.0));
+        // Just under the threshold is the case the guard exists for.
+        assert!(coverage_retry_needed(true, 6.5, COVERAGE_MIN_RATIO - 0.01));
+    }
     use super::super::testutil::{load_test_wav_16k};
 
 #[test] fn normalize_for_match_should_lowercase_and_strip_punctuation() { assert_eq!(normalize_for_match("Hello, THIS is a test... of the Dictation Pipeline!"), "hello this is a test of the dictation pipeline"); }

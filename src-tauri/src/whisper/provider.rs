@@ -247,3 +247,76 @@ pub(crate) fn provider_for(
         _ => anyhow::bail!("Unknown whisper provider: {provider}"),
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every model the Settings UI offers for a cloud provider must be accepted;
+    /// a rejection here silently sends the user down the local path instead.
+    #[test]
+    fn cloud_allow_list_should_accept_every_advertised_cloud_model() {
+        for m in [
+            "whisper-large-v3",
+            "whisper-large-v3-turbo",
+            "distil-whisper-large-v3-en",
+            "whisper-1",
+            "gpt-4o-transcribe",
+            "gpt-4o-mini-transcribe",
+            "openai/whisper-large-v3",
+            "openai/whisper-1",
+            "openai/gpt-4o-transcribe",
+        ] {
+            assert!(cloud_model_allowed(m), "{m} should be allowed");
+        }
+    }
+
+    #[test]
+    fn cloud_allow_list_should_reject_unknown_models_and_be_exact() {
+        // The allow-list is the gate on a metered API, so near-misses must fail.
+        for m in ["", "whisper-2", "gpt-4o", "Whisper-1", "whisper-large-v3 ", "evil-model"] {
+            assert!(!cloud_model_allowed(m), "{m} must not be allowed");
+        }
+    }
+
+    #[test]
+    fn cloud_allow_list_should_also_accept_local_model_files() {
+        // A locally downloaded model is a valid cloud model name too.
+        assert!(cloud_model_allowed("ggml-base.en.bin"));
+        assert!(!cloud_model_allowed("ggml-not-a-model.bin"));
+    }
+
+    #[test]
+    fn provider_for_should_reject_an_unknown_provider_and_name_it() {
+        // `Box<dyn WhisperProvider>` is not Debug, so unwrap_err is unavailable.
+        let err = provider_for("bedrock", "ggml-base.en.bin", true)
+            .err()
+            .expect("an unknown provider must be rejected");
+        assert!(
+            err.to_string().contains("bedrock"),
+            "the error should name the provider, got: {err}"
+        );
+    }
+
+    #[test]
+    fn provider_for_should_build_local_without_reading_the_keyring() {
+        // The local path must never depend on a stored API key.
+        assert!(provider_for("local", "ggml-base.en.bin", true).is_ok());
+        assert!(provider_for("local", "ggml-base.en.bin", false).is_ok());
+    }
+
+    /// `cloud_transcribe` must reject an unlisted model before it opens a socket
+    /// or spends anything; that ordering is the whole point of the check.
+    #[test]
+    fn cloud_transcribe_should_reject_an_unlisted_model_without_sending_anything() {
+        let err = cloud_transcribe("groq", "evil-model", "key", &[], None, None).unwrap_err();
+        assert!(err.to_string().contains("allow-list"), "got: {err}");
+    }
+
+    #[test]
+    fn cloud_transcribe_should_reject_an_unknown_provider_before_sending_anything() {
+        let err = cloud_transcribe("bedrock", "whisper-1", "key", &[], None, None).unwrap_err();
+        assert!(err.to_string().contains("bedrock"), "got: {err}");
+    }
+}
