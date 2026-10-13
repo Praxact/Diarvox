@@ -4,7 +4,24 @@ import { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import Model from '@/components/model/stt/STT-Model'
+import type { ModelCapability } from '@/components/model/stt/options'
 import { getHealth, type DictationSettings } from '@/lib/tauri'
+
+/** Shape returned by the `list_whisper_models` command. The capability fields
+ *  are optional so an older daemon build (or a partial payload) still parses. */
+interface WhisperModelRow {
+  file: string
+  label: string
+  params: string
+  size_mb: number
+  hint: string
+  is_downloaded: boolean
+  required_memory_mb?: number | null
+  requirements_are_measured?: boolean
+  capability?: ModelCapability
+  capability_hint?: string | null
+  available_memory_mb?: number
+}
 
 export default function ModelsPage({
   settings,
@@ -13,9 +30,7 @@ export default function ModelsPage({
   settings: DictationSettings
   onUpdate: <K extends keyof DictationSettings>(key: K, value: DictationSettings[K]) => void
 }) {
-  const [whisperModels, setWhisperModels] = useState<
-    { file: string; label: string; params: string; size_mb: number; hint: string; is_downloaded: boolean }[]
-  >([])
+  const [whisperModels, setWhisperModels] = useState<WhisperModelRow[]>([])
   const [downloadProgress, setDownloadProgress] = useState<Record<string, { downloaded: number; total: number }>>({})
   const [isDownloading, setIsDownloading] = useState<string | null>(null)
   const [gpuVerified, setGpuVerified] = useState<boolean | null>(null)
@@ -94,6 +109,11 @@ export default function ModelsPage({
         size: `${m.size_mb}MB`,
         hint: m.hint,
         is_downloaded: m.is_downloaded,
+        required_memory_mb: m.required_memory_mb ?? null,
+        requirements_are_measured: m.requirements_are_measured ?? false,
+        capability: m.capability ?? 'ok',
+        capability_hint: m.capability_hint ?? null,
+        available_memory_mb: m.available_memory_mb ?? 0,
       }))
     : undefined
 

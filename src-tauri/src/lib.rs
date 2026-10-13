@@ -260,6 +260,7 @@ pub fn run() {
             commands::keys::set_api_key,
             commands::keys::test_whisper_key,
             commands::status::get_health,
+            commands::status::recalibrate_host,
             commands::status::get_last_error,
             commands::dictation::test_dictation,
             commands::dictation::transcribe_samples,
@@ -313,22 +314,30 @@ pub fn run() {
                 .name("gpu-probe".into())
                 .spawn(move || {
                     let version = whisper::whisper_cli_version();
-                    let cached: Option<bool> = {
+                    let cached: Option<(bool, crate::settings::GpuProbeMode)> = {
                         let settings = probe_state.settings.lock();
                         if !version.is_empty()
                             && version != "unknown"
                             && settings.gpu_probe.whisper_version == version
                             && settings.gpu_probe.probe_rev == whisper::GPU_PROBE_REV
                         {
-                            Some(settings.gpu_probe.verified_ok)
+                            Some((
+                                settings.gpu_probe.verified_ok,
+                                settings.gpu_probe.mode,
+                            ))
                         } else {
                             None
                         }
                     };
-                    if let Some(ok) = cached {
+                    if let Some((ok, mode)) = cached {
                         eprintln!(
-                            "gpu probe: cached verdict for whisper {version}: gpu_ok={ok}"
+                            "gpu probe: cached verdict for whisper {version}: gpu_ok={ok} mode={mode:?}"
                         );
+                        // The probe body never runs on a cache hit, so the in-memory
+                        // compute path has to be restored here. Without this the child
+                        // would spawn without the fp32 workaround and silently fall back
+                        // to the fp16 kernels that failed the probe in the first place.
+                        whisper::seed_gpu_mode_from_cache(mode);
                         *probe_state.gpu_verified.lock() = Some(ok);
                         return;
                     }
@@ -345,11 +354,47 @@ pub fn run() {
                             eprintln!("gpu probe: failed to persist verdict ({e:#})");
                         }
                     }
-                    *probe_state.gpu_verified.lock() = Some(ok);
-                })
-                .expect("failed to spawn gpu probe thread");
-            Ok(())
-        })
+*probe_state.gpu_verified.lock() = Some(ok);
+                  })
+                  .expect("failed to spawn gpu probe thread");
+
+              // Host speed calibration. Runs on the same background thread so the
+              // extra transcription never delays the window. A stored measurement
+              // for this whisper version is reused, so this costs one run per
+              // machine rather than per launch.
+              let calibrate_state = Arc::clone(&state_for_setup);
+              std::thread::Builder::new()
+                  .name("host-calibration".into())
+                  .spawn(move || {
+                      let version = whisper::whisper_cli_version();
+                      let cached = {
+                          let settings = calibrate_state.settings.lock();
+                          settings
+                              .host_calibration
+                              .is_usable(&version, whisper::CALIBRATION_REV)
+                      };
+                      if cached {
+                          let settings = calibrate_state.settings.lock();
+                          let stored = settings.host_calibration.cost_rate;
+                          whisper::record_host_cost_rate(stored);
+                          eprintln!(
+                              "calibration: cached measurement for whisper {version}: \
+                             {stored:.4} s/audio-s/unit"
+                          );
+                          return;
+                      }
+                      let Some(measurement) = whisper::calibrate_host() else {
+                          return;
+                      };
+                      let mut settings = calibrate_state.settings.lock();
+                      settings.host_calibration = measurement;
+                      if let Err(e) = settings.save() {
+                          eprintln!("calibration: failed to persist measurement ({e:#})");
+                      }
+                  })
+                  .expect("failed to spawn host calibration thread");
+              Ok(())
+          })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

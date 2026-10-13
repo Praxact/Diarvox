@@ -24,12 +24,25 @@ import {
   type WhisperProviderOption,
 } from './options'
 
+/** Shown beside a model that cannot run here, with the reason. Selection stays
+ *  allowed — the user may free memory first, or switch to CPU themselves. */
+function CapabilityNote({ opt }: { opt: WhisperModelOption }) {
+  if (opt.capability === 'ok' || opt.capability === 'notDownloaded') return null
+  const insufficient = opt.capability === 'insufficientMemory'
+  return (
+    <span className="flex items-start gap-1 text-xs text-muted-foreground">
+      <span aria-hidden>⚠</span>
+      <span>{opt.capability_hint ?? (insufficient ? 'Not enough free memory.' : 'Low on free memory.')}</span>
+    </span>
+  )
+}
+
 function ModelRadioRow({
   opt,
   downloaded,
   isLocal,
 }: {
-  opt: { value: string; label: string; params?: string; size?: string; hint?: string }
+  opt: WhisperModelOption
   downloaded: boolean
   isLocal: boolean
 }) {
@@ -54,10 +67,11 @@ function ModelRadioRow({
           )}
         </span>
         <span className="text-xs text-muted-foreground">{opt.hint ?? ''}</span>
+{isLocal && <CapabilityNote opt={opt} />}
       </div>
-    </DropdownMenuRadioItem>
-  )
-}
+      </DropdownMenuRadioItem>
+    )
+  }
 
 function DownloadStatus({
   whisperModel,
@@ -182,9 +196,17 @@ export function ModelSection({
                   ? WHISPER_MODEL_OPTIONS
                   : (PROVIDER_MODEL_OPTIONS[whisperProvider as WhisperProviderOption] as unknown as typeof WHISPER_MODEL_OPTIONS)
                 ).map((opt) => {
-                  const info = isLocal ? whisperModels.find((m) => m.value === opt.value) : null
-                  const downloaded = isLocal ? (info?.is_downloaded ?? false) : true
-                  return <ModelRadioRow key={opt.value} opt={opt} downloaded={downloaded} isLocal={isLocal} />
+const info = isLocal ? whisperModels.find((m) => m.value === opt.value) : null
+                    const downloaded = isLocal ? (info?.is_downloaded ?? false) : true
+                    // `info` carries the capability fields the static catalog lacks.
+                    return (
+                      <ModelRadioRow
+                        key={opt.value}
+                        opt={{ ...opt, ...info }}
+                        downloaded={downloaded}
+                        isLocal={isLocal}
+                      />
+                    )
                 })}
               </DropdownMenuRadioGroup>
             </div>

@@ -7,6 +7,10 @@ import type { WhisperProviderOption } from '@/lib/tauri'
 // uses it. Re-exported here because the model/ sections import from here.
 export type { WhisperProviderOption }
 
+/** Whether a model can run on this machine given current free memory. Mirrors
+ *  the Rust `ModelCapability` enum. */
+export type ModelCapability = 'ok' | 'tight' | 'insufficientMemory' | 'notDownloaded'
+
 export interface WhisperModelOption {
   value: string
   label: string
@@ -14,6 +18,16 @@ export interface WhisperModelOption {
   size?: string
   hint?: string
   is_downloaded?: boolean
+  /** Peak memory the model needs, in MB. Null when not downloaded. */
+  required_memory_mb?: number | null
+  /** True when `required_memory_mb` came from the model's own ggml header. */
+  requirements_are_measured?: boolean
+  /** Whether the model can run here now. */
+  capability?: ModelCapability
+  /** Plain-language reason when `capability` is not `ok`. */
+  capability_hint?: string | null
+  /** Free physical memory, in MB. */
+  available_memory_mb?: number
 }
 
 export const WHISPER_MODEL_OPTIONS: { value: string; label: string; params: string; size: string; hint: string }[] = [

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import General from '@/components/general/Hotkey'
 import Audio from '@/components/general/Audio'
 import System from '@/components/general/System'
-import { getHealth, type DictationSettings } from '@/lib/tauri'
+import { getHealth, recalibrateHost, type CalibrationInfo, type DictationSettings } from '@/lib/tauri'
 
 export default function GeneralPage({
   settings,
@@ -16,14 +16,20 @@ export default function GeneralPage({
   onUpdate: <K extends keyof DictationSettings>(key: K, value: DictationSettings[K]) => void
   micDevices: { id: string; label: string }[]
 }) {
-  // The self-test runs in the background at startup, so this arrives late and can
-  // change on its own — poll rather than reading it once on mount.
+  // The self-test and the host calibration both run in the background at startup,
+  // so these arrive late and can change on their own — poll rather than reading
+  // once on mount.
   const [activeCompute, setActiveCompute] = useState<string | undefined>()
+  const [calibration, setCalibration] = useState<CalibrationInfo | null>(null)
+  const [isRecalibrating, setIsRecalibrating] = useState(false)
+  const [recalibrateNotice, setRecalibrateNotice] = useState<string>()
   useEffect(() => {
     let cancelled = false
     const read = async () => {
       const health = await getHealth()
-      if (!cancelled) setActiveCompute(health?.active_compute ?? undefined)
+      if (cancelled) return
+      setActiveCompute(health?.active_compute ?? undefined)
+      setCalibration(health?.calibration ?? null)
     }
     void read()
     const timer = setInterval(read, 2000)
@@ -32,6 +38,21 @@ export default function GeneralPage({
       clearInterval(timer)
     }
   }, [settings.compute])
+
+  // Re-measuring costs a transcription, so it runs on the daemon thread at the
+  // next launch rather than blocking the UI thread.
+  const handleRecalibrate = async () => {
+    setIsRecalibrating(true)
+    setRecalibrateNotice(undefined)
+    try {
+      await recalibrateHost()
+      setCalibration(null)
+      setRecalibrateNotice('Restart OffRecord to measure this machine again.')
+    } catch (error) {
+      setRecalibrateNotice(`Could not clear the measurement: ${String(error)}`)
+      setIsRecalibrating(false)
+    }
+  }
 
   return (
     <div className="bg-background overflow-x-hidden">
@@ -54,6 +75,10 @@ export default function GeneralPage({
           restoreClipboard={settings.restoreClipboard}
           compute={settings.compute}
           activeCompute={activeCompute}
+          calibration={calibration}
+          isRecalibrating={isRecalibrating}
+          recalibrateNotice={recalibrateNotice}
+          onRecalibrate={() => void handleRecalibrate()}
           onLaunchChange={(v) => onUpdate('launchAtStartup', v)}
           onRestoreChange={(v) => onUpdate('restoreClipboard', v)}
           onComputeChange={(v) => onUpdate('compute', v)}

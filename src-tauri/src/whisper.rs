@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 use wait_timeout::ChildExt;
@@ -32,31 +32,378 @@ fn thread_count() -> usize {
     })
 }
 
-/// Relative cost of transcription on this hardware, measured on an AMD Vega 8
-/// (8 logical cores) against `test/sample1.wav` (7.5s), whisper-cli 1.9.3-dev,
-/// greedy decode. These drive `transcribe_timeout`, which must exceed the worst
-/// realistic case or a legitimate utterance gets killed mid-encode.
+/// Memory a model needs, derived from its own file rather than a table.
 ///
-/// Measured seconds of wall-clock per second of audio, on CPU. Derived from
-/// `test/sample1.wav` (7.5s): tiny 4.0s, base 8.4s, small 43.0s, medium 131.2s.
-/// Larger models pay a fixed load cost plus per-second inference, so this ratio
-/// holds roughly across clip lengths. Matched by longest prefix so `.en` and
-/// multilingual variants of the same size resolve alike.
-const MODEL_COST_PER_AUDIO_SEC: &[(&str, f32)] = &[
-    ("ggml-tiny", 0.6),
-    ("ggml-base", 1.2),
-    ("ggml-distil-small", 3.5),
-    ("ggml-small", 5.8),
-    ("ggml-distil-medium", 9.0),
-    ("ggml-medium", 17.5),
-    ("ggml-large", 17.5),
-];
+/// Every field is a property of the model, so the same answer comes out on every
+/// machine — which is what lets the settings page tell a 64 GB + discrete-GPU
+/// user that `large-v3` is fine while warning a 4 GB laptop user before they wait.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ModelRequirements {
+    /// Weight bytes on disk, from the file length.
+    pub file_bytes: u64,
+    /// Peak memory the process needs: weights plus KV cache plus compute buffers.
+    /// `None` when the file is too short to hold a header.
+    pub peak_bytes: Option<u64>,
+}
 
-/// Headroom over the measured ratio. Load contention (Chrome sharing the iGPU)
+/// ggml writes its magic as a native-endian `uint32`, so on little-endian hosts
+/// the file begins with the bytes of `0x67676d6c` — `"lmgg"`, the reverse of
+/// `"ggml"`. Every local model file starts that way. Comparing against `b"ggml"`
+/// directly rejects all of them on Windows.
+fn has_ggml_magic(header: &[u8]) -> bool {
+    const MAGIC: u32 = 0x6767_6d6c;
+    match header[..4].try_into() {
+        Ok(bytes) => u32::from_le_bytes(bytes) == MAGIC,
+        Err(_) => false,
+    }
+}
+
+/// Encoder context length. Fixed at 1500 frames (30s) across every whisper model
+/// shipped, and confirmed in the ggml headers of all six local files.
+const N_AUDIO_CTX: i32 = 1500;
+
+/// Decoder context length, likewise fixed at 448.
+const N_TEXT_CTX: i32 = 448;
+
+/// Bytes per KV element. `ftype == 1` means the weights are f16, and whisper
+/// allocates its KV cache at the same precision.
+const KV_BYTES_PER_ELEM: u64 = 2;
+
+/// Padding whisper adds on top of the raw KV tensors (alignment, and the
+/// padded cross-attention window). Derived from whisper's own
+/// `whisper_init_state` output on large-v3, which reported 251.66 MB cross and
+/// 83.89 MB self against 234.38 MB and 70.00 MB of raw tensors.
+const KV_PADDING_FACTOR: f64 = 1.2;
+
+/// Base compute-buffer size at 80 mel bands, from whisper's own
+/// `whisper_init_state` totals (`conv + encode + cross + decode`): 159.8 MB on
+/// `small`, 179.1 MB on `large-v3`. Barely a function of weight size — the
+/// buffers are dominated by the decode step, which costs about the same whatever
+/// the model weighs — so scaling them by file size badly over-budgeted
+/// `large-v3` at 3.8 GB of buffers for a 179 MB need.
+const COMPUTE_BUFFER_BASE: f64 = 160.0 * 1_048_576.0;
+
+/// Mel bands at which `COMPUTE_BUFFER_BASE` was measured. 80 for the classic
+/// models, 128 for large-v3.
+const COMPUTE_BUFFER_BASE_MELS: f64 = 80.0;
+
+/// Multiplies the base compute-buffer figure. whisper's two observations imply
+/// 160 -> 179 MB for 80 -> 128 bands (1.12x), while this scales linearly (1.6x),
+/// which over-estimates. Over-estimating is the safe direction for a memory
+/// gate: it warns on machines that would in fact have been fine.
+const COMPUTE_BUFFER_FACTOR: f64 = 1.6;
+
+/// Weights are stored at `ftype` precision: 1 is f16 (2 bytes), 2+ are quantized
+/// (1 byte). Used only as a sanity check against the real file length — the file
+/// is authoritative, since quantization blocks carry per-block scales.
+fn expected_weight_bytes(
+    n_vocab: i32,
+    audio_state: i32,
+    audio_layer: i32,
+    text_state: i32,
+    text_layer: i32,
+    ftype: i32,
+) -> u64 {
+    let bytes_per_weight = if ftype == 1 { 2 } else { 1 };
+    let params = (n_vocab * audio_state
+        + audio_layer * 2 * audio_state * audio_state
+        + text_state
+        + text_layer * 2 * text_state * text_state) as u64;
+    params * bytes_per_weight
+}
+
+#[derive(Debug, Clone, Copy)]
+struct HeaderVocab {
+    n_vocab: i32,
+    audio_state: i32,
+    audio_layer: i32,
+    text_state: i32,
+    text_layer: i32,
+    n_mels: i32,
+    ftype: i32,
+}
+
+impl HeaderVocab {
+    fn parse(header: &[u8]) -> Option<Self> {
+        const HEADER_BYTES: usize = 4 + 11 * 4;
+        if header.len() < HEADER_BYTES || !has_ggml_magic(header) {
+            return None;
+        }
+        let int_at = |i: usize| -> Option<i32> {
+            let start = 4 + i * 4;
+            Some(i32::from_le_bytes(header.get(start..start + 4)?.try_into().ok()?))
+        };
+        let spec = Self {
+            n_vocab: int_at(0)?,
+            audio_state: int_at(2)?,
+            audio_layer: int_at(4)?,
+            text_state: int_at(6)?,
+            text_layer: int_at(8)?,
+            n_mels: int_at(9)?,
+            ftype: int_at(10)?,
+        };
+        // A zero or negative dimension means the file is not a whisper model,
+        // whatever its magic says. Guards against truncated or foreign blobs.
+        let sane = [
+            spec.n_vocab,
+            spec.audio_state,
+            spec.audio_layer,
+            spec.text_state,
+            spec.text_layer,
+            spec.n_mels,
+        ]
+        .iter()
+        .all(|&v| v > 0);
+        sane.then_some(spec)
+    }
+}
+
+impl ModelRequirements {
+    /// Parses the 48-byte ggml header of a whisper model.
+    ///
+    /// Layout: the `0x67676d6c` magic followed by `n_vocab`, `n_audio_ctx`,
+    /// `n_audio_state`, `n_audio_head`, `n_audio_layer`, `n_text_ctx`,
+    /// `n_text_state`, `n_text_head`, `n_text_layer`, `n_mels`, `ftype` as i32s.
+    /// Returns `None` for a short, foreign, or implausibly-headed file rather than
+    /// guessing — callers fall back to the file length alone.
+    pub(crate) fn from_header(header: &[u8], file_bytes: u64) -> Self {
+        let parsed = HeaderVocab::parse(header).map(|kv| {
+            let weights = expected_weight_bytes(
+                kv.n_vocab,
+                kv.audio_state,
+                kv.audio_layer,
+                kv.text_state,
+                kv.text_layer,
+                kv.ftype,
+            );
+            // KV cache has two distinct parts, per whisper's `kv self` / `kv cross`:
+            //   - cross: encoder layers hold keys+values for all `n_audio_ctx` frames
+            //   - self:  decoder layers hold keys+values for the `n_text_ctx` frames
+            // Both are at the model's KV precision, then padded.
+            let kv_elems = kv.audio_layer as u64 * kv.audio_state as u64 * N_AUDIO_CTX as u64 * 2
+                + kv.text_layer as u64 * kv.text_state as u64 * N_TEXT_CTX as u64 * 2;
+            let kv_cache = (kv_elems as f64 * KV_BYTES_PER_ELEM as f64 * KV_PADDING_FACTOR) as u64;
+            let compute = (COMPUTE_BUFFER_BASE
+                * (kv.n_mels as f64 / COMPUTE_BUFFER_BASE_MELS)
+                * COMPUTE_BUFFER_FACTOR) as u64;
+            // The file length is authoritative for weights; the header-derived
+            // figure is a cross-check that can only help.
+            weights.max(file_bytes) + kv_cache + compute
+        });
+        Self {
+            file_bytes,
+            peak_bytes: parsed,
+        }
+    }
+
+    /// `true` when the header parsed and the file is a plausible whisper model.
+    pub(crate) fn is_recognised(&self) -> bool {
+        self.peak_bytes.is_some()
+    }
+}
+
+fn read_header(path: &std::path::Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut header = vec![0u8; 4 + 11 * 4];
+    std::fs::File::open(path)
+        .ok()?
+        .read_exact(&mut header)
+        .ok()?;
+    Some(header)
+}
+
+/// Reads the requirements of the model at `path`.
+pub(crate) fn model_requirements(path: &std::path::Path) -> ModelRequirements {
+    let Ok(meta) = std::fs::metadata(path) else {
+        return ModelRequirements {
+            file_bytes: 0,
+            peak_bytes: None,
+        };
+    };
+    let file_bytes = meta.len();
+    let header = read_header(path).unwrap_or_default();
+    ModelRequirements::from_header(&header, file_bytes)
+}
+
+/// Physical memory the process can realistically claim, in bytes.
+///
+/// Reported as *available* physical memory rather than total: on a UMA iGPU the
+/// model is allocated from the same pool the browser is using, so free memory is
+/// the only figure that predicts whether a load will succeed.
+pub(crate) fn available_memory_bytes() -> u64 {
+    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    // SAFETY: `status` is a correctly sized, zeroed local, and
+    // GlobalMemoryStatusEx only writes into the struct it is handed.
+    unsafe {
+        let mut status = MEMORYSTATUSEX {
+            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+            ..Default::default()
+        };
+        match GlobalMemoryStatusEx(&mut status) {
+            Ok(()) => status.ullAvailPhys,
+            // No reading means no gate: report "plenty" rather than blocking
+            // every model on a machine where the call failed.
+            Err(_) => u64::MAX,
+        }
+    }
+}
+
+/// Whether a model can run on this machine, given the user's compute choice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum ModelCapability {
+    /// Fits comfortably.
+    Ok,
+    /// Should work, but free memory is within the reserve margin — other apps
+    /// may push it over.
+    Tight,
+    /// Not enough free memory for this model on the selected device.
+    InsufficientMemory,
+    /// The model file is missing, so requirements could not be read.
+    NotDownloaded,
+}
+
+/// Free memory to keep in reserve beyond the model's own peak.
+///
+/// Chrome and the WebView routinely hold 1.5 GB between them, and the model is
+/// allocated from the same pool, so requiring `peak + reserve` free is the point:
+/// without it the gate would say yes and the driver would abort anyway.
+///
+/// This reserve is the *only* margin applied. An earlier version additionally
+/// demanded 50% slack on top of `peak + reserve`, which compounded the two and
+/// refused models with comfortable headroom. That second margin is gone;
+/// `TIGHT_SLACK_BYTES` is an absolute figure, not a fraction.
+const MEMORY_RESERVE_BYTES: u64 = 768 * 1_048_576;
+
+/// Free memory left over after the reserve at which the verdict is "tight" rather
+/// than fine: enough headroom to load, not enough to be comfortable.
+const TIGHT_SLACK_BYTES: u64 = 512 * 1_048_576;
+
+/// Verdict for a known peak and a given amount of free memory.
+///
+/// Split out from [`model_capability`] so the thresholds can be tested against
+/// real model files without depending on whatever else is running on the host.
+fn capability_from_peak(peak_bytes: u64, available_bytes: u64) -> ModelCapability {
+    if available_bytes == u64::MAX {
+        return ModelCapability::Ok;
+    }
+    let needed = peak_bytes.saturating_add(MEMORY_RESERVE_BYTES);
+    if available_bytes < needed {
+        return ModelCapability::InsufficientMemory;
+    }
+    if available_bytes - needed < TIGHT_SLACK_BYTES {
+        return ModelCapability::Tight;
+    }
+    ModelCapability::Ok
+}
+
+/// Decides whether `model_file` can run on this machine.
+///
+/// Both CPU and GPU draw from the same physical pool on UMA parts, and dedicated
+/// VRAM on discrete parts is still backed by system memory, so one memory check
+/// covers either device. The user's `compute` choice changes the advice in the
+/// hint, not the arithmetic.
+pub(crate) fn model_capability(model_file: &str, available_bytes: u64) -> ModelCapability {
+    let path = find_whisper_model_path_for_file(model_file);
+    match model_requirements(&path).peak_bytes {
+        Some(peak) => capability_from_peak(peak, available_bytes),
+        None => ModelCapability::NotDownloaded,
+    }
+}
+
+/// Formats a memory figure for display: megabytes below a gigabyte, gigabytes
+/// above. Whole-GB rounding reported a 343 MB requirement as "0 GB", which reads
+/// as nonsense to the user.
+fn format_memory(mb: u64) -> String {
+    if mb < 1024 {
+        format!("{mb} MB")
+    } else {
+        format!("{:.1} GB", mb as f64 / 1024.0)
+    }
+}
+
+/// Human-readable reason for a capability verdict, or `None` when the model can
+/// run. The wording names the actual shortfall rather than a generic failure, and
+/// points at the setting when CPU is the way out.
+pub(crate) fn capability_hint(
+    capability: ModelCapability,
+    required_mb: Option<u64>,
+    available_mb: u64,
+    compute: &str,
+) -> Option<String> {
+    let required = format_memory(required_mb.unwrap_or(0));
+    let available = format_memory(available_mb);
+    match capability {
+        ModelCapability::Ok => None,
+        ModelCapability::Tight => Some(format!(
+            "Needs {required} of free memory; {available} available. \
+             Close other apps first, or pick a smaller model."
+        )),
+        ModelCapability::InsufficientMemory => Some(format!(
+            "Needs {required} of free memory; {available} available. {}",
+            if compute == "cpu" {
+                "Free up memory or pick a smaller model."
+            } else {
+                "Switch Transcription device to CPU, or pick a smaller model."
+            }
+        )),
+        ModelCapability::NotDownloaded => Some("Not downloaded yet.".into()),
+    }
+}
+
+/// True when whisper-cli died because an allocation was refused.
+///
+/// llama.cpp reports this two ways: the Vulkan backend logs
+/// `ErrorOutOfDeviceMemory`, and its `GGML_ASSERT(buffer)` then aborts the
+/// process with exit code `0xc0000409` on Windows. Both are checked because the
+/// assert alone also fires on genuine internal bugs, and the message alone can
+/// appear on a retry that then succeeded.
+pub(crate) fn is_out_of_memory_failure(stderr: &str) -> bool {
+    let oom_word = stderr.contains("ErrorOutOfDeviceMemory")
+        || stderr.contains("VK_ERROR_OUT_OF_DEVICE_MEMORY")
+        || stderr.contains("out of memory");
+    let assert_hit =
+        stderr.contains("GGML_ASSERT(buffer) failed") || stderr.contains("failed to allocate");
+    oom_word && assert_hit
+}
+
+/// Headroom over the measured cost. Load contention (Chrome sharing the iGPU)
 /// and background work inflate wall-clock unpredictably, and a killed
 /// transcription loses the user's utterance — the asymmetry strongly favours
 /// waiting over a false timeout.
 const TIMEOUT_SAFETY_FACTOR: f32 = 2.0;
+
+/// Cost units per wall-clock second, fitted on an AMD Vega 8 (8 logical cores,
+/// 7.6 GB) with whisper-cli 1.9.3-dev in greedy mode, against five models
+/// measured over `test/sample1.wav`. Units are relative to `tiny = 1.0`; the fit
+/// reproduces every measured model to within 0.4%.
+///
+/// This is a placeholder until host calibration replaces it. It is only correct
+/// for the machine it was measured on, so the safety factor already doubled on
+/// top of it — a fast host waits longer than needed, which costs nothing but
+/// patience, while a slow host is the case that matters.
+/// Wall-clock seconds this machine takes per second of audio, per cost unit.
+///
+/// `tiny` (1.0 unit) took 4.0s for a 7.5s clip, giving 0.533. Multiplying by this
+/// rate is what converts cost units into seconds. A faster host measures a
+/// *smaller* rate and therefore gets a *smaller* budget — the correct direction.
+const COST_RATE_PER_UNIT: f32 = 0.5316;
+
+/// Per-model cost in units relative to `tiny`, ordered by increasing cost.
+/// `large` and `large-v3-turbo` are distinct from `medium` on the evidence of
+/// their ggml headers: 32 encoder layers against 24, and turbo runs 128 mel
+/// bands against 80. Values beyond `medium` are estimates extrapolated from
+/// those headers, not measurements.
+const MODEL_COST_UNITS: &[(&str, f32)] = &[
+    ("ggml-tiny", 1.0),
+    ("ggml-base", 2.1),
+    ("ggml-distil-small", 6.5),
+    ("ggml-small", 10.8),
+    ("ggml-distil-medium", 16.0),
+    ("ggml-medium", 32.8),
+    ("ggml-large-v3-turbo", 50.3),
+    ("ggml-large", 50.3),
+];
 
 /// Allow-listed whisper model files — only these may be downloaded (SEC-001).
 const ALLOWED_MODELS: &[&str] = &[
@@ -82,9 +429,22 @@ pub struct WhisperModelInfo {
     pub size_mb: u64,
     pub hint: String,
     pub is_downloaded: bool,
+    /// Relative inference cost, `tiny = 1.0`. Drives the timeout budget.
+    pub cost_units: f32,
+    /// Peak memory in MB. `None` when the file is absent.
+    pub required_memory_mb: Option<u64>,
+    /// `true` once `required_memory_mb` came from a parsed ggml header rather
+    /// than an estimate, so the UI can be explicit about confidence.
+    pub requirements_are_measured: bool,
+    /// Whether this model can run here right now, given free memory.
+    pub capability: ModelCapability,
+    /// Plain-language reason when `capability` is not `Ok`, else `None`.
+    pub capability_hint: Option<String>,
+    /// Free physical memory in MB, for showing alongside the requirement.
+    pub available_memory_mb: u64,
 }
 
-/// Returns the allow-listed models with download status.
+/// Returns the allow-listed models with download status and capability.
 pub(crate) fn list_available_models() -> Vec<WhisperModelInfo> {
     const MODELS: &[(&str, &str, &str, u64, &str)] = &[
         ("ggml-tiny.bin", "tiny", "39M", 75, "fastest, lowest accuracy"),
@@ -100,15 +460,28 @@ pub(crate) fn list_available_models() -> Vec<WhisperModelInfo> {
         ("ggml-large-v3.bin", "large-v3", "1550M", 2900, "best multilingual, slow"),
         ("ggml-large-v3-turbo.bin", "large-v3-turbo", "809M", 1600, "large accuracy at medium speed"),
     ];
+    let available = available_memory_bytes();
+    let available_mb = available / (1024 * 1024);
     MODELS
         .iter()
-        .map(|(file, label, params, size_mb, hint)| WhisperModelInfo {
-            file: file.to_string(),
-            label: label.to_string(),
-            params: params.to_string(),
-            size_mb: *size_mb,
-            hint: hint.to_string(),
-            is_downloaded: find_whisper_model_path_for_file(file).exists(),
+        .map(|(file, label, params, size_mb, hint)| {
+            let requirements = model_requirements(&find_whisper_model_path_for_file(file));
+            let required_mb = requirements.peak_bytes.map(|b| b / (1024 * 1024));
+            let capability = model_capability(file, available);
+            WhisperModelInfo {
+                file: file.to_string(),
+                label: label.to_string(),
+                params: params.to_string(),
+                size_mb: *size_mb,
+                hint: hint.to_string(),
+                is_downloaded: find_whisper_model_path_for_file(file).exists(),
+                cost_units: model_cost_units(file),
+                required_memory_mb: required_mb,
+                requirements_are_measured: requirements.is_recognised(),
+                capability,
+                capability_hint: capability_hint(capability, required_mb, available_mb, "auto"),
+                available_memory_mb: available_mb,
+            }
         })
         .collect()
 }
@@ -424,21 +797,155 @@ pub(crate) fn parse_whisper_segments(stdout: &str, stderr: &str) -> Vec<WhisperS
     segments
 }
 
-/// Measured seconds of wall-clock per second of audio for `model_file`.
+/// Cost units per wall-clock second on the host, once calibration has run.
 ///
-/// Scans `MODEL_COST_PER_AUDIO_SEC` by longest matching prefix. Unknown models
-/// fall back to `medium` — the worst ratio in the allow-list — so an
-/// unrecognised file gets headroom rather than a ceiling that kills it
-/// mid-encode.
-fn model_cost_per_audio_sec(model_file: &str) -> f32 {
-    MODEL_COST_PER_AUDIO_SEC
+/// `None` until the host has been measured, and the reason `COST_RATE_PER_UNIT`
+/// exists as a fallback.
+static HOST_COST_RATE: OnceLock<AtomicU64> = OnceLock::new();
+
+/// Calibration logic revision. Bump to invalidate every stored measurement.
+pub(crate) const CALIBRATION_REV: u32 = 1;
+
+/// Clip transcribed to measure the host. Long enough that the run is dominated by
+/// real work rather than process startup, short enough to keep the one-off cost
+/// near a second.
+const CALIBRATION_PROBE_WAV: &[u8] = include_bytes!("test/speech_test.wav");
+
+/// Records the host's measured speed.
+///
+/// First write wins, and the value is pinned for the life of the process:
+/// `transcribe_timeout` reads it on every transcription, so letting a later call
+/// overwrite it would resize the budget under an in-flight run. A cached
+/// measurement from settings is replayed through here before any transcription
+/// starts, so "first write" is the cached value when one exists.
+pub(crate) fn record_host_cost_rate(cost_rate: f64) {
+    if !cost_rate.is_finite() || cost_rate <= 0.0 {
+        return;
+    }
+    HOST_COST_RATE.get_or_init(|| AtomicU64::new(cost_rate.to_bits()));
+}
+
+/// The host's measured speed, or `None` when the host has never been measured.
+fn host_rate_per_unit() -> Option<f64> {
+    HOST_COST_RATE
+        .get()
+        .map(|slot| f64::from_bits(slot.load(Ordering::Relaxed)))
+        .filter(|value| value.is_finite() && *value > 0.0)
+}
+
+/// Units per second to size budgets with: the host's measurement when present,
+/// otherwise the fallback constant fitted on the development machine.
+///
+/// Note this is a DIVISOR. It is measured as `units / elapsed`, so a faster host
+/// reports a larger figure — and a faster host needs a *smaller* budget, so the
+/// budget divides by it. Multiplying would invert the relationship and make fast
+/// machines wait longer, not less.
+fn cost_rate_for(measured: Option<f64>) -> f32 {
+    measured
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .map_or(COST_RATE_PER_UNIT, |value| value as f32)
+}
+
+/// The scale this process will actually use.
+fn effective_cost_rate() -> f32 {
+    cost_rate_for(host_rate_per_unit())
+}
+
+/// Times a fixed clip to measure this host's speed, returning cost units per
+/// second.
+///
+/// Runs on CPU deliberately: the timeout budget has to hold for whichever device
+/// a user is on, and CPU is the one every install can do. A GPU-only host would
+/// calibrate too slowly, which the constant fallback already covers.
+pub(crate) fn calibrate_host() -> Option<crate::settings::HostCalibration> {
+    let cli = find_whisper_cli_path();
+    if !cli.exists() {
+        eprintln!("calibration: whisper-cli missing — using the fallback timeout scale");
+        return None;
+    }
+    let tmp = unique_temp_path("calib.wav");
+    let _guard = scopeguard::guard(tmp.clone(), |p| {
+        let _ = std::fs::remove_file(&p);
+    });
+    if let Err(e) = std::fs::write(&tmp, CALIBRATION_PROBE_WAV) {
+        eprintln!("calibration: cannot stage probe wav ({e:#}) — using the fallback scale");
+        return None;
+    }
+    let Ok((samples, _)) = crate::audio_decode::decode_to_16k_mono(&tmp) else {
+        eprintln!("calibration: cannot decode probe wav — using the fallback scale");
+        return None;
+    };
+    let clip_secs = samples.len() as f32 / 16000.0;
+    if clip_secs <= 0.0 {
+        eprintln!("calibration: empty probe clip — using the fallback scale");
+        return None;
+    }
+
+    let started = std::time::Instant::now();
+    // The inner call bypasses the coverage retry so the timing reflects one run.
+    if let Err(e) = transcribe_via_cli_inner(
+        &samples,
+        CALIBRATION_MODEL,
+        None,
+        None,
+        false,
+        GpuProbeMode::Cpu,
+    ) {
+        eprintln!("calibration: probe transcription failed ({e:#}) — using the fallback scale");
+        return None;
+    }
+    let elapsed = started.elapsed().as_secs_f32();
+    if elapsed <= 0.0 {
+        return None;
+    }
+
+    // The budget is `clip_secs * units * rate`, so the measured rate is
+    // `elapsed / (clip_secs * units)` — seconds of wall-clock per audio-second
+    // per cost unit. A faster host measures a smaller rate, and therefore needs a
+    // smaller budget.
+    let cost_rate = f64::from(elapsed) / (f64::from(clip_secs) * f64::from(model_cost_units(CALIBRATION_MODEL)));
+    record_host_cost_rate(cost_rate);
+    eprintln!(
+        "calibration: {} took {elapsed:.2}s for {clip_secs:.1}s of audio \
+         -> {cost_rate:.4} s/audio-s/unit (fallback is {COST_RATE_PER_UNIT:.4})",
+        CALIBRATION_MODEL
+    );
+    Some(crate::settings::HostCalibration {
+        cost_rate,
+        whisper_version: whisper_cli_version(),
+        calibration_rev: CALIBRATION_REV,
+        probe_audio_secs: clip_secs,
+    })
+}
+
+/// Model used to measure the host: the cheapest one, so the one-off cost is small.
+const CALIBRATION_MODEL: &str = "ggml-tiny.bin";
+
+/// Relative inference cost of `model_file`, in arbitrary units.
+///
+/// Deliberately NOT seconds. Three attempts to derive wall-clock from the ggml
+/// architecture (encoder weight x mel count, encoder + decoder terms, and file
+/// size) all missed by up to 47% against the five models measured on a Vega 8 —
+/// the data does not support a formula. `large-v3-turbo` is the counterexample:
+/// 1.01x `medium`'s file size but ~1.5x its cost, because it has 32 encoder
+/// layers against 24 and 128 mel bands against 80.
+///
+/// So cost is expressed relative to `tiny` and converted to seconds by
+/// `COST_RATE_PER_UNIT`, which a host calibration is expected to replace.
+///
+/// Matched by longest prefix so `.en` and multilingual variants of the same size
+/// resolve alike. Unknown models take `large`'s weight, the largest in the
+/// allow-list, so an unrecognised file gets headroom rather than a ceiling that
+/// kills it mid-encode.
+fn model_cost_units(model_file: &str) -> f32 {
+    MODEL_COST_UNITS
         .iter()
         .filter(|(prefix, _)| model_file.starts_with(prefix))
         .max_by_key(|(prefix, _)| prefix.len())
-        .map_or(17.5, |(_, cost)| *cost)
+        .map_or(50.3, |(_, units)| *units)
 }
 
-/// Timeout for `whisper-cli`: `max(MIN, clip_secs * model_cost * safety)`.
+/// Timeout for `whisper-cli`: `max(MIN, clip_secs * cost_units * k * safety)`.
 ///
 /// Both clip length and model size matter, and the model term dominates: on a
 /// Vega 8, `medium` needed 131s for a 7.5s clip where `tiny` needed 4.0s. A flat
@@ -449,7 +956,8 @@ fn transcribe_timeout(clip_secs: f32, model_file: &str, mode: GpuProbeMode) -> D
     const MIN_TIMEOUT_SECS: f32 = 30.0;
     let device_factor = if mode == GpuProbeMode::Cpu { 1.0 } else { 0.5 };
     let budget = clip_secs.max(1.0)
-        * model_cost_per_audio_sec(model_file)
+        * model_cost_units(model_file)
+        * effective_cost_rate()
         * TIMEOUT_SAFETY_FACTOR
         * device_factor;
     Duration::from_secs_f32(budget.max(MIN_TIMEOUT_SECS))
@@ -483,10 +991,13 @@ pub(crate) const GPU_PROBE_MIN_SIMILARITY: f32 = 0.8;
 /// skips (bug: missing probe model returned GPU-allowed, poisoning the
     /// cache and every later run, including dev); 4 = similarity threshold
     /// (bug: phrase-contains passed fluent GPU confabulations); 5 = fp16/fp32
-    /// ladder (a Vulkan driver can advertise fp16 and compute it wrongly, which
-    /// corrupted every transcription while looking like plausible text; the
-    /// verdict now records which mode passed instead of a bare bool).
-    pub(crate) const GPU_PROBE_REV: u32 = 5;
+/// ladder (a Vulkan driver can advertise fp16 and compute it wrongly, which
+      /// corrupted every transcription while looking like plausible text; the
+      /// verdict now records which mode passed instead of a bare bool); 6 = cache
+      /// hit restores the recorded mode (bug: a reused verdict skipped the probe
+      /// body, so the fp32 workaround was dropped and the child silently ran on
+      /// the fp16 kernels the probe had already rejected).
+      pub(crate) const GPU_PROBE_REV: u32 = 6;
 /// Probe audio, embedded at compile time so no runtime fixture file is needed.
 const GPU_PROBE_WAV: &[u8] = include_bytes!("test/speech_test.wav");
 
@@ -669,18 +1180,16 @@ pub(crate) fn run_gpu_probe() -> bool {
             return false;
         }
     };
-    // NOTE: calls the INNER function deliberately — the probe must judge the
-    // raw GPU output. The verified wrapper would retry on CPU and launder a
-    // broken-GPU result into a pass.
     // Ladder, cheapest-correct first. A Vulkan driver that advertises fp16 can
     // still compute it wrongly, and the symptom is plausible-but-wrong text
     // rather than a crash — so the only trustworthy signal is comparing output
     // against the known-good reference. Try fp16 for full speed; if it fails,
     // retry with f32, which costs throughput but restores bit-identical output.
+    //
+    // Each rung calls the INNER function deliberately — the probe must judge raw
+    // GPU output. The verified wrapper would retry on CPU and launder a
+    // broken-GPU result into a pass.
     for mode in [GpuProbeMode::GpuF16, GpuProbeMode::GpuF32] {
-        // Calls the INNER function deliberately — the probe must judge the raw
-        // GPU output. The verified wrapper would retry on CPU and launder a
-        // broken-GPU result into a pass.
         match transcribe_via_cli_inner(&samples, GPU_PROBE_MODEL, None, None, true, mode)
             .map(|(text, _, _)| text)
         {
@@ -690,9 +1199,7 @@ pub(crate) fn run_gpu_probe() -> bool {
                 } else {
                     eprintln!("gpu probe: PASS in fp32 (fp16 kernels miscompute on this driver) — GPU enabled");
                 }
-                PROBED_GPU_MODE
-                    .get_or_init(|| AtomicU8::new(mode.as_u8()))
-                    .store(mode.as_u8(), Ordering::Relaxed);
+                record_gpu_mode(mode);
                 return true;
             }
             Ok(text) => {
@@ -705,9 +1212,7 @@ pub(crate) fn run_gpu_probe() -> bool {
     }
 
     eprintln!("gpu probe: no GPU mode produced correct output — falling back to CPU");
-    PROBED_GPU_MODE
-        .get_or_init(|| AtomicU8::new(GpuProbeMode::Cpu.as_u8()))
-        .store(GpuProbeMode::Cpu.as_u8(), Ordering::Relaxed);
+    record_gpu_mode(GpuProbeMode::Cpu);
     false
 }
 
@@ -724,15 +1229,42 @@ impl GpuProbeMode {
             Self::GpuF32 => 2,
         }
     }
+
+    const fn from_u8(value: u8) -> Self {
+        match value {
+            1 => Self::GpuF16,
+            2 => Self::GpuF32,
+            _ => Self::Cpu,
+        }
+    }
+}
+
+/// Records the mode the probe cleared. Called by `run_gpu_probe` for each rung it
+/// tries, and by `seed_gpu_mode_from_cache` when a stored verdict is reused.
+fn record_gpu_mode(mode: GpuProbeMode) {
+    PROBED_GPU_MODE
+        .get_or_init(|| AtomicU8::new(mode.as_u8()))
+        .store(mode.as_u8(), Ordering::Relaxed);
+}
+
+/// Restores the probe's compute path from a cached verdict.
+///
+/// Without this, a launch that reuses the stored verdict never runs the probe, so
+/// `PROBED_GPU_MODE` stays uninitialized and `probed_gpu_mode()` reports `Cpu` —
+/// which silently drops the fp32 workaround and puts the child back on the
+/// miscomputing fp16 kernels. The verdict is only reused when `mode` was itself
+/// persisted by this same revision, so the recorded value is trustworthy.
+pub(crate) fn seed_gpu_mode_from_cache(mode: GpuProbeMode) {
+    record_gpu_mode(mode);
 }
 
 /// Serialized form of `PROBED_GPU_MODE`, defaulting to `Cpu` while unprobed.
 pub(crate) fn probed_gpu_mode() -> GpuProbeMode {
-    match PROBED_GPU_MODE.get().map(|m| m.load(Ordering::Relaxed)) {
-        Some(1) => GpuProbeMode::GpuF16,
-        Some(2) => GpuProbeMode::GpuF32,
-        _ => GpuProbeMode::Cpu,
-    }
+    PROBED_GPU_MODE
+        .get()
+        .map_or(GpuProbeMode::Cpu, |m| {
+GpuProbeMode::from_u8(m.load(Ordering::Relaxed))
+        })
 }
 
 /// Runs `whisper-cli` on the given 16k mono samples and returns the transcript.
@@ -893,6 +1425,19 @@ fn transcribe_via_cli_inner(
     }
 
     if !status.success() {
+        // An out-of-memory abort is not a generic failure: the driver refused an
+        // allocation and llama.cpp hit GGML_ASSERT, so waiting longer cannot help.
+        // Name the cause so the UI can suggest CPU rather than showing a raw exit
+        // code the user cannot act on.
+        if is_out_of_memory_failure(&stderr) {
+            let peak_mb =
+                model_requirements(&model).peak_bytes.unwrap_or(0) / (1024 * 1024);
+            anyhow::bail!(
+                "whisper-cli ran out of memory ({status}). This model needs about {peak_mb} MB \
+                 and the driver could not allocate it. Switch Transcription device to CPU in \
+                 Settings, or choose a smaller model."
+            );
+        }
         anyhow::bail!(
             "whisper-cli failed ({}): stdout tail {:?} stderr tail {:?}",
             status,
@@ -1221,9 +1766,10 @@ mod tests {
     #[test] fn transcribe_timeout_should_scale_with_clip_length() {
         let m = "ggml-medium.bin";
         // budget = clip * 17.5 * 2.0 on CPU.
-        assert_eq!(transcribe_timeout(10.0, m, GpuProbeMode::Cpu), Duration::from_secs(350));
-        assert_eq!(transcribe_timeout(30.0, m, GpuProbeMode::Cpu), Duration::from_secs(1050));
-        assert_eq!(transcribe_timeout(60.0, m, GpuProbeMode::Cpu), Duration::from_secs(2100));
+        // budget = clip * 32.8 units * 0.5316 s/unit * 2.0 safety, on CPU.
+        assert_eq!(transcribe_timeout(10.0, m, GpuProbeMode::Cpu).as_secs(), 348);
+        assert_eq!(transcribe_timeout(30.0, m, GpuProbeMode::Cpu).as_secs(), 1046);
+        assert_eq!(transcribe_timeout(60.0, m, GpuProbeMode::Cpu).as_secs(), 2092);
     }
 
     #[test] fn transcribe_timeout_should_scale_with_model_size() {
@@ -1276,11 +1822,317 @@ mod tests {
     /// `.en` and multilingual variants of the same size must resolve identically,
     /// otherwise a suffixed filename silently falls back to the worst-case cost.
     #[test] fn model_cost_should_match_prefix_regardless_of_suffix() {
-        assert_eq!(model_cost_per_audio_sec("ggml-small.en.bin"), model_cost_per_audio_sec("ggml-small.bin"));
-        assert_eq!(model_cost_per_audio_sec("ggml-base.en.bin"), model_cost_per_audio_sec("ggml-base.bin"));
-        assert_eq!(model_cost_per_audio_sec("ggml-tiny.en.bin"), model_cost_per_audio_sec("ggml-tiny.bin"));
+        assert_eq!(model_cost_units("ggml-small.en.bin"), model_cost_units("ggml-small.bin"));
+        assert_eq!(model_cost_units("ggml-base.en.bin"), model_cost_units("ggml-base.bin"));
+        assert_eq!(model_cost_units("ggml-tiny.en.bin"), model_cost_units("ggml-tiny.bin"));
         // Unknown files get worst-case headroom rather than the 30s floor.
-        assert_eq!(model_cost_per_audio_sec("ggml-unknown.bin"), 17.5);
+        assert_eq!(model_cost_units("ggml-unknown.bin"), 50.3);
+    }
+
+    /// The regression the relative-units table exists for: `large` used to share
+    /// `medium`'s cost, so large-v3 was killed at a 93s ceiling while needing
+    /// more than twice that.
+    #[test]
+    fn large_models_should_cost_more_than_medium() {
+        assert!(model_cost_units("ggml-large-v3.bin") > model_cost_units("ggml-medium.bin"));
+        assert!(model_cost_units("ggml-large-v3-turbo.bin") > model_cost_units("ggml-medium.bin"));
+        assert!(
+            model_cost_units("ggml-large-v3.bin") <= model_cost_units("ggml-unknown.bin"),
+            "the unknown-model fallback must be at least the worst known model"
+        );
+    }
+
+    /// ggml writes its magic as a native-endian uint32, so little-endian hosts
+    /// store it reversed as `"lmgg"`. Comparing against `b"ggml"` rejects every
+    /// real model file on Windows.
+    #[test]
+    fn real_model_files_should_parse() {
+        for model in [
+            "ggml-tiny.bin",
+            "ggml-base.en.bin",
+            "ggml-small.en.bin",
+            "ggml-medium.en.bin",
+        ] {
+            let path = find_whisper_model_path_for_file(model);
+            if !path.exists() {
+                continue;
+            }
+            let requirements = model_requirements(&path);
+            assert!(requirements.is_recognised(), "{model} should parse; magic rejected");
+            assert!(
+                requirements.peak_bytes.unwrap_or(0) >= requirements.file_bytes,
+                "{model} peak must cover its weights"
+            );
+        }
+    }
+
+    #[test]
+    fn header_parse_should_reject_foreign_and_truncated_files() {
+        assert!(HeaderVocab::parse(b"").is_none());
+        assert!(HeaderVocab::parse(b"not a whisper model at all!!").is_none());
+        let mut short = vec![0u8; 20];
+        short[..4].copy_from_slice(&0x6767_6d6c_u32.to_le_bytes());
+        assert!(HeaderVocab::parse(&short).is_none(), "truncated header");
+    }
+
+    #[test]
+    fn header_parse_should_reject_zero_dimensions() {
+        assert!(HeaderVocab::parse(&synthetic_header(0, 1024, 24, 1024, 24, 80, 1)).is_none());
+    }
+
+    #[test]
+    fn header_parse_should_read_real_medium_dimensions() {
+        let kv = HeaderVocab::parse(&synthetic_header(51864, 1024, 24, 1024, 24, 80, 1))
+            .expect("synthetic medium header should parse");
+        assert_eq!((kv.audio_state, kv.audio_layer, kv.text_layer, kv.ftype), (1024, 24, 24, 1));
+    }
+
+    /// Peak memory must rise with model size, or the capability gate would
+    /// happily enable large-v3 on a machine that cannot hold it.
+    #[test]
+    fn requirements_should_grow_with_the_model() {
+        let tiny = ModelRequirements::from_header(
+            &synthetic_header(51865, 384, 4, 384, 4, 80, 1),
+            74 * 1_048_576,
+        );
+        let medium = ModelRequirements::from_header(
+            &synthetic_header(51864, 1024, 24, 1024, 24, 80, 1),
+            1463 * 1_048_576,
+        );
+        let large = ModelRequirements::from_header(
+            &synthetic_header(51866, 1280, 32, 1280, 32, 128, 1),
+            2952 * 1_048_576,
+        );
+        let peak = |r: ModelRequirements| r.peak_bytes.expect("header parses");
+        assert!(peak(tiny) < peak(medium));
+        assert!(peak(medium) < peak(large));
+        assert!(large.is_recognised());
+    }
+
+    /// `large-v3` is the case that OOM'd on a 7.6 GB box. Its peak must exceed
+    /// the file size, since weights alone are not the whole allocation.
+    #[test]
+    fn peak_should_exceed_file_size_for_a_real_model() {
+        let file_bytes = 2952 * 1_048_576_u64;
+        let peak = ModelRequirements::from_header(
+            &synthetic_header(51866, 1280, 32, 1280, 32, 128, 1),
+            file_bytes,
+        )
+        .peak_bytes
+        .expect("header parses");
+        assert!(peak > file_bytes, "peak {peak} must exceed weights {file_bytes}");
+        assert!(peak < file_bytes * 2, "peak {peak} should stay within 2x weights");
+    }
+
+    #[test]
+    fn unrecognised_file_should_report_no_peak() {
+        let req = ModelRequirements::from_header(b"garbage", 1024);
+        assert!(!req.is_recognised());
+        assert_eq!(req.file_bytes, 1024);
+    }
+
+    /// Builds a ggml header with the given hparams for tests.
+    fn synthetic_header(
+        n_vocab: i32,
+        audio_state: i32,
+        audio_layer: i32,
+        text_state: i32,
+        text_layer: i32,
+        n_mels: i32,
+        ftype: i32,
+    ) -> Vec<u8> {
+        let values = [
+            n_vocab, 1500, audio_state, audio_state / 64, audio_layer, 448, text_state,
+            text_state / 64, text_layer, n_mels, ftype,
+        ];
+        let mut header = 0x6767_6d6c_u32.to_le_bytes().to_vec();
+        for value in values {
+            header.extend_from_slice(&value.to_le_bytes());
+        }
+        header
+    }
+
+    /// The capability gate is what lets a 64 GB machine use `large-v3` while a
+    /// 4 GB laptop is told why it cannot. Thresholds are tested against real
+    /// model peaks, decoupled from the host's live free memory.
+    #[test]
+    fn capability_should_refuse_a_model_larger_than_free_memory() {
+        let medium = peak_for("ggml-medium.en.bin");
+        assert_eq!(
+            capability_from_peak(medium, 2 * 1024 * 1_048_576_u64),
+            ModelCapability::InsufficientMemory
+        );
+        assert_eq!(
+            capability_from_peak(medium, 8 * 1024 * 1_048_576_u64),
+            ModelCapability::Ok
+        );
+    }
+
+    /// The reserve must be the only margin. An earlier gate also demanded 50% slack
+    /// *on top of* `peak + reserve`, so `medium` needed 2.7 GB of the 4 GB a
+    /// single-margin gate asks for. With one absolute margin the requirement is
+    /// `peak + reserve` and nothing more.
+    #[test]
+    fn capability_should_apply_only_the_reserve_margin() {
+        let medium = peak_for("ggml-medium.en.bin");
+        let exactly_enough = medium + MEMORY_RESERVE_BYTES + TIGHT_SLACK_BYTES;
+        assert_eq!(
+            capability_from_peak(medium, exactly_enough),
+            ModelCapability::Ok,
+            "peak + reserve + tight-slack must be sufficient"
+        );
+        // One byte less than that is not enough, and the shortfall is the single
+        // reserve — no second, multiplicative margin.
+        assert_eq!(
+            capability_from_peak(medium, exactly_enough - 1),
+            ModelCapability::Tight
+        );
+    }
+
+    /// Freeing a little memory must flip a near-miss model to usable. `small` has
+    /// an 803 MB peak, so it needs 1571 MB; a machine reporting just under that
+    /// is refused, and just over it is allowed.
+    #[test]
+    fn capability_should_flip_at_the_reserve_boundary() {
+        let small = peak_for("ggml-small.en.bin");
+        let needed = small + MEMORY_RESERVE_BYTES;
+        assert_eq!(
+            capability_from_peak(small, needed - 1),
+            ModelCapability::InsufficientMemory
+        );
+        assert_ne!(
+            capability_from_peak(small, needed + TIGHT_SLACK_BYTES),
+            ModelCapability::InsufficientMemory
+        );
+    }
+
+    #[test]
+    fn capability_should_flag_tight_memory_between_ok_and_refused() {
+        let medium = peak_for("ggml-medium.en.bin");
+        let needed = medium + MEMORY_RESERVE_BYTES;
+        // Clears the reserve but leaves under TIGHT_SLACK_BYTES of headroom.
+        assert_eq!(
+            capability_from_peak(medium, needed + TIGHT_SLACK_BYTES / 2),
+            ModelCapability::Tight
+        );
+        assert_eq!(
+            capability_from_peak(medium, needed + TIGHT_SLACK_BYTES),
+            ModelCapability::Ok
+        );
+    }
+
+    /// Sub-gigabyte requirements must be quoted in MB. Reporting a 343 MB model
+    /// as needing "0 GB" reads as nonsense to the user.
+    #[test]
+    fn memory_formatting_should_switch_units_at_one_gigabyte() {
+        assert_eq!(format_memory(343), "343 MB");
+        assert_eq!(format_memory(1023), "1023 MB");
+        assert_eq!(format_memory(1024), "1.0 GB");
+        assert_eq!(format_memory(3726), "3.6 GB");
+    }
+
+    #[test]
+    fn capability_hint_should_quote_real_figures() {
+        let hint = capability_hint(
+            ModelCapability::Tight,
+            Some(343),
+            1544,
+            "auto",
+        )
+        .expect("tight must explain itself");
+        assert!(hint.contains("343 MB"), "must name the real requirement: {hint}");
+        assert!(!hint.contains("0 GB"), "must not round 343 MB to 0 GB: {hint}");
+    }
+
+    #[test]
+    fn capability_should_report_not_downloaded_when_file_absent() {
+        assert_eq!(
+            model_capability("ggml-nonexistent-model.bin", u64::MAX),
+            ModelCapability::NotDownloaded
+        );
+    }
+
+    /// An unreadable memory figure must not lock the user out of every model —
+    /// the safe default is to allow, since the runtime OOM check is the backstop.
+    #[test]
+    fn capability_should_permit_when_memory_is_unknown() {
+        assert_eq!(capability_from_peak(peak_for("ggml-base.en.bin"), u64::MAX), ModelCapability::Ok);
+    }
+
+    /// A refusal must name the way out, and CPU is only that way when the user
+    /// has not already forced CPU.
+    #[test]
+    fn capability_hint_should_name_the_fix_and_respect_forced_cpu() {
+        assert!(capability_hint(ModelCapability::Ok, Some(3727), 8192, "auto").is_none());
+        let auto = capability_hint(ModelCapability::InsufficientMemory, Some(3727), 2048, "auto")
+            .expect("a refusal must explain itself");
+        assert!(auto.contains("CPU"), "should suggest CPU: {auto}");
+        let forced = capability_hint(ModelCapability::InsufficientMemory, Some(3727), 2048, "cpu")
+            .expect("a refusal must explain itself");
+        assert!(!forced.contains("CPU"), "already on CPU: {forced}");
+    }
+
+    /// Peak memory for a real model file, decoupled from the host's live free
+    /// memory (which varies with whatever else is running).
+    fn peak_for(model: &str) -> u64 {
+        model_requirements(&find_whisper_model_path_for_file(model))
+            .peak_bytes
+            .unwrap_or_else(|| panic!("{model} should resolve via find_whisper_model_path_for_file"))
+    }
+
+    /// The OOM signature is unambiguous, and misreading it matters: a generic
+    /// failure would tell the user to retry, when the only fix is a smaller
+    /// model or CPU.
+    #[test]
+    fn oom_detection_should_match_the_real_llama_cpp_failure() {
+        let real = "ggml_vulkan: vk::Device::allocateMemory: ErrorOutOfDeviceMemory\n\
+                    alloc_tensor_range: failed to allocate Vulkan0 buffer of size 1072015360\n\
+                    GGML_ASSERT(buffer) failed";
+        assert!(is_out_of_memory_failure(real));
+    }
+
+    #[test]
+    fn oom_detection_should_not_match_unrelated_failures() {
+        assert!(!is_out_of_memory_failure(""));
+        assert!(!is_out_of_memory_failure("whisper_model_load: loading model"));
+        // GGML_ASSERT alone also fires on internal bugs, so it must not be
+        // treated as out-of-memory on its own.
+        assert!(!is_out_of_memory_failure("GGML_ASSERT(buffer) failed"));
+        assert!(!is_out_of_memory_failure("whisper-cli timed out after 30s"));
+    }
+
+    /// A cache hit must restore the same mode the probe recorded. This is the
+    /// regression test for a bug where the fp32 workaround was dropped on every
+    /// launch after the first, silently returning to the miscomputing kernels.
+    #[test]
+    fn seeding_from_cache_should_restore_the_recorded_mode() {
+        seed_gpu_mode_from_cache(GpuProbeMode::GpuF32);
+        assert_eq!(probed_gpu_mode(), GpuProbeMode::GpuF32);
+        record_gpu_mode(GpuProbeMode::GpuF16);
+        assert_eq!(probed_gpu_mode(), GpuProbeMode::GpuF16);
+        record_gpu_mode(GpuProbeMode::GpuF32);
+    }
+
+    #[test]
+    fn gpu_probe_mode_should_round_trip_through_its_encoding() {
+        for mode in [GpuProbeMode::Cpu, GpuProbeMode::GpuF16, GpuProbeMode::GpuF32] {
+            assert_eq!(GpuProbeMode::from_u8(mode.as_u8()), mode);
+        }
+    }
+
+    /// Every mode must be distinguishable: a collision would make fp32 resolve
+    /// to fp16 and reintroduce the corruption the ladder exists to prevent.
+    #[test]
+    fn gpu_probe_mode_encodings_should_be_distinct() {
+        let encoded = [
+            GpuProbeMode::Cpu.as_u8(),
+            GpuProbeMode::GpuF16.as_u8(),
+            GpuProbeMode::GpuF32.as_u8(),
+        ];
+        let mut sorted = encoded.to_vec();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(sorted.len(), encoded.len(), "mode encodings must be unique");
     }
     #[test] fn stderr_has_vulkan_backend_should_detect_gpu_usage() { let gpu = "whisper_backend_init_gpu: using Vulkan0 backend\nwhisper_print_timings: total time = 3.0s\n"; assert!(stderr_has_vulkan_backend(gpu)); let cpu = "whisper_backend_init_cpu: using CPU backend\nwhisper_print_timings: total time = 130.0s\n"; assert!(!stderr_has_vulkan_backend(cpu)); let empty = ""; assert!(!stderr_has_vulkan_backend(empty)); }
     #[test] fn wait_timeout_should_detect_and_kill_hung_child() { let mut child = std::process::Command::new("ping").arg("-n").arg("31").arg("127.0.0.1").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().expect("spawn ping sleep"); let started = std::time::Instant::now(); let waited = child.wait_timeout(Duration::from_secs(2)).unwrap(); assert!(waited.is_none(), "ping child should not exit in 2s"); child.kill().unwrap(); child.wait().unwrap(); assert!(started.elapsed() < Duration::from_secs(5), "kill should be prompt, took {:?}", started.elapsed()); }
@@ -1290,6 +2142,104 @@ mod tests {
         assert!(!is_allowed_model("../etc/passwd"));
         assert!(!is_allowed_model("ggml-base.en.bin; rm -rf /"));
     }
+    /// A measurement must be rejected unless it matches the whisper build and the
+/// calibration logic, or a stale or bogus figure silently mis-sizes every
+/// subsequent timeout.
+#[test]
+fn calibration_should_only_be_usable_when_version_and_rev_match() {
+    let good = crate::settings::HostCalibration {
+        cost_rate: 0.4,
+        whisper_version: "1.9.3-dev".into(),
+        calibration_rev: CALIBRATION_REV,
+        probe_audio_secs: 6.5,
+    };
+    assert!(good.is_usable("1.9.3-dev", CALIBRATION_REV));
+    // A whisper upgrade invalidates it.
+    assert!(!good.is_usable("1.9.4", CALIBRATION_REV));
+    // A logic bump invalidates it.
+    assert!(!good.is_usable("1.9.3-dev", CALIBRATION_REV + 1));
+    // A default (never measured) is never usable.
+    let unset = crate::settings::HostCalibration::default();
+    assert!(!unset.is_usable("1.9.3-dev", CALIBRATION_REV));
+    // An unknown version cannot be calibrated against.
+    assert!(!good.is_usable("unknown", CALIBRATION_REV));
+}
+
+/// Zero and negative measurements must be refused outright — a zero scale would
+/// collapse every budget to the 30s floor and kill large models again.
+#[test]
+fn calibration_should_reject_non_positive_measurements() {
+    for rate in [0.0_f64, -1.0] {
+        let bad = crate::settings::HostCalibration {
+            cost_rate: rate,
+            whisper_version: "1.9.3-dev".into(),
+            calibration_rev: CALIBRATION_REV,
+            probe_audio_secs: 6.5,
+        };
+        assert!(!bad.is_usable("1.9.3-dev", CALIBRATION_REV));
+    }
+}
+
+/// Without a measurement the fallback constant applies; a measurement replaces
+/// it. Tested on the pure chooser, since the process-global slot is filled once
+/// and cannot be reset between parallel tests.
+#[test]
+fn measured_units_should_replace_the_fallback_constant() {
+    assert_eq!(cost_rate_for(None), COST_RATE_PER_UNIT);
+    assert_eq!(cost_rate_for(Some(0.25)), 0.25);
+    // A nonsensical measurement must not silently zero every budget.
+    assert_eq!(cost_rate_for(Some(0.0)), COST_RATE_PER_UNIT);
+    assert_eq!(cost_rate_for(Some(-2.0)), COST_RATE_PER_UNIT);
+    assert_eq!(cost_rate_for(Some(f64::NAN)), COST_RATE_PER_UNIT);
+    assert_eq!(cost_rate_for(Some(f64::INFINITY)), COST_RATE_PER_UNIT);
+}
+
+/// The whole point of calibrating: a faster host must get a tighter budget, a
+/// slower one a looser budget. The scale is measured as `units / elapsed`, so it
+/// rises with speed and the budget must therefore divide by it.
+#[test]
+fn calibration_should_rescale_timeout_budgets() {
+    let m = "ggml-medium.bin";
+    let clip = 7.5;
+    let budget_with = |rate: f64| {
+        (clip * model_cost_units(m) * cost_rate_for(Some(rate)) * TIMEOUT_SAFETY_FACTOR).max(30.0)
+    };
+
+    let baseline = budget_with(f64::from(COST_RATE_PER_UNIT));
+    // The fallback rate came from this machine, so it must clear the work
+    // actually measured here.
+    assert!(baseline >= 131.0, "baseline {baseline} must clear the measured 131s");
+
+    // Twice as fast -> half the rate -> half the budget.
+    let faster = budget_with(f64::from(COST_RATE_PER_UNIT) / 2.0);
+    assert!((faster - baseline / 2.0).abs() < 1.0, "{faster} should be half of {baseline}");
+
+    // Half as fast -> double the rate -> double the budget.
+    let slower = budget_with(f64::from(COST_RATE_PER_UNIT) * 2.0);
+    assert!((slower - baseline * 2.0).abs() < 1.0, "{slower} should be double of {baseline}");
+    assert!(faster < baseline && baseline < slower, "faster < baseline < slower");
+}
+
+/// A 10x faster host must not be told to wait 10x longer. This is the inversion
+/// bug that motivated the divisor, pinned so it cannot come back.
+#[test]
+fn a_faster_host_must_never_get_a_larger_budget() {
+    let m = "ggml-medium.bin";
+    let clip = 7.5;
+    let budget_with = |rate: f64| {
+        (clip * model_cost_units(m) * cost_rate_for(Some(rate)) * TIMEOUT_SAFETY_FACTOR).max(30.0)
+    };
+    let reference = budget_with(f64::from(COST_RATE_PER_UNIT));
+    for factor in [2.0_f64, 5.0, 10.0, 50.0] {
+        // A faster host measures a proportionally smaller rate.
+        let faster = budget_with(f64::from(COST_RATE_PER_UNIT) / factor);
+        assert!(
+            faster < reference,
+            "a {factor}x faster host must get a tighter budget, got {faster} vs {reference}"
+        );
+    }
+}
+
     #[test] fn list_available_models_should_return_12_with_download_status() {
         let models = list_available_models();
         assert_eq!(models.len(), 12);

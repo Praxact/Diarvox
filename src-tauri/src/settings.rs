@@ -98,6 +98,9 @@ pub struct DictationSettings {
     /// GPU self-test verdict (see `run_gpu_probe`). Absent on legacy installs
     /// → deserializes to fail-closed default via the struct-level `default`.
     pub gpu_probe: GpuProbeVerdict,
+    /// One-off host speed measurement used to size transcription timeouts.
+    #[serde(default)]
+    pub host_calibration: HostCalibration,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,6 +130,51 @@ pub struct GpuProbeVerdict {
     /// which path passed rather than assuming one is correct everywhere.
     #[serde(default)]
     pub mode: GpuProbeMode,
+}
+
+/// Host speed calibration: how long this machine takes per unit of cost.
+///
+/// The relative cost of each model is a property of the model, but converting
+/// those units to wall-clock seconds is a property of the hardware. Measured
+/// once by timing `tiny`, then persisted — a machine an order of magnitude faster
+/// than the one the fallback constant was fitted on would otherwise be served
+/// timeouts sized for the slow host.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct HostCalibration {
+    /// Wall-clock seconds per second-of-audio per cost unit, from the `tiny`
+    /// measurement. Zero means "never measured" — `f64` has no in-band null that
+    /// survives a JSON round-trip, so absence is carried by this sentinel.
+    pub cost_rate: f64,
+    /// whisper version the timing was taken against.
+    pub whisper_version: String,
+    /// Calibration logic revision; bump to force a re-measure.
+    pub calibration_rev: u32,
+    /// Clip length that was transcribed, so the figure is interpretable.
+    pub probe_audio_secs: f32,
+}
+
+impl Default for HostCalibration {
+    fn default() -> Self {
+        Self {
+            cost_rate: 0.0,
+            whisper_version: String::new(),
+            calibration_rev: 0,
+            probe_audio_secs: 0.0,
+        }
+    }
+}
+
+impl HostCalibration {
+    /// True when a usable measurement is stored for this whisper version and the
+    /// current calibration logic.
+    pub fn is_usable(&self, whisper_version: &str, rev: u32) -> bool {
+        self.cost_rate > 0.0
+            && self.calibration_rev == rev
+            && !whisper_version.is_empty()
+            && whisper_version != "unknown"
+            && self.whisper_version == whisper_version
+    }
 }
 
 /// GPU compute path that passed the self-test. `Cpu` means no GPU path worked.
@@ -177,6 +225,7 @@ impl Default for DictationSettings {
             compute: default_compute(),
             speaker_labels: default_speaker_labels(),
             gpu_probe: GpuProbeVerdict::default(),
+            host_calibration: HostCalibration::default(),
         }
     }
 }

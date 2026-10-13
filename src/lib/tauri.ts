@@ -188,6 +188,21 @@ export interface HealthSnapshot {
   /** Device a transcription will use, given the current `compute` setting.
    *  Null while the GPU self-test is still pending. */
   active_compute: string | null;
+  /** Host speed measurement in use for timeout budgets. Null before the first
+   *  calibration has run. */
+  calibration: CalibrationInfo | null;
+}
+
+/** One-off host timing that sizes transcription timeouts. */
+export interface CalibrationInfo {
+  /** Wall-clock seconds per second-of-audio per cost unit. */
+  cost_rate: number;
+  /** Clip length the measurement came from. */
+  probe_audio_secs: number;
+  whisper_version: string;
+  /** True when this no longer matches the installed whisper or calibration logic,
+   *  so it will be re-taken at next launch. */
+  stale: boolean;
 }
 
 export interface LastErrorInfo {
@@ -204,6 +219,12 @@ export interface TestDictationResult {
 export async function getHealth(): Promise<HealthSnapshot | null> {
   if (!isTauri()) return null;
   return invoke<HealthSnapshot>('get_health');
+}
+
+/** Discards the stored host measurement so the next launch re-times the host. */
+export async function recalibrateHost(): Promise<void> {
+  if (!isTauri()) return;
+  await invoke<void>('recalibrate_host');
 }
 
 /** Most recent daemon failure, or null when all clear (Tauri only; null in browser). */
