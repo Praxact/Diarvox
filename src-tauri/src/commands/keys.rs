@@ -1,7 +1,7 @@
+use crate::whisper;
+use crate::AppState;
 use std::sync::Arc;
 use tauri::{Emitter, State};
-use crate::AppState;
-use crate::whisper;
 /// Returns whether a key is stored for the provider (never returns the key itself).
 #[tauri::command]
 pub(crate) fn get_api_key_status(provider: String) -> bool {
@@ -16,8 +16,13 @@ pub(crate) fn set_api_key(provider: String, key: String) -> Result<(), String> {
 
 /// Probes the provider with a tiny silent WAV to validate the key. Emits `whisper:key-test-result`.
 #[tauri::command]
-pub(crate) async fn test_whisper_key(window: tauri::Window, state: State<'_, Arc<AppState>>, provider: String) -> Result<(), String> {
-    let key = whisper::get_api_key(&provider).ok_or_else(|| format!("No API key for {provider} — set it first"))?;
+pub(crate) async fn test_whisper_key(
+    window: tauri::Window,
+    state: State<'_, Arc<AppState>>,
+    provider: String,
+) -> Result<(), String> {
+    let key = whisper::get_api_key(&provider)
+        .ok_or_else(|| format!("No API key for {provider} — set it first"))?;
     let samples = vec![0.0f32; 8000];
     // Use the model the user actually selected in Settings (falls back to provider default if empty/invalid)
     let model_from_settings = state.settings.lock().whisper_model.clone();
@@ -35,9 +40,18 @@ pub(crate) async fn test_whisper_key(window: tauri::Window, state: State<'_, Arc
     let provider_for_task = provider.clone();
     let result = tokio::task::spawn_blocking(move || {
         let p: Box<dyn whisper::WhisperProvider> = match provider_for_task.as_str() {
-            "groq" => Box::new(whisper::GroqProvider { model: model.to_string(), api_key: key }),
-            "openai" => Box::new(whisper::OpenAIProvider { model: model.to_string(), api_key: key }),
-            "openrouter" => Box::new(whisper::OpenRouterProvider { model: model.to_string(), api_key: key }),
+            "groq" => Box::new(whisper::GroqProvider {
+                model: model.to_string(),
+                api_key: key,
+            }),
+            "openai" => Box::new(whisper::OpenAIProvider {
+                model: model.to_string(),
+                api_key: key,
+            }),
+            "openrouter" => Box::new(whisper::OpenRouterProvider {
+                model: model.to_string(),
+                api_key: key,
+            }),
             _ => return Err(anyhow::anyhow!("Unknown provider")),
         };
         p.transcribe(&samples, None, None)
@@ -48,12 +62,18 @@ pub(crate) async fn test_whisper_key(window: tauri::Window, state: State<'_, Arc
 
     match result {
         Ok(_) => {
-            let _ = window.emit("whisper:key-test-result", serde_json::json!({ "provider": provider, "ok": true }));
+            let _ = window.emit(
+                "whisper:key-test-result",
+                serde_json::json!({ "provider": provider, "ok": true }),
+            );
             Ok(())
         }
         Err(e) => {
             let msg = e.to_string();
-            let _ = window.emit("whisper:key-test-result", serde_json::json!({ "provider": provider, "ok": false, "error": msg }));
+            let _ = window.emit(
+                "whisper:key-test-result",
+                serde_json::json!({ "provider": provider, "ok": false, "error": msg }),
+            );
             Err(msg)
         }
     }

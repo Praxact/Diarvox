@@ -101,7 +101,8 @@ pub fn parse_combo(s: &str) -> Result<HotkeyCombo> {
             "tab" => key = Some(VK_TAB),
             "esc" | "escape" => key = Some(VK_ESCAPE),
             "backspace" | "back" => key = Some(VK_BACK),
-            "f1" | "f2" | "f3" | "f4" | "f5" | "f6" | "f7" | "f8" | "f9" | "f10" | "f11" | "f12" => {
+            "f1" | "f2" | "f3" | "f4" | "f5" | "f6" | "f7" | "f8" | "f9" | "f10" | "f11"
+            | "f12" => {
                 let n: u16 = t[1..].parse().context("invalid F-key")?;
                 key = Some(0x6F + n); // VK_F1 = 0x70
             }
@@ -213,8 +214,8 @@ unsafe extern "system" fn low_level_keyboard_proc(
         let toggle = matches!(*state.mode.read().unwrap(), HotkeyMode::Toggle);
         let ctrl_down = state.ctrl_pressed.load(Ordering::Relaxed)
             || (combo.ctrl && is_async_down(VK_CONTROL.0));
-        let alt_down = state.alt_pressed.load(Ordering::Relaxed)
-            || (combo.alt && is_async_down(VK_MENU.0));
+        let alt_down =
+            state.alt_pressed.load(Ordering::Relaxed) || (combo.alt && is_async_down(VK_MENU.0));
         let shift_down = state.shift_pressed.load(Ordering::Relaxed)
             || (combo.shift && is_async_down(VK_SHIFT.0));
         let win_down = state.win_pressed.load(Ordering::Relaxed)

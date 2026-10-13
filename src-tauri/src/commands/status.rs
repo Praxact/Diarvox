@@ -1,10 +1,10 @@
-use std::sync::Arc;
-use serde::Serialize;
-use tauri::State;
-use crate::AppState;
-use crate::LastError;
 use crate::whisper;
 use crate::whisper::find_whisper_cli_path;
+use crate::AppState;
+use crate::LastError;
+use serde::Serialize;
+use std::sync::Arc;
+use tauri::State;
 /// Aggregated readiness snapshot for the dashboard (no secrets — key presence only).
 #[derive(Debug, Clone, Serialize)]
 pub struct HealthSnapshot {
@@ -14,31 +14,31 @@ pub struct HealthSnapshot {
     pub mic: Option<String>,
     pub key_present: bool,
     pub cli_present: bool,
-      pub hotkey: String,
-      pub hotkey_mode: String,
-      pub gpu_verified: Option<bool>,
-/// Device a transcription will actually use, given the current `compute`
-        /// setting. `None` while the GPU self-test is still pending.
-        pub active_compute: Option<String>,
-        /// Host speed measurement currently in use for timeout budgets. `None`
-        /// until calibration has run, at which point the app falls back to a
-        /// constant fitted on the development machine.
-        pub calibration: Option<CalibrationInfo>,
-    }
+    pub hotkey: String,
+    pub hotkey_mode: String,
+    pub gpu_verified: Option<bool>,
+    /// Device a transcription will actually use, given the current `compute`
+    /// setting. `None` while the GPU self-test is still pending.
+    pub active_compute: Option<String>,
+    /// Host speed measurement currently in use for timeout budgets. `None`
+    /// until calibration has run, at which point the app falls back to a
+    /// constant fitted on the development machine.
+    pub calibration: Option<CalibrationInfo>,
+}
 
 /// Host calibration state, for display in Settings.
-  #[derive(Debug, Clone, Serialize)]
-  pub struct CalibrationInfo {
-        /// Wall-clock seconds per second-of-audio per cost unit.
-        pub cost_rate: f64,
-        /// Clip length the measurement was taken from, so the figure is readable.
-        pub probe_audio_secs: f32,
-        /// whisper version the measurement was taken against.
-        pub whisper_version: String,
-        /// `true` when this measurement no longer matches the installed whisper
-        /// or the current calibration logic, and will be re-taken at next start.
-        pub stale: bool,
-    }
+#[derive(Debug, Clone, Serialize)]
+pub struct CalibrationInfo {
+    /// Wall-clock seconds per second-of-audio per cost unit.
+    pub cost_rate: f64,
+    /// Clip length the measurement was taken from, so the figure is readable.
+    pub probe_audio_secs: f32,
+    /// whisper version the measurement was taken against.
+    pub whisper_version: String,
+    /// `true` when this measurement no longer matches the installed whisper
+    /// or the current calibration logic, and will be re-taken at next start.
+    pub stale: bool,
+}
 
 #[tauri::command]
 pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
@@ -48,9 +48,9 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
     // struct-literal field survives until the end of the statement, so taking it
     // inline and then calling a helper that locks again would deadlock — the
     // mutex is not reentrant.
-let gpu_verified = *state.gpu_verified.lock();
-      let active_compute = active_compute_label(&settings, gpu_verified);
-      let calibration = calibration_info(&settings);
+    let gpu_verified = *state.gpu_verified.lock();
+    let active_compute = active_compute_label(&settings, gpu_verified);
+    let calibration = calibration_info(&settings);
     HealthSnapshot {
         provider: settings.whisper_provider.clone(),
         model: settings.whisper_model.clone(),
@@ -69,73 +69,71 @@ let gpu_verified = *state.gpu_verified.lock();
         cli_present: find_whisper_cli_path().exists(),
         hotkey: settings.hotkey.clone(),
         hotkey_mode: settings.hotkey_mode.clone(),
-gpu_verified,
-          active_compute,
-          calibration,
-      }
-  }
+        gpu_verified,
+        active_compute,
+        calibration,
+    }
+}
 
-  /// Calibration state for display. A stored measurement is reported even when
-  /// it no longer applies, flagged `stale`, so Settings can say why it will be
-  /// re-taken rather than silently showing nothing.
-  fn calibration_info(
-      settings: &crate::settings::DictationSettings,
-  ) -> Option<CalibrationInfo> {
-      let stored = &settings.host_calibration;
-      if stored.cost_rate <= 0.0 {
-          return None;
-      }
-      let version = whisper::whisper_cli_version();
-      Some(CalibrationInfo {
-          cost_rate: stored.cost_rate,
-          probe_audio_secs: stored.probe_audio_secs,
-          whisper_version: stored.whisper_version.clone(),
-          stale: !stored.is_usable(&version, whisper::CALIBRATION_REV),
-      })
-  }
+/// Calibration state for display. A stored measurement is reported even when
+/// it no longer applies, flagged `stale`, so Settings can say why it will be
+/// re-taken rather than silently showing nothing.
+fn calibration_info(settings: &crate::settings::DictationSettings) -> Option<CalibrationInfo> {
+    let stored = &settings.host_calibration;
+    if stored.cost_rate <= 0.0 {
+        return None;
+    }
+    let version = whisper::whisper_cli_version();
+    Some(CalibrationInfo {
+        cost_rate: stored.cost_rate,
+        probe_audio_secs: stored.probe_audio_secs,
+        whisper_version: stored.whisper_version.clone(),
+        stale: !stored.is_usable(&version, whisper::CALIBRATION_REV),
+    })
+}
 
-  /// Human-readable device label for the settings page. A forced setting wins
-  /// over the probe verdict; `auto` reports what the probe cleared, or nothing
-  /// while it is still running. Takes the verdict as a value, not the mutex.
-  fn active_compute_label(
-      settings: &crate::settings::DictationSettings,
-      gpu_verified: Option<bool>,
-  ) -> Option<String> {
-      match settings.compute.as_str() {
-          "cpu" => Some("CPU (forced)".into()),
-          "gpu" => Some("GPU (forced, unverified)".into()),
-          _ => match gpu_verified {
-              Some(true) => Some(
-                  match settings.gpu_probe.mode {
-                      crate::settings::GpuProbeMode::GpuF32 => "GPU (fp32)",
-                      _ => "GPU (fp16)",
-                  }
-                  .into(),
-              ),
-              Some(false) => Some("CPU (self-test found no working GPU path)".into()),
-              None => None,
-          },
-      }
-  }
+/// Human-readable device label for the settings page. A forced setting wins
+/// over the probe verdict; `auto` reports what the probe cleared, or nothing
+/// while it is still running. Takes the verdict as a value, not the mutex.
+fn active_compute_label(
+    settings: &crate::settings::DictationSettings,
+    gpu_verified: Option<bool>,
+) -> Option<String> {
+    match settings.compute.as_str() {
+        "cpu" => Some("CPU (forced)".into()),
+        "gpu" => Some("GPU (forced, unverified)".into()),
+        _ => match gpu_verified {
+            Some(true) => Some(
+                match settings.gpu_probe.mode {
+                    crate::settings::GpuProbeMode::GpuF32 => "GPU (fp32)",
+                    _ => "GPU (fp16)",
+                }
+                .into(),
+            ),
+            Some(false) => Some("CPU (self-test found no working GPU path)".into()),
+            None => None,
+        },
+    }
+}
 
 /// Discards the stored host measurement so the next launch re-times the host.
-  ///
-  /// Useful when the machine's performance has changed — a different battery
-  /// state, a driver update, or a calibration taken while the machine was
-  /// unusually busy. The in-process value is pinned until restart by design, so
-  /// this only takes effect on the next launch.
-  #[tauri::command]
-  pub(crate) fn recalibrate_host(state: State<'_, Arc<AppState>>) -> Result<(), String> {
-      let mut settings = state.settings.lock();
-      settings.host_calibration = crate::settings::HostCalibration::default();
-      settings.save().map_err(|e| format!("{e:#}"))
-  }
+///
+/// Useful when the machine's performance has changed — a different battery
+/// state, a driver update, or a calibration taken while the machine was
+/// unusually busy. The in-process value is pinned until restart by design, so
+/// this only takes effect on the next launch.
+#[tauri::command]
+pub(crate) fn recalibrate_host(state: State<'_, Arc<AppState>>) -> Result<(), String> {
+    let mut settings = state.settings.lock();
+    settings.host_calibration = crate::settings::HostCalibration::default();
+    settings.save().map_err(|e| format!("{e:#}"))
+}
 
-  /// Most recent daemon failure for the dashboard (`None` = all clear).
-  #[tauri::command]
-  pub(crate) fn get_last_error(state: State<'_, Arc<AppState>>) -> Option<LastError> {
-      state.last_error.lock().clone()
-  }
+/// Most recent daemon failure for the dashboard (`None` = all clear).
+#[tauri::command]
+pub(crate) fn get_last_error(state: State<'_, Arc<AppState>>) -> Option<LastError> {
+    state.last_error.lock().clone()
+}
 
 #[cfg(test)]
 mod tests {
@@ -219,7 +217,10 @@ mod tests {
             );
         }
         for camel in ["costRate", "probeAudioSecs", "whisperVersion"] {
-            assert!(!json.contains(camel), "unexpected camelCase field {camel} in {json}");
+            assert!(
+                !json.contains(camel),
+                "unexpected camelCase field {camel} in {json}"
+            );
         }
     }
 

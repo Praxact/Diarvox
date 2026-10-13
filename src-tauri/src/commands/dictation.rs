@@ -1,16 +1,16 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
-use std::time::{Duration, Instant};
-use serde::Serialize;
-use tauri::State;
-use crate::AppState;
 use crate::audio::capture_until_stopped;
 use crate::history;
 use crate::history::HistoryEntry;
 use crate::whisper;
 use crate::workspace::{FileTranscriptionResult, SAMPLE_RATE};
+use crate::AppState;
+use serde::Serialize;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
+use std::time::{Duration, Instant};
+use tauri::State;
 /// Result of a dashboard test dictation (3s capture, transcribed, never pasted).
 #[derive(Debug, Clone, Serialize)]
 pub struct TestDictationResult {
@@ -26,8 +26,8 @@ pub(crate) async fn test_dictation(
 ) -> Result<TestDictationResult, String> {
     let settings = state.settings.lock().clone();
     let mic = settings.mic_device_id.clone();
-    let initial_prompt = (!settings.initial_prompt.trim().is_empty())
-        .then_some(settings.initial_prompt.clone());
+    let initial_prompt =
+        (!settings.initial_prompt.trim().is_empty()).then_some(settings.initial_prompt.clone());
     let model_file = settings.whisper_model.clone();
     let provider = settings.whisper_provider.clone();
     // Snapshot the GPU verdict outside `spawn_blocking`: `state` is borrowed
@@ -46,7 +46,10 @@ pub(crate) async fn test_dictation(
             let samples = capture_until_stopped(stop, mic, |_| {})?;
             let p = whisper::provider_for(&provider, &model_file, use_gpu)?;
             let transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;
-            Ok((transcript.trim().to_string(), t0.elapsed().as_millis() as u64))
+            Ok((
+                transcript.trim().to_string(),
+                t0.elapsed().as_millis() as u64,
+            ))
         })
         .await
         .map_err(|e| format!("test task failed: {e}"))?
@@ -69,8 +72,8 @@ pub(crate) async fn transcribe_samples(
         return Err("no audio captured — record something first".to_string());
     }
     let settings = state.settings.lock().clone();
-    let initial_prompt = (!settings.initial_prompt.trim().is_empty())
-        .then_some(settings.initial_prompt.clone());
+    let initial_prompt =
+        (!settings.initial_prompt.trim().is_empty()).then_some(settings.initial_prompt.clone());
     let model_file = settings.whisper_model.clone();
     let provider = settings.whisper_provider.clone();
     // Cloned for the history entry below; the originals move into the task.
@@ -84,7 +87,10 @@ pub(crate) async fn transcribe_samples(
             let t0 = Instant::now();
             let p = whisper::provider_for(&provider, &model_file, use_gpu)?;
             let transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;
-            Ok((transcript.trim().to_string(), t0.elapsed().as_millis() as u64))
+            Ok((
+                transcript.trim().to_string(),
+                t0.elapsed().as_millis() as u64,
+            ))
         })
         .await
         .map_err(|e| format!("transcription task failed: {e}"))?

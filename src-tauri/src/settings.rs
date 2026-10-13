@@ -259,17 +259,17 @@ impl DictationSettings {
         settings
     }
 
-/// Persists settings to disk. Writes to a temp file first, then swaps it in,
-/// so a crash mid-write can't leave a truncated/corrupt settings.json.
-pub fn save(&self) -> Result<()> {
-    let path = Self::path()?;
-    let json = serde_json::to_string_pretty(self).context("failed to serialize settings")?;
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, json).context("failed to write settings.tmp")?;
-    // Windows `rename` won't overwrite an existing file, so remove first
-    // (best-effort — a missing file is recoverable, a corrupt one is not).
-    let _ = std::fs::remove_file(&path);
-    std::fs::rename(&tmp, &path).context("failed to swap settings.json into place")?;
-    Ok(())
-}
+    /// Persists settings to disk. Writes to a temp file first, then swaps it in,
+    /// so a crash mid-write can't leave a truncated/corrupt settings.json.
+    pub fn save(&self) -> Result<()> {
+        let path = Self::path()?;
+        let json = serde_json::to_string_pretty(self).context("failed to serialize settings")?;
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, json).context("failed to write settings.tmp")?;
+        // Windows `rename` won't overwrite an existing file, so remove first
+        // (best-effort — a missing file is recoverable, a corrupt one is not).
+        let _ = std::fs::remove_file(&path);
+        std::fs::rename(&tmp, &path).context("failed to swap settings.json into place")?;
+        Ok(())
+    }
 }

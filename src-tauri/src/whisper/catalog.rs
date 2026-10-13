@@ -7,10 +7,12 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use super::capability::{available_memory_bytes, capability_hint, model_capability, ModelCapability};
-use super::WHISPER_MODEL_PATH;
 use super::calibration::model_cost_units;
+use super::capability::{
+    available_memory_bytes, capability_hint, model_capability, ModelCapability,
+};
 use super::model_spec::model_requirements;
+use super::WHISPER_MODEL_PATH;
 
 /// Allow-listed whisper model files — only these may be downloaded (SEC-001).
 pub(crate) const ALLOWED_MODELS: &[&str] = &[
@@ -54,18 +56,84 @@ pub struct WhisperModelInfo {
 /// Returns the allow-listed models with download status and capability.
 pub(crate) fn list_available_models() -> Vec<WhisperModelInfo> {
     const MODELS: &[(&str, &str, &str, u64, &str)] = &[
-        ("ggml-tiny.bin", "tiny", "39M", 75, "fastest, lowest accuracy"),
-        ("ggml-tiny.en.bin", "tiny.en", "39M", 75, "tiny English-only"),
+        (
+            "ggml-tiny.bin",
+            "tiny",
+            "39M",
+            75,
+            "fastest, lowest accuracy",
+        ),
+        (
+            "ggml-tiny.en.bin",
+            "tiny.en",
+            "39M",
+            75,
+            "tiny English-only",
+        ),
         ("ggml-base.bin", "base", "74M", 147, "balanced multilingual"),
-        ("ggml-base.en.bin", "base.en", "74M", 142, "balanced English-only"),
-        ("ggml-small.bin", "small", "244M", 488, "better accuracy, ~3× base"),
-        ("ggml-small.en.bin", "small.en", "244M", 466, "small English-only"),
-        ("ggml-medium.bin", "medium", "769M", 1530, "high accuracy, ~3× small"),
-        ("ggml-medium.en.bin", "medium.en", "769M", 1530, "medium English-only"),
-        ("ggml-distil-small.en.bin", "distil-small.en", "244M", 300, "small accuracy at base speed"),
-        ("ggml-distil-medium.en.bin", "distil-medium.en", "385M", 758, "medium accuracy at small speed"),
-        ("ggml-large-v3.bin", "large-v3", "1550M", 2900, "best multilingual, slow"),
-        ("ggml-large-v3-turbo.bin", "large-v3-turbo", "809M", 1600, "large accuracy at medium speed"),
+        (
+            "ggml-base.en.bin",
+            "base.en",
+            "74M",
+            142,
+            "balanced English-only",
+        ),
+        (
+            "ggml-small.bin",
+            "small",
+            "244M",
+            488,
+            "better accuracy, ~3× base",
+        ),
+        (
+            "ggml-small.en.bin",
+            "small.en",
+            "244M",
+            466,
+            "small English-only",
+        ),
+        (
+            "ggml-medium.bin",
+            "medium",
+            "769M",
+            1530,
+            "high accuracy, ~3× small",
+        ),
+        (
+            "ggml-medium.en.bin",
+            "medium.en",
+            "769M",
+            1530,
+            "medium English-only",
+        ),
+        (
+            "ggml-distil-small.en.bin",
+            "distil-small.en",
+            "244M",
+            300,
+            "small accuracy at base speed",
+        ),
+        (
+            "ggml-distil-medium.en.bin",
+            "distil-medium.en",
+            "385M",
+            758,
+            "medium accuracy at small speed",
+        ),
+        (
+            "ggml-large-v3.bin",
+            "large-v3",
+            "1550M",
+            2900,
+            "best multilingual, slow",
+        ),
+        (
+            "ggml-large-v3-turbo.bin",
+            "large-v3-turbo",
+            "809M",
+            1600,
+            "large accuracy at medium speed",
+        ),
     ];
     let available = available_memory_bytes();
     let available_mb = available / (1024 * 1024);
@@ -196,17 +264,25 @@ pub(crate) fn find_whisper_cli_path() -> PathBuf {
 mod tests {
     use super::*;
 
-#[test] fn is_allowed_model_should_allow_listed_and_reject_other() {
+    #[test]
+    fn is_allowed_model_should_allow_listed_and_reject_other() {
         assert!(is_allowed_model("ggml-base.en.bin"));
         assert!(is_allowed_model("ggml-large-v3-turbo.bin"));
         assert!(!is_allowed_model("../etc/passwd"));
         assert!(!is_allowed_model("ggml-base.en.bin; rm -rf /"));
     }
 
-#[test] fn list_available_models_should_return_12_with_download_status() {
+    #[test]
+    fn list_available_models_should_return_12_with_download_status() {
         let models = list_available_models();
         assert_eq!(models.len(), 12);
-        let base_en = models.iter().find(|m| m.file == "ggml-base.en.bin").expect("base.en in list");
-        assert!(base_en.is_downloaded, "base.en should be downloaded in this repo");
+        let base_en = models
+            .iter()
+            .find(|m| m.file == "ggml-base.en.bin")
+            .expect("base.en in list");
+        assert!(
+            base_en.is_downloaded,
+            "base.en should be downloaded in this repo"
+        );
     }
 }

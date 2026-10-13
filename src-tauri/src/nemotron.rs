@@ -165,8 +165,12 @@ pub(crate) fn diarize_file(path: &Path, audio_secs: f32) -> Result<Vec<SpeakerSe
 
     // The JSON arrives via the `-o` file, not stdout: stdout is discarded
     // and temp_out must NOT be pre-created (the CLI refuses to overwrite).
-    let err_file = std::fs::File::create(&temp_err)
-        .with_context(|| format!("failed to create {} for stderr redirect", temp_err.display()))?;
+    let err_file = std::fs::File::create(&temp_err).with_context(|| {
+        format!(
+            "failed to create {} for stderr redirect",
+            temp_err.display()
+        )
+    })?;
 
     let mut child = whisper::hidden_whisper_command(&cli)
         .arg("diarize")
@@ -206,7 +210,8 @@ pub(crate) fn diarize_file(path: &Path, audio_secs: f32) -> Result<Vec<SpeakerSe
         );
     }
 
-    let json = std::fs::read_to_string(&temp_out).context("failed to read nemo-speech JSON output")?;
+    let json =
+        std::fs::read_to_string(&temp_out).context("failed to read nemo-speech JSON output")?;
     let parsed: NemoDiarizeOutput =
         serde_json::from_str(&json).context("failed to parse nemo-speech JSON output")?;
     Ok(parsed.segments)
@@ -242,7 +247,12 @@ pub(crate) fn apply_speaker_labels(
     for seg in transcript {
         let best = speakers
             .iter()
-            .map(|sp| (overlap(seg.start_secs, seg.end_secs, sp.start, sp.end), sp.speaker))
+            .map(|sp| {
+                (
+                    overlap(seg.start_secs, seg.end_secs, sp.start, sp.end),
+                    sp.speaker,
+                )
+            })
             .filter(|(ov, _)| *ov > 0.0)
             .min_by(|a, b| {
                 b.0.partial_cmp(&a.0)
@@ -288,7 +298,11 @@ mod tests {
     }
 
     fn s(start: f32, end: f32, speaker: u32) -> SpeakerSegment {
-        SpeakerSegment { start, end, speaker }
+        SpeakerSegment {
+            start,
+            end,
+            speaker,
+        }
     }
 
     #[test]
@@ -303,7 +317,11 @@ mod tests {
     #[test]
     fn labels_should_group_consecutive_same_speaker_segments() {
         let out = apply_speaker_labels(
-            &[w(0.0, 1.0, "hello"), w(1.0, 2.0, "world"), w(2.0, 3.0, "hey")],
+            &[
+                w(0.0, 1.0, "hello"),
+                w(1.0, 2.0, "world"),
+                w(2.0, 3.0, "hey"),
+            ],
             &[s(0.0, 3.0, 1)],
         );
         assert_eq!(out, "Speaker 1: hello world hey");
@@ -423,6 +441,9 @@ mod tests {
         let mut speakers: Vec<u32> = segs.iter().map(|s| s.speaker).collect();
         speakers.sort_unstable();
         speakers.dedup();
-        eprintln!("meeting speakers: {speakers:?} across {} segments", segs.len());
+        eprintln!(
+            "meeting speakers: {speakers:?} across {} segments",
+            segs.len()
+        );
     }
 }

@@ -1,15 +1,15 @@
-use std::sync::Arc;
-use std::time::Instant;
-use tauri::{Emitter, State};
-use crate::AppState;
-use crate::now_unix_ms;
 use crate::audio_decode;
 use crate::history;
 use crate::history::HistoryEntry;
 use crate::nemotron;
+use crate::now_unix_ms;
 use crate::whisper;
 use crate::workspace;
 use crate::workspace::{FileTranscriptionResult, TranscribeProgress};
+use crate::AppState;
+use std::sync::Arc;
+use std::time::Instant;
+use tauri::{Emitter, State};
 /// Transcribes an audio file from disk (Workspace page), reusing the
 /// configured provider/model/prompt. Long files are chunked so progress is
 /// real and each Whisper call stays in budget. Never pastes, never touches
@@ -21,8 +21,7 @@ pub(crate) async fn transcribe_audio_file(
     path: String,
     speaker_labels: Option<bool>,
 ) -> Result<FileTranscriptionResult, String> {
-    audio_decode::validate_audio_file(std::path::Path::new(&path))
-        .map_err(|e| e.to_string())?;
+    audio_decode::validate_audio_file(std::path::Path::new(&path)).map_err(|e| e.to_string())?;
 
     transcribe_file_job(window, state, path, speaker_labels, "file".to_string()).await
 }
@@ -40,8 +39,9 @@ pub(crate) async fn transcribe_audio_url(
     use futures_util::StreamExt;
     use std::io::Write;
 
-    let parsed: reqwest::Url =
-        url.parse().map_err(|_| "Enter a valid http(s) URL.".to_string())?;
+    let parsed: reqwest::Url = url
+        .parse()
+        .map_err(|_| "Enter a valid http(s) URL.".to_string())?;
     if parsed.scheme() != "http" && parsed.scheme() != "https" {
         return Err("Enter a valid http(s) URL.".to_string());
     }
@@ -70,15 +70,14 @@ pub(crate) async fn transcribe_audio_url(
     if !resp.status().is_success() {
         return Err(format!("Download failed: HTTP {}", resp.status()));
     }
-    if resp.content_length().is_some_and(|len| len > audio_decode::MAX_FILE_BYTES) {
+    if resp
+        .content_length()
+        .is_some_and(|len| len > audio_decode::MAX_FILE_BYTES)
+    {
         return Err("Download too large (max 500 MB).".to_string());
     }
 
-    let tmp = std::env::temp_dir().join(format!(
-        "offrecord-url-{}.{}",
-        crate::now_unix_ms(),
-        ext
-    ));
+    let tmp = std::env::temp_dir().join(format!("offrecord-url-{}.{}", crate::now_unix_ms(), ext));
     let mut file_out =
         std::fs::File::create(&tmp).map_err(|e| format!("Failed to stage download: {e}"))?;
     let mut downloaded: u64 = 0;
@@ -97,7 +96,14 @@ pub(crate) async fn transcribe_audio_url(
     }
     drop(file_out);
 
-    let result = transcribe_file_job(window, state, tmp.to_string_lossy().into_owned(), speaker_labels, "url".to_string()).await;
+    let result = transcribe_file_job(
+        window,
+        state,
+        tmp.to_string_lossy().into_owned(),
+        speaker_labels,
+        "url".to_string(),
+    )
+    .await;
     let _ = std::fs::remove_file(&tmp);
     result
 }
@@ -118,8 +124,8 @@ async fn transcribe_file_job(
     // Explicit per-call choice wins (workspace tab switches); otherwise the
     // global Models-page default applies. Frontend tabs always pass a value.
     let want_labels = speaker_labels.unwrap_or(settings.speaker_labels);
-    let initial_prompt = (!settings.initial_prompt.trim().is_empty())
-        .then_some(settings.initial_prompt.clone());
+    let initial_prompt =
+        (!settings.initial_prompt.trim().is_empty()).then_some(settings.initial_prompt.clone());
     // Snapshot here (see dictation.rs): the blocking closure requires 'static.
     let use_gpu = state.local_gpu_allowed();
     let job_id = format!(
@@ -136,11 +142,10 @@ async fn transcribe_file_job(
     let label_source = source.clone();
     let path_for_diar = path.clone();
 
-    let (transcript, segments, audio_secs, latency_ms) =
-        tokio::task::spawn_blocking(move || -> anyhow::Result<(String, Vec<whisper::WhisperSegment>, f32, u64)> {
+    let (transcript, segments, audio_secs, latency_ms) = tokio::task::spawn_blocking(
+        move || -> anyhow::Result<(String, Vec<whisper::WhisperSegment>, f32, u64)> {
             let t0 = Instant::now();
-            let (samples, _) =
-                audio_decode::decode_to_16k_mono(std::path::Path::new(&path))?;
+            let (samples, _) = audio_decode::decode_to_16k_mono(std::path::Path::new(&path))?;
             let chunks = workspace::chunk_samples(&samples, workspace::CHUNK_SECS);
             let total = chunks.len();
             let provider = whisper::provider_for(&provider_name, &model_file, use_gpu)?;
@@ -186,16 +191,23 @@ async fn transcribe_file_job(
             );
             let transcript = workspace::join_transcripts(&parts);
             let audio_secs = samples.len() as f32 / workspace::SAMPLE_RATE as f32;
-            Ok((transcript, segments_all, audio_secs, t0.elapsed().as_millis() as u64))
-        })
-        .await
-        .map_err(|e| format!("transcription task failed: {e}"))?
-        .map_err(|e| e.to_string())?;
+            Ok((
+                transcript,
+                segments_all,
+                audio_secs,
+                t0.elapsed().as_millis() as u64,
+            ))
+        },
+    )
+    .await
+    .map_err(|e| format!("transcription task failed: {e}"))?
+    .map_err(|e| e.to_string())?;
 
     // Speaker-label pass: one whole-file diarization (never per chunk —
     // arrival-ordered channels would reset identities), then merge.
     // Labels are enrichment: any failure keeps the plain transcript.
-    let (transcript, label_error) = if want_labels && !transcript.is_empty() && !segments.is_empty() {
+    let (transcript, label_error) = if want_labels && !transcript.is_empty() && !segments.is_empty()
+    {
         let _ = label_window.emit(
             "workspace:transcribe-progress",
             TranscribeProgress {

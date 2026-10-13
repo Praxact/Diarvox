@@ -1,30 +1,28 @@
-use std::io;
-use std::sync::{
-    Arc, mpsc,
-    atomic::{AtomicBool, Ordering},
-};
-use std::time::{Duration, Instant};
-use anyhow::Result;
-use tauri::{AppHandle, Emitter, WebviewWindow};
-use tauri::menu::MenuItem;
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
-use crate::AppState;
-use crate::LastError;
-use crate::now_unix_ms;
 use crate::audio::capture_until_stopped;
+use crate::history;
+use crate::history::HistoryEntry;
 use crate::hotkey::{parse_combo, start_hotkey, HotkeyEvent, HotkeyMode};
+use crate::now_unix_ms;
 use crate::paste::inject_text;
 use crate::whisper;
 use crate::whisper::find_whisper_cli_path;
-use crate::history;
-use crate::history::HistoryEntry;
+use crate::AppState;
+use crate::LastError;
+use anyhow::Result;
+use std::io;
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    mpsc, Arc,
+};
+use std::time::{Duration, Instant};
+use tauri::menu::MenuItem;
+use tauri::{AppHandle, Emitter, WebviewWindow};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
 // Tauri event emitted to the frontend overlay/settings on daemon state changes.
 const STATUS_EVENT: &str = "dictation:status";
 // Live mic level in [0,1] emitted at ~20Hz while recording (overlay wave meter).
 const VOLUME_EVENT: &str = "dictation:volume";
-
-
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -153,7 +151,10 @@ pub(crate) fn run_daemon(
                 let _ = tray_status.set_text("Status: ⏳ Processing…");
                 let _ = app.emit(STATUS_EVENT, "processing");
 
-                let samples = match join.join().map_err(|_| anyhow::anyhow!("capture thread panicked")) {
+                let samples = match join
+                    .join()
+                    .map_err(|_| anyhow::anyhow!("capture thread panicked"))
+                {
                     Ok(Ok(s)) => s,
                     Ok(Err(e)) => {
                         eprintln!("capture failed: {e:#} — try again");
@@ -184,7 +185,8 @@ pub(crate) fn run_daemon(
 
                 let t0 = Instant::now();
                 let raw = match (|| -> anyhow::Result<String> {
-                    let p = whisper::provider_for(&provider, &model_file, state.local_gpu_allowed())?;
+                    let p =
+                        whisper::provider_for(&provider, &model_file, state.local_gpu_allowed())?;
                     p.transcribe(&samples, None, initial_prompt.as_deref())
                 })() {
                     Ok(t) => t,
@@ -223,7 +225,10 @@ pub(crate) fn run_daemon(
                 // whisper-only test: bypass llm_cleanup, use raw whisper output directly
                 let cleaned = raw.trim().to_string();
 
-                println!("\n--- Cleaned Output (whisper-cli, {:.2}s) ---", t0.elapsed().as_secs_f32());
+                println!(
+                    "\n--- Cleaned Output (whisper-cli, {:.2}s) ---",
+                    t0.elapsed().as_secs_f32()
+                );
                 println!("{}", cleaned.trim());
                 // Restore focus to the app that had it before the hotkey press —
                 // otherwise Ctrl+V goes to the overlay/Settings window, not the cursor's app.
@@ -249,7 +254,10 @@ pub(crate) fn run_daemon(
                         });
                     }
                     Err(e) => {
-                        eprintln!("paste failed: {e:#} — cleaned text was:\n{}", cleaned.trim());
+                        eprintln!(
+                            "paste failed: {e:#} — cleaned text was:\n{}",
+                            cleaned.trim()
+                        );
                         set_last_error(&state, format!("paste failed: {e:#}"));
                     }
                 }

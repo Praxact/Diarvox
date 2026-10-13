@@ -23,11 +23,11 @@ use super::calibration::{effective_cost_rate, model_cost_units, TIMEOUT_SAFETY_F
 use super::capability::is_out_of_memory_failure;
 use super::catalog::{find_whisper_cli_path, find_whisper_model_path_for_file};
 use super::model_spec::model_requirements;
-use super::WHISPER_MODEL_PATH;
 use super::output::{
     parse_whisper_output, parse_whisper_segments, stderr_has_vulkan_backend, unique_temp_path,
     write_temp_wav_16k, WhisperSegment,
 };
+use super::WHISPER_MODEL_PATH;
 use crate::settings::GpuProbeMode;
 
 /// Env var that stops llama.cpp's Vulkan backend advertising fp16, so it computes
@@ -47,7 +47,6 @@ fn thread_count() -> usize {
             .unwrap_or(4)
     })
 }
-
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GPU verification + coverage guard — a GPU backend can initialize correctly
@@ -75,17 +74,20 @@ pub(crate) const GPU_PROBE_MIN_SIMILARITY: f32 = 0.8;
 /// trusted. History: 1 = guarded wrapper (bug: coverage retry laundered
 /// broken-GPU output into a pass); 2 = raw inner output; 3 = fail-closed
 /// skips (bug: missing probe model returned GPU-allowed, poisoning the
-    /// cache and every later run, including dev); 4 = similarity threshold
-    /// (bug: phrase-contains passed fluent GPU confabulations); 5 = fp16/fp32
+/// cache and every later run, including dev); 4 = similarity threshold
+/// (bug: phrase-contains passed fluent GPU confabulations); 5 = fp16/fp32
 /// ladder (a Vulkan driver can advertise fp16 and compute it wrongly, which
-      /// corrupted every transcription while looking like plausible text; the
-      /// verdict now records which mode passed instead of a bare bool); 6 = cache
-      /// hit restores the recorded mode (bug: a reused verdict skipped the probe
-      /// body, so the fp32 workaround was dropped and the child silently ran on
-      /// the fp16 kernels the probe had already rejected).
-      pub(crate) const GPU_PROBE_REV: u32 = 6;
+/// corrupted every transcription while looking like plausible text; the
+/// verdict now records which mode passed instead of a bare bool); 6 = cache
+/// hit restores the recorded mode (bug: a reused verdict skipped the probe
+/// body, so the fp32 workaround was dropped and the child silently ran on
+/// the fp16 kernels the probe had already rejected).
+pub(crate) const GPU_PROBE_REV: u32 = 6;
 /// Probe audio, embedded at compile time so no runtime fixture file is needed.
-const GPU_PROBE_WAV: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/test/speech_test.wav"));
+const GPU_PROBE_WAV: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/src/test/speech_test.wav"
+));
 
 /// Minimum clip length (secs) for the coverage guard — short utterances can
 /// legitimately cover a fraction of their window; only long clips with sparse
@@ -115,9 +117,16 @@ pub(crate) fn word_similarity(output: &str, reference: &str) -> f32 {
     let output_norm = normalize_for_match(output);
     let reference_norm = normalize_for_match(reference);
     let a: Vec<&str> = output_norm.split(' ').filter(|w| !w.is_empty()).collect();
-    let b: Vec<&str> = reference_norm.split(' ').filter(|w| !w.is_empty()).collect();
+    let b: Vec<&str> = reference_norm
+        .split(' ')
+        .filter(|w| !w.is_empty())
+        .collect();
     if a.is_empty() || b.is_empty() {
-        return if a.is_empty() && b.is_empty() { 1.0 } else { 0.0 };
+        return if a.is_empty() && b.is_empty() {
+            1.0
+        } else {
+            0.0
+        };
     }
     let mut prev: Vec<usize> = (0..=b.len()).collect();
     let mut curr = vec![0usize; b.len() + 1];
@@ -244,9 +253,7 @@ pub(crate) fn run_gpu_probe() -> bool {
         return false;
     }
     if !find_whisper_model_path_for_file(GPU_PROBE_MODEL).exists() {
-        eprintln!(
-            "gpu probe: {GPU_PROBE_MODEL} missing — GPU denied (nothing to verify against)"
-        );
+        eprintln!("gpu probe: {GPU_PROBE_MODEL} missing — GPU denied (nothing to verify against)");
         return false;
     }
     // Decode through the real preprocessing path so the probe exercises what
@@ -346,11 +353,9 @@ pub(crate) fn seed_gpu_mode_from_cache(mode: GpuProbeMode) {
 
 /// Serialized form of `PROBED_GPU_MODE`, defaulting to `Cpu` while unprobed.
 pub(crate) fn probed_gpu_mode() -> GpuProbeMode {
-    PROBED_GPU_MODE
-        .get()
-        .map_or(GpuProbeMode::Cpu, |m| {
-GpuProbeMode::from_u8(m.load(Ordering::Relaxed))
-        })
+    PROBED_GPU_MODE.get().map_or(GpuProbeMode::Cpu, |m| {
+        GpuProbeMode::from_u8(m.load(Ordering::Relaxed))
+    })
 }
 
 /// Runs `whisper-cli` on the given 16k mono samples and returns the transcript.
@@ -428,10 +433,18 @@ pub(super) fn transcribe_via_cli_inner(
         timeout.as_secs_f32()
     );
 
-    let out_file = std::fs::File::create(&temp_out)
-        .with_context(|| format!("failed to create {} for stdout redirect", temp_out.display()))?;
-    let err_file = std::fs::File::create(&temp_err)
-        .with_context(|| format!("failed to create {} for stderr redirect", temp_err.display()))?;
+    let out_file = std::fs::File::create(&temp_out).with_context(|| {
+        format!(
+            "failed to create {} for stdout redirect",
+            temp_out.display()
+        )
+    })?;
+    let err_file = std::fs::File::create(&temp_err).with_context(|| {
+        format!(
+            "failed to create {} for stderr redirect",
+            temp_err.display()
+        )
+    })?;
 
     let mut cmd = hidden_whisper_command(&cli);
     // Some Vulkan drivers advertise fp16 but compute it incorrectly, silently
@@ -516,8 +529,7 @@ pub(super) fn transcribe_via_cli_inner(
         // Name the cause so the UI can suggest CPU rather than showing a raw exit
         // code the user cannot act on.
         if is_out_of_memory_failure(&stderr) {
-            let peak_mb =
-                model_requirements(&model).peak_bytes.unwrap_or(0) / (1024 * 1024);
+            let peak_mb = model_requirements(&model).peak_bytes.unwrap_or(0) / (1024 * 1024);
             anyhow::bail!(
                 "whisper-cli ran out of memory ({status}). This model needs about {peak_mb} MB \
                  and the driver could not allocate it. Switch Transcription device to CPU in \
@@ -572,11 +584,15 @@ pub(crate) fn transcribe_via_cli(
     // return a transcript; they never corrupt output (the retry calls the
     // inner function directly, so it cannot recurse).
     if coverage_retry_needed(use_gpu, clip_secs, coverage) && audio_is_audible(samples) {
-        eprintln!(
-            "whisper-cli: low segment coverage on GPU path — retrying once on CPU"
-        );
-        let (cpu_transcript, _, cpu_segments) =
-            transcribe_via_cli_inner(samples, model_file, language, initial_prompt, false, GpuProbeMode::Cpu)?;
+        eprintln!("whisper-cli: low segment coverage on GPU path — retrying once on CPU");
+        let (cpu_transcript, _, cpu_segments) = transcribe_via_cli_inner(
+            samples,
+            model_file,
+            language,
+            initial_prompt,
+            false,
+            GpuProbeMode::Cpu,
+        )?;
         return Ok((cpu_transcript, cpu_segments));
     }
     Ok((transcript, segments))
@@ -635,36 +651,114 @@ mod tests {
         // Just under the threshold is the case the guard exists for.
         assert!(coverage_retry_needed(true, 6.5, COVERAGE_MIN_RATIO - 0.01));
     }
-    use super::super::testutil::{load_test_wav_16k};
+    use super::super::testutil::load_test_wav_16k;
 
-#[test] fn normalize_for_match_should_lowercase_and_strip_punctuation() { assert_eq!(normalize_for_match("Hello, THIS is a test... of the Dictation Pipeline!"), "hello this is a test of the dictation pipeline"); }
+    #[test]
+    fn normalize_for_match_should_lowercase_and_strip_punctuation() {
+        assert_eq!(
+            normalize_for_match("Hello, THIS is a test... of the Dictation Pipeline!"),
+            "hello this is a test of the dictation pipeline"
+        );
+    }
 
-#[test] fn word_similarity_should_score_identical_empty_and_partial() { assert_eq!(word_similarity("hello world", "hello world"), 1.0); assert_eq!(word_similarity("", "hello world"), 0.0); assert_eq!(word_similarity("", ""), 1.0); assert!(word_similarity("hello world", "hello there world") > 0.6); }
+    #[test]
+    fn word_similarity_should_score_identical_empty_and_partial() {
+        assert_eq!(word_similarity("hello world", "hello world"), 1.0);
+        assert_eq!(word_similarity("", "hello world"), 0.0);
+        assert_eq!(word_similarity("", ""), 1.0);
+        assert!(word_similarity("hello world", "hello there world") > 0.6);
+    }
 
-#[test] fn probe_text_matches_should_accept_cpu_reject_truncated() { assert!(probe_text_matches("Hello this is a test of the Dictation Pipeline. Please transcribe this sentence correctly.")); assert!(!probe_text_matches("Hello, this test is a test.")); assert!(!probe_text_matches("")); }
+    #[test]
+    fn probe_text_matches_should_accept_cpu_reject_truncated() {
+        assert!(probe_text_matches("Hello this is a test of the Dictation Pipeline. Please transcribe this sentence correctly."));
+        assert!(!probe_text_matches("Hello, this test is a test."));
+        assert!(!probe_text_matches(""));
+    }
 
-#[test] fn probe_text_matches_should_accept_minor_drift() { assert!(probe_text_matches("Hello this is a test of the dictation pipeline. Transcribe this sentence correctly.")); }
+    #[test]
+    fn probe_text_matches_should_accept_minor_drift() {
+        assert!(probe_text_matches(
+            "Hello this is a test of the dictation pipeline. Transcribe this sentence correctly."
+        ));
+    }
 
-#[test] fn probe_text_matches_should_reject_fluent_confabulation() { assert!(!probe_text_matches("Hello, this is Tessa Blime. Please subscribe and send it quickly.")); }
+    #[test]
+    fn probe_text_matches_should_reject_fluent_confabulation() {
+        assert!(!probe_text_matches(
+            "Hello, this is Tessa Blime. Please subscribe and send it quickly."
+        ));
+    }
 
-#[test] fn parse_segment_end_should_parse_valid_reject_garbage() { assert_eq!(parse_segment_end("[00:00:00.000 --> 00:00:03.600]   Hello"), Some(3.6)); assert_eq!(parse_segment_end("[00:01:02.500 --> 00:01:05.680]   x"), Some(65.68)); assert_eq!(parse_segment_end("no timestamp here"), None); assert_eq!(parse_segment_end("[00:00:03.600]   missing arrow"), None); assert_eq!(parse_segment_end("whisper_print_timings: total time = 3.0s"), None); }
+    #[test]
+    fn parse_segment_end_should_parse_valid_reject_garbage() {
+        assert_eq!(
+            parse_segment_end("[00:00:00.000 --> 00:00:03.600]   Hello"),
+            Some(3.6)
+        );
+        assert_eq!(
+            parse_segment_end("[00:01:02.500 --> 00:01:05.680]   x"),
+            Some(65.68)
+        );
+        assert_eq!(parse_segment_end("no timestamp here"), None);
+        assert_eq!(parse_segment_end("[00:00:03.600]   missing arrow"), None);
+        assert_eq!(
+            parse_segment_end("whisper_print_timings: total time = 3.0s"),
+            None
+        );
+    }
 
-#[test] fn segment_coverage_should_measure_span() { let out = "[00:00:00.000 --> 00:00:02.000]   Hello, this test is a test.\n"; assert!((segment_coverage(out, 6.5) - 2.0 / 6.5).abs() < 0.001); let full = "[00:00:00.000 --> 00:00:03.600]   a\n[00:00:03.600 --> 00:00:06.500]   b\n"; assert!((segment_coverage(full, 6.5) - 1.0).abs() < 0.001); assert_eq!(segment_coverage("", 6.5), 0.0); assert_eq!(segment_coverage(full, 0.0), 0.0); }
+    #[test]
+    fn segment_coverage_should_measure_span() {
+        let out = "[00:00:00.000 --> 00:00:02.000]   Hello, this test is a test.\n";
+        assert!((segment_coverage(out, 6.5) - 2.0 / 6.5).abs() < 0.001);
+        let full = "[00:00:00.000 --> 00:00:03.600]   a\n[00:00:03.600 --> 00:00:06.500]   b\n";
+        assert!((segment_coverage(full, 6.5) - 1.0).abs() < 0.001);
+        assert_eq!(segment_coverage("", 6.5), 0.0);
+        assert_eq!(segment_coverage(full, 0.0), 0.0);
+    }
 
-#[test] fn audio_is_audible_should_reject_silence_and_empty() { assert!(!audio_is_audible(&[])); assert!(!audio_is_audible(&vec![0.0f32; 16000])); assert!(!audio_is_audible(&vec![0.001f32; 16000])); assert!(audio_is_audible(&vec![0.1f32; 16000])); }
+    #[test]
+    fn audio_is_audible_should_reject_silence_and_empty() {
+        assert!(!audio_is_audible(&[]));
+        assert!(!audio_is_audible(&vec![0.0f32; 16000]));
+        assert!(!audio_is_audible(&vec![0.001f32; 16000]));
+        assert!(audio_is_audible(&vec![0.1f32; 16000]));
+    }
 
-#[test] fn transcribe_timeout_should_never_below_30s_floor() { assert_eq!(transcribe_timeout(1.0, "ggml-tiny.bin", GpuProbeMode::Cpu), Duration::from_secs(30)); assert_eq!(transcribe_timeout(2.8, "ggml-base.bin", GpuProbeMode::Cpu), Duration::from_secs(30)); }
+    #[test]
+    fn transcribe_timeout_should_never_below_30s_floor() {
+        assert_eq!(
+            transcribe_timeout(1.0, "ggml-tiny.bin", GpuProbeMode::Cpu),
+            Duration::from_secs(30)
+        );
+        assert_eq!(
+            transcribe_timeout(2.8, "ggml-base.bin", GpuProbeMode::Cpu),
+            Duration::from_secs(30)
+        );
+    }
 
-#[test] fn transcribe_timeout_should_scale_with_clip_length() {
+    #[test]
+    fn transcribe_timeout_should_scale_with_clip_length() {
         let m = "ggml-medium.bin";
         // budget = clip * 17.5 * 2.0 on CPU.
         // budget = clip * 32.8 units * 0.5316 s/unit * 2.0 safety, on CPU.
-        assert_eq!(transcribe_timeout(10.0, m, GpuProbeMode::Cpu).as_secs(), 348);
-        assert_eq!(transcribe_timeout(30.0, m, GpuProbeMode::Cpu).as_secs(), 1046);
-        assert_eq!(transcribe_timeout(60.0, m, GpuProbeMode::Cpu).as_secs(), 2092);
+        assert_eq!(
+            transcribe_timeout(10.0, m, GpuProbeMode::Cpu).as_secs(),
+            348
+        );
+        assert_eq!(
+            transcribe_timeout(30.0, m, GpuProbeMode::Cpu).as_secs(),
+            1046
+        );
+        assert_eq!(
+            transcribe_timeout(60.0, m, GpuProbeMode::Cpu).as_secs(),
+            2092
+        );
     }
 
-#[test] fn transcribe_timeout_should_scale_with_model_size() {
+    #[test]
+    fn transcribe_timeout_should_scale_with_model_size() {
         let clip = 7.5;
         let secs = |m: &str| transcribe_timeout(clip, m, GpuProbeMode::Cpu).as_secs_f32();
         // Measured on a Vega 8 for a 7.5s clip on CPU. tiny and base finish well
@@ -679,8 +773,14 @@ mod tests {
         let mut previous = 0.0;
         for (model, measured) in required {
             let budget = secs(model);
-            assert!(budget >= measured, "{model} budget {budget}s must cover measured {measured}s");
-            assert!(budget >= previous, "{model} budget must not regress from the smaller model");
+            assert!(
+                budget >= measured,
+                "{model} budget {budget}s must cover measured {measured}s"
+            );
+            assert!(
+                budget >= previous,
+                "{model} budget must not regress from the smaller model"
+            );
             previous = budget;
         }
         // Ordering still holds among models that clear the floor.
@@ -688,7 +788,8 @@ mod tests {
         assert!(secs("ggml-small.bin") < secs("ggml-medium.bin"));
     }
 
-#[test] fn transcribe_timeout_should_halve_budget_on_gpu() {
+    #[test]
+    fn transcribe_timeout_should_halve_budget_on_gpu() {
         let m = "ggml-medium.bin";
         assert_eq!(
             transcribe_timeout(10.0, m, GpuProbeMode::GpuF16),
@@ -696,10 +797,19 @@ mod tests {
         );
     }
 
-#[test] fn transcribe_timeout_should_let_large_models_finish() {
+    #[test]
+    fn transcribe_timeout_should_let_large_models_finish() {
         let clip = 7.5;
-        for model in ["ggml-small.bin", "ggml-medium.bin", "ggml-distil-medium.en.bin"] {
-            for mode in [GpuProbeMode::Cpu, GpuProbeMode::GpuF16, GpuProbeMode::GpuF32] {
+        for model in [
+            "ggml-small.bin",
+            "ggml-medium.bin",
+            "ggml-distil-medium.en.bin",
+        ] {
+            for mode in [
+                GpuProbeMode::Cpu,
+                GpuProbeMode::GpuF16,
+                GpuProbeMode::GpuF32,
+            ] {
                 let t = transcribe_timeout(clip, model, mode);
                 assert!(
                     t > Duration::from_secs(30),
@@ -709,7 +819,7 @@ mod tests {
         }
     }
 
-#[test]
+    #[test]
     fn seeding_from_cache_should_restore_the_recorded_mode() {
         seed_gpu_mode_from_cache(GpuProbeMode::GpuF32);
         assert_eq!(probed_gpu_mode(), GpuProbeMode::GpuF32);
@@ -718,14 +828,18 @@ mod tests {
         record_gpu_mode(GpuProbeMode::GpuF32);
     }
 
-#[test]
+    #[test]
     fn gpu_probe_mode_should_round_trip_through_its_encoding() {
-        for mode in [GpuProbeMode::Cpu, GpuProbeMode::GpuF16, GpuProbeMode::GpuF32] {
+        for mode in [
+            GpuProbeMode::Cpu,
+            GpuProbeMode::GpuF16,
+            GpuProbeMode::GpuF32,
+        ] {
             assert_eq!(GpuProbeMode::from_u8(mode.as_u8()), mode);
         }
     }
 
-#[test]
+    #[test]
     fn gpu_probe_mode_encodings_should_be_distinct() {
         let encoded = [
             GpuProbeMode::Cpu.as_u8(),
@@ -738,12 +852,85 @@ mod tests {
         assert_eq!(sorted.len(), encoded.len(), "mode encodings must be unique");
     }
 
-#[test] fn wait_timeout_should_detect_and_kill_hung_child() { let mut child = std::process::Command::new("ping").arg("-n").arg("31").arg("127.0.0.1").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().expect("spawn ping sleep"); let started = std::time::Instant::now(); let waited = child.wait_timeout(Duration::from_secs(2)).unwrap(); assert!(waited.is_none(), "ping child should not exit in 2s"); child.kill().unwrap(); child.wait().unwrap(); assert!(started.elapsed() < Duration::from_secs(5), "kill should be prompt, took {:?}", started.elapsed()); }
+    #[test]
+    fn wait_timeout_should_detect_and_kill_hung_child() {
+        let mut child = std::process::Command::new("ping")
+            .arg("-n")
+            .arg("31")
+            .arg("127.0.0.1")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .expect("spawn ping sleep");
+        let started = std::time::Instant::now();
+        let waited = child.wait_timeout(Duration::from_secs(2)).unwrap();
+        assert!(waited.is_none(), "ping child should not exit in 2s");
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "kill should be prompt, took {:?}",
+            started.elapsed()
+        );
+    }
 
-#[test] #[ignore] fn transcribe_via_cli_should_transcribe_sample_wav() { let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test"); let speech = test_dir.join("speech_test.wav"); if !speech.exists() { eprintln!("SKIP: speech_test.wav missing"); return; }         let samples = load_test_wav_16k(&speech).expect("load speech_test.wav");
+    #[test]
+    #[ignore]
+    fn transcribe_via_cli_should_transcribe_sample_wav() {
+        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test");
+        let speech = test_dir.join("speech_test.wav");
+        if !speech.exists() {
+            eprintln!("SKIP: speech_test.wav missing");
+            return;
+        }
+        let samples = load_test_wav_16k(&speech).expect("load speech_test.wav");
         let t0 = std::time::Instant::now();
-        let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None, true, GpuProbeMode::GpuF16).expect("transcribe_via_cli").0; let elapsed = t0.elapsed().as_secs_f32(); println!("transcribe_via_cli: {elapsed:.2}s -> \"{text}\""); assert!(!text.trim().is_empty(), "transcript must not be empty"); assert!(!text.contains('['), "bracket non-speech tags should be stripped: {text}"); assert!(elapsed < 15.0, "too slow for Vulkan path: {elapsed:.2}s"); }
+        let text = transcribe_via_cli(
+            &samples,
+            "ggml-base.en.bin",
+            None,
+            None,
+            true,
+            GpuProbeMode::GpuF16,
+        )
+        .expect("transcribe_via_cli")
+        .0;
+        let elapsed = t0.elapsed().as_secs_f32();
+        println!("transcribe_via_cli: {elapsed:.2}s -> \"{text}\"");
+        assert!(!text.trim().is_empty(), "transcript must not be empty");
+        assert!(
+            !text.contains('['),
+            "bracket non-speech tags should be stripped: {text}"
+        );
+        assert!(elapsed < 15.0, "too slow for Vulkan path: {elapsed:.2}s");
+    }
 
-#[test] #[ignore] fn transcribe_via_cli_should_return_empty_for_noise() { let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test"); for name in ["noise_loud.wav", "noise_crackle.wav", "silence.wav"] { let p = test_dir.join(name); if !p.exists() { eprintln!("SKIP: {name} missing"); continue; }             let samples = load_test_wav_16k(&p).expect("load noise sample");
-            let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None, true, GpuProbeMode::GpuF16).expect("transcribe_via_cli").0; println!("{name}: -> \"{text}\""); assert!(text.trim().is_empty(), "{name} should yield empty transcript, got \"{text}\""); } }
+    #[test]
+    #[ignore]
+    fn transcribe_via_cli_should_return_empty_for_noise() {
+        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test");
+        for name in ["noise_loud.wav", "noise_crackle.wav", "silence.wav"] {
+            let p = test_dir.join(name);
+            if !p.exists() {
+                eprintln!("SKIP: {name} missing");
+                continue;
+            }
+            let samples = load_test_wav_16k(&p).expect("load noise sample");
+            let text = transcribe_via_cli(
+                &samples,
+                "ggml-base.en.bin",
+                None,
+                None,
+                true,
+                GpuProbeMode::GpuF16,
+            )
+            .expect("transcribe_via_cli")
+            .0;
+            println!("{name}: -> \"{text}\"");
+            assert!(
+                text.trim().is_empty(),
+                "{name} should yield empty transcript, got \"{text}\""
+            );
+        }
+    }
 }

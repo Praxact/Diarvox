@@ -11,8 +11,8 @@ use std::sync::OnceLock;
 
 use crate::settings::GpuProbeMode;
 
-use super::output::unique_temp_path;
 use super::catalog::find_whisper_cli_path;
+use super::output::unique_temp_path;
 use super::process::{transcribe_via_cli_inner, whisper_cli_version};
 
 /// Headroom over the measured cost. Load contention (Chrome sharing the iGPU)
@@ -65,7 +65,10 @@ pub(crate) const CALIBRATION_REV: u32 = 1;
 /// Clip transcribed to measure the host. Long enough that the run is dominated by
 /// real work rather than process startup, short enough to keep the one-off cost
 /// near a second.
-const CALIBRATION_PROBE_WAV: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/test/speech_test.wav"));
+const CALIBRATION_PROBE_WAV: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/src/test/speech_test.wav"
+));
 
 /// Records the host's measured speed.
 ///
@@ -159,7 +162,8 @@ pub(crate) fn calibrate_host() -> Option<crate::settings::HostCalibration> {
     // `elapsed / (clip_secs * units)` — seconds of wall-clock per audio-second
     // per cost unit. A faster host measures a smaller rate, and therefore needs a
     // smaller budget.
-    let cost_rate = f64::from(elapsed) / (f64::from(clip_secs) * f64::from(model_cost_units(CALIBRATION_MODEL)));
+    let cost_rate = f64::from(elapsed)
+        / (f64::from(clip_secs) * f64::from(model_cost_units(CALIBRATION_MODEL)));
     record_host_cost_rate(cost_rate);
     eprintln!(
         "calibration: {} took {elapsed:.2}s for {clip_secs:.1}s of audio \
@@ -205,15 +209,25 @@ pub(super) fn model_cost_units(model_file: &str) -> f32 {
 mod tests {
     use super::*;
 
-#[test] fn model_cost_should_match_prefix_regardless_of_suffix() {
-        assert_eq!(model_cost_units("ggml-small.en.bin"), model_cost_units("ggml-small.bin"));
-        assert_eq!(model_cost_units("ggml-base.en.bin"), model_cost_units("ggml-base.bin"));
-        assert_eq!(model_cost_units("ggml-tiny.en.bin"), model_cost_units("ggml-tiny.bin"));
+    #[test]
+    fn model_cost_should_match_prefix_regardless_of_suffix() {
+        assert_eq!(
+            model_cost_units("ggml-small.en.bin"),
+            model_cost_units("ggml-small.bin")
+        );
+        assert_eq!(
+            model_cost_units("ggml-base.en.bin"),
+            model_cost_units("ggml-base.bin")
+        );
+        assert_eq!(
+            model_cost_units("ggml-tiny.en.bin"),
+            model_cost_units("ggml-tiny.bin")
+        );
         // Unknown files get worst-case headroom rather than the 30s floor.
         assert_eq!(model_cost_units("ggml-unknown.bin"), 50.3);
     }
 
-#[test]
+    #[test]
     fn large_models_should_cost_more_than_medium() {
         assert!(model_cost_units("ggml-large-v3.bin") > model_cost_units("ggml-medium.bin"));
         assert!(model_cost_units("ggml-large-v3-turbo.bin") > model_cost_units("ggml-medium.bin"));
@@ -223,88 +237,102 @@ mod tests {
         );
     }
 
-#[test]
-fn calibration_should_only_be_usable_when_version_and_rev_match() {
-    let good = crate::settings::HostCalibration {
-        cost_rate: 0.4,
-        whisper_version: "1.9.3-dev".into(),
-        calibration_rev: CALIBRATION_REV,
-        probe_audio_secs: 6.5,
-    };
-    assert!(good.is_usable("1.9.3-dev", CALIBRATION_REV));
-    // A whisper upgrade invalidates it.
-    assert!(!good.is_usable("1.9.4", CALIBRATION_REV));
-    // A logic bump invalidates it.
-    assert!(!good.is_usable("1.9.3-dev", CALIBRATION_REV + 1));
-    // A default (never measured) is never usable.
-    let unset = crate::settings::HostCalibration::default();
-    assert!(!unset.is_usable("1.9.3-dev", CALIBRATION_REV));
-    // An unknown version cannot be calibrated against.
-    assert!(!good.is_usable("unknown", CALIBRATION_REV));
-}
-
-#[test]
-fn calibration_should_reject_non_positive_measurements() {
-    for rate in [0.0_f64, -1.0] {
-        let bad = crate::settings::HostCalibration {
-            cost_rate: rate,
+    #[test]
+    fn calibration_should_only_be_usable_when_version_and_rev_match() {
+        let good = crate::settings::HostCalibration {
+            cost_rate: 0.4,
             whisper_version: "1.9.3-dev".into(),
             calibration_rev: CALIBRATION_REV,
             probe_audio_secs: 6.5,
         };
-        assert!(!bad.is_usable("1.9.3-dev", CALIBRATION_REV));
+        assert!(good.is_usable("1.9.3-dev", CALIBRATION_REV));
+        // A whisper upgrade invalidates it.
+        assert!(!good.is_usable("1.9.4", CALIBRATION_REV));
+        // A logic bump invalidates it.
+        assert!(!good.is_usable("1.9.3-dev", CALIBRATION_REV + 1));
+        // A default (never measured) is never usable.
+        let unset = crate::settings::HostCalibration::default();
+        assert!(!unset.is_usable("1.9.3-dev", CALIBRATION_REV));
+        // An unknown version cannot be calibrated against.
+        assert!(!good.is_usable("unknown", CALIBRATION_REV));
     }
-}
 
-#[test]
-fn measured_units_should_replace_the_fallback_constant() {
-    assert_eq!(cost_rate_for(None), COST_RATE_PER_UNIT);
-    assert_eq!(cost_rate_for(Some(0.25)), 0.25);
-    // A nonsensical measurement must not silently zero every budget.
-    assert_eq!(cost_rate_for(Some(0.0)), COST_RATE_PER_UNIT);
-    assert_eq!(cost_rate_for(Some(-2.0)), COST_RATE_PER_UNIT);
-    assert_eq!(cost_rate_for(Some(f64::NAN)), COST_RATE_PER_UNIT);
-    assert_eq!(cost_rate_for(Some(f64::INFINITY)), COST_RATE_PER_UNIT);
-}
+    #[test]
+    fn calibration_should_reject_non_positive_measurements() {
+        for rate in [0.0_f64, -1.0] {
+            let bad = crate::settings::HostCalibration {
+                cost_rate: rate,
+                whisper_version: "1.9.3-dev".into(),
+                calibration_rev: CALIBRATION_REV,
+                probe_audio_secs: 6.5,
+            };
+            assert!(!bad.is_usable("1.9.3-dev", CALIBRATION_REV));
+        }
+    }
 
-#[test]
-fn calibration_should_rescale_timeout_budgets() {
-    let m = "ggml-medium.bin";
-    let clip = 7.5;
-    let budget_with = |rate: f64| {
-        (clip * model_cost_units(m) * cost_rate_for(Some(rate)) * TIMEOUT_SAFETY_FACTOR).max(30.0)
-    };
+    #[test]
+    fn measured_units_should_replace_the_fallback_constant() {
+        assert_eq!(cost_rate_for(None), COST_RATE_PER_UNIT);
+        assert_eq!(cost_rate_for(Some(0.25)), 0.25);
+        // A nonsensical measurement must not silently zero every budget.
+        assert_eq!(cost_rate_for(Some(0.0)), COST_RATE_PER_UNIT);
+        assert_eq!(cost_rate_for(Some(-2.0)), COST_RATE_PER_UNIT);
+        assert_eq!(cost_rate_for(Some(f64::NAN)), COST_RATE_PER_UNIT);
+        assert_eq!(cost_rate_for(Some(f64::INFINITY)), COST_RATE_PER_UNIT);
+    }
 
-    let baseline = budget_with(f64::from(COST_RATE_PER_UNIT));
-    // The fallback rate came from this machine, so it must clear the work
-    // actually measured here.
-    assert!(baseline >= 131.0, "baseline {baseline} must clear the measured 131s");
+    #[test]
+    fn calibration_should_rescale_timeout_budgets() {
+        let m = "ggml-medium.bin";
+        let clip = 7.5;
+        let budget_with = |rate: f64| {
+            (clip * model_cost_units(m) * cost_rate_for(Some(rate)) * TIMEOUT_SAFETY_FACTOR)
+                .max(30.0)
+        };
 
-    // Twice as fast -> half the rate -> half the budget.
-    let faster = budget_with(f64::from(COST_RATE_PER_UNIT) / 2.0);
-    assert!((faster - baseline / 2.0).abs() < 1.0, "{faster} should be half of {baseline}");
-
-    // Half as fast -> double the rate -> double the budget.
-    let slower = budget_with(f64::from(COST_RATE_PER_UNIT) * 2.0);
-    assert!((slower - baseline * 2.0).abs() < 1.0, "{slower} should be double of {baseline}");
-    assert!(faster < baseline && baseline < slower, "faster < baseline < slower");
-}
-
-#[test]
-fn a_faster_host_must_never_get_a_larger_budget() {
-    let m = "ggml-medium.bin";
-    let clip = 7.5;
-    let budget_with = |rate: f64| {
-        (clip * model_cost_units(m) * cost_rate_for(Some(rate)) * TIMEOUT_SAFETY_FACTOR).max(30.0)
-    };
-    let reference = budget_with(f64::from(COST_RATE_PER_UNIT));
-    for factor in [2.0_f64, 5.0, 10.0, 50.0] {
-        // A faster host measures a proportionally smaller rate.
-        let faster = budget_with(f64::from(COST_RATE_PER_UNIT) / factor);
+        let baseline = budget_with(f64::from(COST_RATE_PER_UNIT));
+        // The fallback rate came from this machine, so it must clear the work
+        // actually measured here.
         assert!(
-            faster < reference,
-            "a {factor}x faster host must get a tighter budget, got {faster} vs {reference}"
+            baseline >= 131.0,
+            "baseline {baseline} must clear the measured 131s"
+        );
+
+        // Twice as fast -> half the rate -> half the budget.
+        let faster = budget_with(f64::from(COST_RATE_PER_UNIT) / 2.0);
+        assert!(
+            (faster - baseline / 2.0).abs() < 1.0,
+            "{faster} should be half of {baseline}"
+        );
+
+        // Half as fast -> double the rate -> double the budget.
+        let slower = budget_with(f64::from(COST_RATE_PER_UNIT) * 2.0);
+        assert!(
+            (slower - baseline * 2.0).abs() < 1.0,
+            "{slower} should be double of {baseline}"
+        );
+        assert!(
+            faster < baseline && baseline < slower,
+            "faster < baseline < slower"
         );
     }
-}
+
+    #[test]
+    fn a_faster_host_must_never_get_a_larger_budget() {
+        let m = "ggml-medium.bin";
+        let clip = 7.5;
+        let budget_with = |rate: f64| {
+            (clip * model_cost_units(m) * cost_rate_for(Some(rate)) * TIMEOUT_SAFETY_FACTOR)
+                .max(30.0)
+        };
+        let reference = budget_with(f64::from(COST_RATE_PER_UNIT));
+        for factor in [2.0_f64, 5.0, 10.0, 50.0] {
+            // A faster host measures a proportionally smaller rate.
+            let faster = budget_with(f64::from(COST_RATE_PER_UNIT) / factor);
+            assert!(
+                faster < reference,
+                "a {factor}x faster host must get a tighter budget, got {faster} vs {reference}"
+            );
+        }
+    }
 }

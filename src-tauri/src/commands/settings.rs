@@ -1,9 +1,9 @@
-use std::sync::Arc;
-use tauri::{AppHandle, State};
-use crate::{refresh_tray_tooltip, AppState};
 use crate::hotkey::{parse_combo, set_combo, set_mode, HotkeyMode};
 use crate::settings::{DictationSettings, OverlayPosition};
 use crate::startup;
+use crate::{refresh_tray_tooltip, AppState};
+use std::sync::Arc;
+use tauri::{AppHandle, State};
 /// Returns the current persisted settings (frontend Settings window).
 #[tauri::command]
 pub(crate) fn get_settings(state: State<'_, Arc<AppState>>) -> DictationSettings {

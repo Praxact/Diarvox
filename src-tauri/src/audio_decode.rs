@@ -34,7 +34,11 @@ pub(crate) const MAX_FILE_BYTES: u64 = 500 * 1024 * 1024;
 pub(crate) fn extension_allowed(path: &Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
-        .is_some_and(|ext| ALLOWED_EXTENSIONS.iter().any(|a| a.eq_ignore_ascii_case(ext)))
+        .is_some_and(|ext| {
+            ALLOWED_EXTENSIONS
+                .iter()
+                .any(|a| a.eq_ignore_ascii_case(ext))
+        })
 }
 
 /// SEC-001 validation: exists, is a file, allowed extension, within size cap.
@@ -141,9 +145,7 @@ fn decode_with_symphonia(path: &Path, extension: &str) -> Result<(Vec<f32>, u32,
     loop {
         let packet = match format.next_packet() {
             Ok(packet) => packet,
-            Err(SymphoniaError::IoError(e))
-                if e.kind() == std::io::ErrorKind::UnexpectedEof =>
-            {
+            Err(SymphoniaError::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
                 break
             }
             Err(e) => return Err(e).context("failed while reading audio packets"),
@@ -261,7 +263,9 @@ mod tests {
 
     #[test]
     fn extension_allowlist_should_accept_wav_mp3_m4a_ogg_and_reject_others() {
-        for ext in ["wav", "mp3", "m4a", "ogg", "mp4", "aac", "flac", "WAV", "MP3"] {
+        for ext in [
+            "wav", "mp3", "m4a", "ogg", "mp4", "aac", "flac", "WAV", "MP3",
+        ] {
             assert!(
                 extension_allowed(&PathBuf::from(format!("clip.{ext}"))),
                 "{ext} should be allowed"
@@ -304,7 +308,10 @@ mod tests {
 
         let (samples, duration_secs) = decode_to_16k_mono(&wav).expect("decode fixture");
         assert!(!samples.is_empty());
-        assert_eq!(samples.len(), (duration_secs * TARGET_SAMPLE_RATE as f32) as usize);
+        assert_eq!(
+            samples.len(),
+            (duration_secs * TARGET_SAMPLE_RATE as f32) as usize
+        );
         assert!((duration_secs - expected_secs).abs() < 0.05 * expected_secs.max(1.0));
     }
 

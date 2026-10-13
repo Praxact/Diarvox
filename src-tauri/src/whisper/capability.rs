@@ -150,10 +150,10 @@ pub(crate) fn is_out_of_memory_failure(stderr: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::testutil::peak_for;
     use super::*;
-    use super::super::testutil::{peak_for};
 
-#[test]
+    #[test]
     fn capability_should_refuse_a_model_larger_than_free_memory() {
         let medium = peak_for("ggml-medium.en.bin");
         assert_eq!(
@@ -166,7 +166,7 @@ mod tests {
         );
     }
 
-#[test]
+    #[test]
     fn capability_should_apply_only_the_reserve_margin() {
         let medium = peak_for("ggml-medium.en.bin");
         let exactly_enough = medium + MEMORY_RESERVE_BYTES + TIGHT_SLACK_BYTES;
@@ -183,7 +183,7 @@ mod tests {
         );
     }
 
-#[test]
+    #[test]
     fn capability_should_flip_at_the_reserve_boundary() {
         let small = peak_for("ggml-small.en.bin");
         let needed = small + MEMORY_RESERVE_BYTES;
@@ -197,7 +197,7 @@ mod tests {
         );
     }
 
-#[test]
+    #[test]
     fn capability_should_flag_tight_memory_between_ok_and_refused() {
         let medium = peak_for("ggml-medium.en.bin");
         let needed = medium + MEMORY_RESERVE_BYTES;
@@ -212,7 +212,7 @@ mod tests {
         );
     }
 
-#[test]
+    #[test]
     fn memory_formatting_should_switch_units_at_one_gigabyte() {
         assert_eq!(format_memory(343), "343 MB");
         assert_eq!(format_memory(1023), "1023 MB");
@@ -220,31 +220,37 @@ mod tests {
         assert_eq!(format_memory(3726), "3.6 GB");
     }
 
-#[test]
+    #[test]
     fn capability_hint_should_name_the_fix_and_respect_forced_cpu() {
         assert!(capability_hint(ModelCapability::Ok, Some(3727), 8192, "auto").is_none());
-        let auto = capability_hint(ModelCapability::InsufficientMemory, Some(3727), 2048, "auto")
-            .expect("a refusal must explain itself");
+        let auto = capability_hint(
+            ModelCapability::InsufficientMemory,
+            Some(3727),
+            2048,
+            "auto",
+        )
+        .expect("a refusal must explain itself");
         assert!(auto.contains("CPU"), "should suggest CPU: {auto}");
         let forced = capability_hint(ModelCapability::InsufficientMemory, Some(3727), 2048, "cpu")
             .expect("a refusal must explain itself");
         assert!(!forced.contains("CPU"), "already on CPU: {forced}");
     }
 
-#[test]
+    #[test]
     fn capability_hint_should_quote_real_figures() {
-        let hint = capability_hint(
-            ModelCapability::Tight,
-            Some(343),
-            1544,
-            "auto",
-        )
-        .expect("tight must explain itself");
-        assert!(hint.contains("343 MB"), "must name the real requirement: {hint}");
-        assert!(!hint.contains("0 GB"), "must not round 343 MB to 0 GB: {hint}");
+        let hint = capability_hint(ModelCapability::Tight, Some(343), 1544, "auto")
+            .expect("tight must explain itself");
+        assert!(
+            hint.contains("343 MB"),
+            "must name the real requirement: {hint}"
+        );
+        assert!(
+            !hint.contains("0 GB"),
+            "must not round 343 MB to 0 GB: {hint}"
+        );
     }
 
-#[test]
+    #[test]
     fn capability_should_report_not_downloaded_when_file_absent() {
         assert_eq!(
             model_capability("ggml-nonexistent-model.bin", u64::MAX),
@@ -252,12 +258,15 @@ mod tests {
         );
     }
 
-#[test]
+    #[test]
     fn capability_should_permit_when_memory_is_unknown() {
-        assert_eq!(capability_from_peak(peak_for("ggml-base.en.bin"), u64::MAX), ModelCapability::Ok);
+        assert_eq!(
+            capability_from_peak(peak_for("ggml-base.en.bin"), u64::MAX),
+            ModelCapability::Ok
+        );
     }
 
-#[test]
+    #[test]
     fn oom_detection_should_match_the_real_llama_cpp_failure() {
         let real = "ggml_vulkan: vk::Device::allocateMemory: ErrorOutOfDeviceMemory\n\
                     alloc_tensor_range: failed to allocate Vulkan0 buffer of size 1072015360\n\
@@ -265,10 +274,12 @@ mod tests {
         assert!(is_out_of_memory_failure(real));
     }
 
-#[test]
+    #[test]
     fn oom_detection_should_not_match_unrelated_failures() {
         assert!(!is_out_of_memory_failure(""));
-        assert!(!is_out_of_memory_failure("whisper_model_load: loading model"));
+        assert!(!is_out_of_memory_failure(
+            "whisper_model_load: loading model"
+        ));
         // GGML_ASSERT alone also fires on internal bugs, so it must not be
         // treated as out-of-memory on its own.
         assert!(!is_out_of_memory_failure("GGML_ASSERT(buffer) failed"));

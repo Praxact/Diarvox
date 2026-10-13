@@ -90,7 +90,9 @@ mod tests {
         let audio = samples(CHUNK_SECS as usize * 2);
         let chunks = chunk_samples(&audio, CHUNK_SECS);
         assert_eq!(chunks.len(), 2);
-        assert!(chunks.iter().all(|c| c.len() == CHUNK_SECS as usize * SAMPLE_RATE as usize));
+        assert!(chunks
+            .iter()
+            .all(|c| c.len() == CHUNK_SECS as usize * SAMPLE_RATE as usize));
     }
 
     #[test]
@@ -148,12 +150,11 @@ mod tests {
             eprintln!("SKIP: ggml-base.en.bin missing");
             return;
         }
-        let (samples, _) =
-            crate::audio_decode::decode_to_16k_mono(&wav).expect("decode fixture");
+        let (samples, _) = crate::audio_decode::decode_to_16k_mono(&wav).expect("decode fixture");
         let chunks = chunk_samples(&samples, CHUNK_SECS);
         assert_eq!(chunks.len(), 1, "short fixture must be one chunk");
-        let provider =
-            crate::whisper::provider_for("local", "ggml-base.en.bin", true).expect("local provider");
+        let provider = crate::whisper::provider_for("local", "ggml-base.en.bin", true)
+            .expect("local provider");
         let parts: Vec<String> = chunks
             .iter()
             .map(|chunk| provider.transcribe(chunk, None, None).expect("transcribe"))

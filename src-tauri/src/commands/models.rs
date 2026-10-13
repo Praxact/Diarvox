@@ -1,6 +1,6 @@
-use tauri::Emitter;
 use crate::nemotron;
 use crate::whisper;
+use tauri::Emitter;
 /// Lists allow-listed Whisper models with download status.
 #[tauri::command]
 pub(crate) fn list_whisper_models() -> Vec<whisper::WhisperModelInfo> {
@@ -44,11 +44,7 @@ pub(crate) async fn download_whisper_model(
     let tmp = dest.with_extension("bin.tmp");
 
     let client = reqwest::Client::new();
-    let resp = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
+    let resp = client.get(&url).send().await.map_err(|e| e.to_string())?;
     if !resp.status().is_success() {
         return Err(format!("Download failed: HTTP {}", resp.status()));
     }
@@ -70,8 +66,7 @@ pub(crate) async fn download_whisper_model(
     }
     drop(file_out);
     let _ = std::fs::remove_file(&dest);
-    std::fs::rename(&tmp, &dest)
-        .map_err(|e| format!("Failed to move file into place: {e}"))?;
+    std::fs::rename(&tmp, &dest).map_err(|e| format!("Failed to move file into place: {e}"))?;
     let _ = window.emit(
         "whisper:download-progress",
         serde_json::json!({ "file": file, "downloaded": downloaded, "total": total }),
@@ -92,9 +87,7 @@ pub(crate) fn diarization_model_status() -> bool {
 /// by the GGUF filename. Fixed file + host (no parameters) so there is no
 /// allow-list bypass surface. Idempotent: re-downloads overwrite.
 #[tauri::command]
-pub(crate) async fn download_diarization_model(
-    window: tauri::Window,
-) -> Result<(), String> {
+pub(crate) async fn download_diarization_model(window: tauri::Window) -> Result<(), String> {
     use futures_util::StreamExt;
     use sha2::{Digest, Sha256};
     use std::io::Write;
@@ -117,11 +110,7 @@ pub(crate) async fn download_diarization_model(
     let tmp = dest.with_extension("gguf.tmp");
 
     let client = reqwest::Client::new();
-    let resp = client
-        .get(URL)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
+    let resp = client.get(URL).send().await.map_err(|e| e.to_string())?;
     if !resp.status().is_success() {
         return Err(format!("Download failed: HTTP {}", resp.status()));
     }
@@ -154,8 +143,7 @@ pub(crate) async fn download_diarization_model(
         ));
     }
     let _ = std::fs::remove_file(&dest);
-    std::fs::rename(&tmp, &dest)
-        .map_err(|e| format!("Failed to move file into place: {e}"))?;
+    std::fs::rename(&tmp, &dest).map_err(|e| format!("Failed to move file into place: {e}"))?;
     let _ = window.emit(
         "whisper:download-progress",
         serde_json::json!({ "file": FILE, "downloaded": downloaded, "total": total }),

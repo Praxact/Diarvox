@@ -99,7 +99,9 @@ impl HeaderVocab {
         }
         let int_at = |i: usize| -> Option<i32> {
             let start = 4 + i * 4;
-            Some(i32::from_le_bytes(header.get(start..start + 4)?.try_into().ok()?))
+            Some(i32::from_le_bytes(
+                header.get(start..start + 4)?.try_into().ok()?,
+            ))
         };
         let spec = Self {
             n_vocab: int_at(0)?,
@@ -195,11 +197,11 @@ pub(crate) fn model_requirements(path: &std::path::Path) -> ModelRequirements {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::catalog::find_whisper_model_path_for_file;
-    use super::super::testutil::{synthetic_header};
+    use super::super::testutil::synthetic_header;
+    use super::*;
 
-#[test]
+    #[test]
     fn real_model_files_should_parse() {
         for model in [
             "ggml-tiny.bin",
@@ -212,7 +214,10 @@ mod tests {
                 continue;
             }
             let requirements = model_requirements(&path);
-            assert!(requirements.is_recognised(), "{model} should parse; magic rejected");
+            assert!(
+                requirements.is_recognised(),
+                "{model} should parse; magic rejected"
+            );
             assert!(
                 requirements.peak_bytes.unwrap_or(0) >= requirements.file_bytes,
                 "{model} peak must cover its weights"
@@ -220,7 +225,7 @@ mod tests {
         }
     }
 
-#[test]
+    #[test]
     fn header_parse_should_reject_foreign_and_truncated_files() {
         assert!(HeaderVocab::parse(b"").is_none());
         assert!(HeaderVocab::parse(b"not a whisper model at all!!").is_none());
@@ -229,19 +234,22 @@ mod tests {
         assert!(HeaderVocab::parse(&short).is_none(), "truncated header");
     }
 
-#[test]
+    #[test]
     fn header_parse_should_reject_zero_dimensions() {
         assert!(HeaderVocab::parse(&synthetic_header(0, 1024, 24, 1024, 24, 80, 1)).is_none());
     }
 
-#[test]
+    #[test]
     fn header_parse_should_read_real_medium_dimensions() {
         let kv = HeaderVocab::parse(&synthetic_header(51864, 1024, 24, 1024, 24, 80, 1))
             .expect("synthetic medium header should parse");
-        assert_eq!((kv.audio_state, kv.audio_layer, kv.text_layer, kv.ftype), (1024, 24, 24, 1));
+        assert_eq!(
+            (kv.audio_state, kv.audio_layer, kv.text_layer, kv.ftype),
+            (1024, 24, 24, 1)
+        );
     }
 
-#[test]
+    #[test]
     fn requirements_should_grow_with_the_model() {
         let tiny = ModelRequirements::from_header(
             &synthetic_header(51865, 384, 4, 384, 4, 80, 1),
@@ -261,7 +269,7 @@ mod tests {
         assert!(large.is_recognised());
     }
 
-#[test]
+    #[test]
     fn peak_should_exceed_file_size_for_a_real_model() {
         let file_bytes = 2952 * 1_048_576_u64;
         let peak = ModelRequirements::from_header(
@@ -270,11 +278,17 @@ mod tests {
         )
         .peak_bytes
         .expect("header parses");
-        assert!(peak > file_bytes, "peak {peak} must exceed weights {file_bytes}");
-        assert!(peak < file_bytes * 2, "peak {peak} should stay within 2x weights");
+        assert!(
+            peak > file_bytes,
+            "peak {peak} must exceed weights {file_bytes}"
+        );
+        assert!(
+            peak < file_bytes * 2,
+            "peak {peak} should stay within 2x weights"
+        );
     }
 
-#[test]
+    #[test]
     fn unrecognised_file_should_report_no_peak() {
         let req = ModelRequirements::from_header(b"garbage", 1024);
         assert!(!req.is_recognised());

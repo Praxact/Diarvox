@@ -89,12 +89,15 @@ pub fn enable() -> Result<()> {
     let key = open_run_key(KEY_SET_VALUE)?;
     let name = to_wide(VALUE_NAME);
     let value = to_wide(&cmd);
-    let bytes: Vec<u8> = value
-        .iter()
-        .flat_map(|u| u.to_le_bytes())
-        .collect();
+    let bytes: Vec<u8> = value.iter().flat_map(|u| u.to_le_bytes()).collect();
     let ret = unsafe {
-        RegSetValueExW(key, PCWSTR(name.as_ptr()), 0, REG_SZ, Some(bytes.as_slice()))
+        RegSetValueExW(
+            key,
+            PCWSTR(name.as_ptr()),
+            0,
+            REG_SZ,
+            Some(bytes.as_slice()),
+        )
     };
     unsafe { RegCloseKey(key) };
     if ret != WIN32_ERROR(0) {

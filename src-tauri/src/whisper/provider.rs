@@ -8,11 +8,10 @@ use anyhow::{Context, Result};
 
 use super::catalog::{get_api_key, is_allowed_model};
 use super::output::write_temp_wav_16k;
-use super::process::{transcribe_timeout, transcribe_via_cli};
 use super::process::probed_gpu_mode;
+use super::process::{transcribe_timeout, transcribe_via_cli};
 use super::WhisperSegment;
 use crate::settings::GpuProbeMode;
-
 
 pub(crate) trait WhisperProvider: Send + Sync {
     fn transcribe(
@@ -51,9 +50,15 @@ impl WhisperProvider for LocalProvider {
         language: Option<&str>,
         prompt: Option<&str>,
     ) -> Result<String> {
-        Ok(
-            transcribe_via_cli(samples, &self.model_file, language, prompt, self.use_gpu, self.gpu_mode)?.0,
-        )
+        Ok(transcribe_via_cli(
+            samples,
+            &self.model_file,
+            language,
+            prompt,
+            self.use_gpu,
+            self.gpu_mode,
+        )?
+        .0)
     }
 
     fn transcribe_segments(
@@ -187,7 +192,14 @@ impl WhisperProvider for GroqProvider {
         language: Option<&str>,
         prompt: Option<&str>,
     ) -> Result<String> {
-        cloud_transcribe("groq", &self.model, &self.api_key, samples, language, prompt)
+        cloud_transcribe(
+            "groq",
+            &self.model,
+            &self.api_key,
+            samples,
+            language,
+            prompt,
+        )
     }
 }
 impl WhisperProvider for OpenAIProvider {
@@ -197,7 +209,14 @@ impl WhisperProvider for OpenAIProvider {
         language: Option<&str>,
         prompt: Option<&str>,
     ) -> Result<String> {
-        cloud_transcribe("openai", &self.model, &self.api_key, samples, language, prompt)
+        cloud_transcribe(
+            "openai",
+            &self.model,
+            &self.api_key,
+            samples,
+            language,
+            prompt,
+        )
     }
 }
 impl WhisperProvider for OpenRouterProvider {
@@ -207,7 +226,14 @@ impl WhisperProvider for OpenRouterProvider {
         language: Option<&str>,
         prompt: Option<&str>,
     ) -> Result<String> {
-        cloud_transcribe("openrouter", &self.model, &self.api_key, samples, language, prompt)
+        cloud_transcribe(
+            "openrouter",
+            &self.model,
+            &self.api_key,
+            samples,
+            language,
+            prompt,
+        )
     }
 }
 
@@ -230,15 +256,16 @@ pub(crate) fn provider_for(
             }))
         }
         "openai" => {
-            let key = get_api_key("openai").context("No API key for openai — set it in Settings")?;
+            let key =
+                get_api_key("openai").context("No API key for openai — set it in Settings")?;
             Ok(Box::new(OpenAIProvider {
                 model: model_file.to_string(),
                 api_key: key,
             }))
         }
         "openrouter" => {
-            let key =
-                get_api_key("openrouter").context("No API key for openrouter — set it in Settings")?;
+            let key = get_api_key("openrouter")
+                .context("No API key for openrouter — set it in Settings")?;
             Ok(Box::new(OpenRouterProvider {
                 model: model_file.to_string(),
                 api_key: key,
@@ -247,7 +274,6 @@ pub(crate) fn provider_for(
         _ => anyhow::bail!("Unknown whisper provider: {provider}"),
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -275,7 +301,14 @@ mod tests {
     #[test]
     fn cloud_allow_list_should_reject_unknown_models_and_be_exact() {
         // The allow-list is the gate on a metered API, so near-misses must fail.
-        for m in ["", "whisper-2", "gpt-4o", "Whisper-1", "whisper-large-v3 ", "evil-model"] {
+        for m in [
+            "",
+            "whisper-2",
+            "gpt-4o",
+            "Whisper-1",
+            "whisper-large-v3 ",
+            "evil-model",
+        ] {
             assert!(!cloud_model_allowed(m), "{m} must not be allowed");
         }
     }

@@ -47,7 +47,8 @@ fn build_input_stream(
         cpal::SampleFormat::U16 => device.build_input_stream(
             config,
             move |data: &[u16], _: &_| {
-                buf.lock().extend(data.iter().map(|&s| (s as f32 / 32768.0) - 1.0))
+                buf.lock()
+                    .extend(data.iter().map(|&s| (s as f32 / 32768.0) - 1.0))
             },
             err_fn,
             None,
@@ -78,11 +79,14 @@ pub(crate) fn capture_until_stopped(
             .context("failed to enumerate input devices")?
             .find(|d| d.name().map(|n| n == name).unwrap_or(false))
             .with_context(|| format!("mic device not found: {name}")),
-        _ => host
-            .default_input_device()
-            .context("no input device available — check mic permissions and that a mic is connected"),
+        _ => host.default_input_device().context(
+            "no input device available — check mic permissions and that a mic is connected",
+        ),
     }?;
-    println!("Using input device: {}", device.name().unwrap_or_else(|_| "unknown".into()));
+    println!(
+        "Using input device: {}",
+        device.name().unwrap_or_else(|_| "unknown".into())
+    );
 
     let supported_config = device
         .default_input_config()
@@ -262,8 +266,8 @@ pub(crate) fn resample_to_16k_mono(
 /// Kept for tests/debug dumps — live path uses cpal+rubato, not hound (spec).
 #[allow(dead_code)]
 pub(crate) fn load_audio_samples(path: &Path) -> Result<Vec<f32>> {
-    let mut reader = WavReader::open(path)
-        .with_context(|| format!("failed to open WAV: {}", path.display()))?;
+    let mut reader =
+        WavReader::open(path).with_context(|| format!("failed to open WAV: {}", path.display()))?;
 
     let spec = reader.spec();
     if spec.sample_rate != 16000 {

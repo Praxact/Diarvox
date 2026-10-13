@@ -26,10 +26,10 @@ mod whisper;
 mod history;
 
 mod audio_decode;
-mod workspace;
 mod commands;
 mod daemon;
 mod nemotron;
+mod workspace;
 
 // Tauri shell — spec §3.5 / Step 6
 // ─────────────────────────────────────────────────────────────────────────────
@@ -171,12 +171,8 @@ fn ensure_single_instance() -> bool {
             .encode_utf16()
             .chain(Some(0))
             .collect();
-        let handle = CreateMutexW(
-            None,
-            false,
-            windows::core::PCWSTR(name.as_ptr()),
-        )
-        .expect("CreateMutexW failed");
+        let handle = CreateMutexW(None, false, windows::core::PCWSTR(name.as_ptr()))
+            .expect("CreateMutexW failed");
         // HANDLE is Copy; the mutex lives for the process lifetime (no CloseHandle on drop).
         let _ = handle;
         GetLastError() != ERROR_ALREADY_EXISTS
@@ -188,11 +184,15 @@ pub fn run() {
     // Test mode: run the Qwen cleaner directly on sample2 transcripts and exit.
     // Usage: transcribe --qwen-test "raw transcript..."
     if std::env::args().any(|a| a == "--qwen-test") {
-        let inputs: Vec<String> = std::env::args().skip_while(|a| a != "--qwen-test").skip(1).collect();
+        let inputs: Vec<String> = std::env::args()
+            .skip_while(|a| a != "--qwen-test")
+            .skip(1)
+            .collect();
         let inputs = if inputs.is_empty() {
             // Defaults matching sample2.wav transcripts from base.en / small.en / small
             vec![
-                "How do you help me? How do you help me? How do you help me? How do you help me?".to_string(),
+                "How do you help me? How do you help me? How do you help me? How do you help me?"
+                    .to_string(),
                 "How do you sharpen these sharpens? How do you sharpen these sharpens?".to_string(),
                 "How do you sharpen? How do you sharpen?".to_string(),
             ]
