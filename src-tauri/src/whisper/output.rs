@@ -219,3 +219,26 @@ pub(crate) fn parse_whisper_segments(stdout: &str, stderr: &str) -> Vec<WhisperS
     }
     segments
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+#[test] fn strip_timestamp_prefix_should_remove_timestamp_and_keep_text() { assert_eq!(strip_timestamp_prefix("[00:00:00.000 --> 00:00:03.600]   Hello world."), "Hello world."); assert_eq!(strip_timestamp_prefix("No timestamp line"), "No timestamp line"); }
+
+#[test] fn parse_whisper_output_should_join_timestamped_segments() { let out = "[00:00:00.000 --> 00:00:03.600]   Hello world.\n[00:00:03.600 --> 00:00:06.600]   Second sentence.\n"; assert_eq!(parse_whisper_output(out, ""), "Hello world. Second sentence."); }
+
+#[test] fn parse_whisper_output_should_ignore_log_lines() { let out = "whisper_print_timings: load time = 500 ms\n[00:00:00.000 --> 00:00:01.000]   Only speech\n"; assert_eq!(parse_whisper_output(out, ""), "Only speech"); }
+
+#[test] fn parse_whisper_output_should_return_empty_for_pure_nonspeech_tag() { assert_eq!(parse_whisper_output("[00:00:00.000 --> 00:00:10.000]   [BLANK_AUDIO]\n", ""), ""); assert_eq!(parse_whisper_output("[00:00:00.000 --> 00:00:10.000]   [Music]\n", ""), ""); assert_eq!(parse_whisper_output("[00:00:00.000 --> 00:00:02.920]   (clipper buzzing)\n", ""), ""); assert_eq!(parse_whisper_output("[00:00:00.000 --> 00:00:02.740]   (water splashing)\n", ""), ""); }
+
+#[test] fn parse_whisper_output_should_keep_tag_embedded_in_speech() { assert_eq!(parse_whisper_output("[00:00:00.000 --> 00:00:05.000]   Hello [inaudible] world\n", ""), "Hello [inaudible] world"); assert_eq!(parse_whisper_output("[00:00:00.000 --> 00:00:05.000]   Hello (coughing) world\n", ""), "Hello (coughing) world"); }
+
+#[test] fn is_pure_nonspeech_marker_should_match_both_bracket_styles() { assert!(is_pure_nonspeech_marker("[Music]")); assert!(is_pure_nonspeech_marker("[BLANK_AUDIO]")); assert!(is_pure_nonspeech_marker("(clipper buzzing)")); assert!(is_pure_nonspeech_marker("(water splashing)")); assert!(!is_pure_nonspeech_marker("Hello [inaudible] world")); assert!(!is_pure_nonspeech_marker("Hello (coughing) world")); assert!(!is_pure_nonspeech_marker("Hello world.")); assert!(!is_pure_nonspeech_marker("[Music] then hello")); assert!(!is_pure_nonspeech_marker("hello (coughing)")); assert!(!is_pure_nonspeech_marker("(coughing) hello (sneezing)")); assert!(!is_pure_nonspeech_marker("[Music] (coughing)")); }
+
+#[test] fn parse_whisper_output_should_keep_two_paren_spans_with_speech_between() { let out = "[00:00:00.000 --> 00:00:05.000]   (coughing) hello (sneezing)\n"; assert_eq!(parse_whisper_output(out, ""), "(coughing) hello (sneezing)"); }
+
+#[test] fn parse_whisper_output_should_fallback_to_stderr_when_stdout_empty() { let out = ""; let err = "whisper_print_timings: total time = 3.0s\n[00:00:00.000 --> 00:00:02.000]   From stderr\n"; assert_eq!(parse_whisper_output(out, err), "From stderr"); }
+
+#[test] fn stderr_has_vulkan_backend_should_detect_gpu_usage() { let gpu = "whisper_backend_init_gpu: using Vulkan0 backend\nwhisper_print_timings: total time = 3.0s\n"; assert!(stderr_has_vulkan_backend(gpu)); let cpu = "whisper_backend_init_cpu: using CPU backend\nwhisper_print_timings: total time = 130.0s\n"; assert!(!stderr_has_vulkan_backend(cpu)); let empty = ""; assert!(!stderr_has_vulkan_backend(empty)); }
+}

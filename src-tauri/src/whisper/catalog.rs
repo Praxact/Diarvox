@@ -191,3 +191,22 @@ pub(crate) fn find_whisper_cli_path() -> PathBuf {
     }
     PathBuf::from("whisper-cli.exe")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+#[test] fn is_allowed_model_should_allow_listed_and_reject_other() {
+        assert!(is_allowed_model("ggml-base.en.bin"));
+        assert!(is_allowed_model("ggml-large-v3-turbo.bin"));
+        assert!(!is_allowed_model("../etc/passwd"));
+        assert!(!is_allowed_model("ggml-base.en.bin; rm -rf /"));
+    }
+
+#[test] fn list_available_models_should_return_12_with_download_status() {
+        let models = list_available_models();
+        assert_eq!(models.len(), 12);
+        let base_en = models.iter().find(|m| m.file == "ggml-base.en.bin").expect("base.en in list");
+        assert!(base_en.is_downloaded, "base.en should be downloaded in this repo");
+    }
+}

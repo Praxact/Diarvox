@@ -594,3 +594,121 @@ pub(crate) fn transcribe_timeout(clip_secs: f32, model_file: &str, mode: GpuProb
         * device_factor;
     Duration::from_secs_f32(budget.max(MIN_TIMEOUT_SECS))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+    use wait_timeout::ChildExt;
+    use super::super::testutil::{load_test_wav_16k};
+
+#[test] fn normalize_for_match_should_lowercase_and_strip_punctuation() { assert_eq!(normalize_for_match("Hello, THIS is a test... of the Dictation Pipeline!"), "hello this is a test of the dictation pipeline"); }
+
+#[test] fn word_similarity_should_score_identical_empty_and_partial() { assert_eq!(word_similarity("hello world", "hello world"), 1.0); assert_eq!(word_similarity("", "hello world"), 0.0); assert_eq!(word_similarity("", ""), 1.0); assert!(word_similarity("hello world", "hello there world") > 0.6); }
+
+#[test] fn probe_text_matches_should_accept_cpu_reject_truncated() { assert!(probe_text_matches("Hello this is a test of the Dictation Pipeline. Please transcribe this sentence correctly.")); assert!(!probe_text_matches("Hello, this test is a test.")); assert!(!probe_text_matches("")); }
+
+#[test] fn probe_text_matches_should_accept_minor_drift() { assert!(probe_text_matches("Hello this is a test of the dictation pipeline. Transcribe this sentence correctly.")); }
+
+#[test] fn probe_text_matches_should_reject_fluent_confabulation() { assert!(!probe_text_matches("Hello, this is Tessa Blime. Please subscribe and send it quickly.")); }
+
+#[test] fn parse_segment_end_should_parse_valid_reject_garbage() { assert_eq!(parse_segment_end("[00:00:00.000 --> 00:00:03.600]   Hello"), Some(3.6)); assert_eq!(parse_segment_end("[00:01:02.500 --> 00:01:05.680]   x"), Some(65.68)); assert_eq!(parse_segment_end("no timestamp here"), None); assert_eq!(parse_segment_end("[00:00:03.600]   missing arrow"), None); assert_eq!(parse_segment_end("whisper_print_timings: total time = 3.0s"), None); }
+
+#[test] fn segment_coverage_should_measure_span() { let out = "[00:00:00.000 --> 00:00:02.000]   Hello, this test is a test.\n"; assert!((segment_coverage(out, 6.5) - 2.0 / 6.5).abs() < 0.001); let full = "[00:00:00.000 --> 00:00:03.600]   a\n[00:00:03.600 --> 00:00:06.500]   b\n"; assert!((segment_coverage(full, 6.5) - 1.0).abs() < 0.001); assert_eq!(segment_coverage("", 6.5), 0.0); assert_eq!(segment_coverage(full, 0.0), 0.0); }
+
+#[test] fn audio_is_audible_should_reject_silence_and_empty() { assert!(!audio_is_audible(&[])); assert!(!audio_is_audible(&vec![0.0f32; 16000])); assert!(!audio_is_audible(&vec![0.001f32; 16000])); assert!(audio_is_audible(&vec![0.1f32; 16000])); }
+
+#[test] fn transcribe_timeout_should_never_below_30s_floor() { assert_eq!(transcribe_timeout(1.0, "ggml-tiny.bin", GpuProbeMode::Cpu), Duration::from_secs(30)); assert_eq!(transcribe_timeout(2.8, "ggml-base.bin", GpuProbeMode::Cpu), Duration::from_secs(30)); }
+
+#[test] fn transcribe_timeout_should_scale_with_clip_length() {
+        let m = "ggml-medium.bin";
+        // budget = clip * 17.5 * 2.0 on CPU.
+        // budget = clip * 32.8 units * 0.5316 s/unit * 2.0 safety, on CPU.
+        assert_eq!(transcribe_timeout(10.0, m, GpuProbeMode::Cpu).as_secs(), 348);
+        assert_eq!(transcribe_timeout(30.0, m, GpuProbeMode::Cpu).as_secs(), 1046);
+        assert_eq!(transcribe_timeout(60.0, m, GpuProbeMode::Cpu).as_secs(), 2092);
+    }
+
+#[test] fn transcribe_timeout_should_scale_with_model_size() {
+        let clip = 7.5;
+        let secs = |m: &str| transcribe_timeout(clip, m, GpuProbeMode::Cpu).as_secs_f32();
+        // Measured on a Vega 8 for a 7.5s clip on CPU. tiny and base finish well
+        // inside the 30s floor, so their budgets are equal there by design; the
+        // assertion is that no budget ever falls below what it must cover.
+        let required = [
+            ("ggml-tiny.bin", 4.0_f32),
+            ("ggml-base.bin", 8.4),
+            ("ggml-small.bin", 43.0),
+            ("ggml-medium.bin", 131.2),
+        ];
+        let mut previous = 0.0;
+        for (model, measured) in required {
+            let budget = secs(model);
+            assert!(budget >= measured, "{model} budget {budget}s must cover measured {measured}s");
+            assert!(budget >= previous, "{model} budget must not regress from the smaller model");
+            previous = budget;
+        }
+        // Ordering still holds among models that clear the floor.
+        assert!(secs("ggml-base.bin") < secs("ggml-small.bin"));
+        assert!(secs("ggml-small.bin") < secs("ggml-medium.bin"));
+    }
+
+#[test] fn transcribe_timeout_should_halve_budget_on_gpu() {
+        let m = "ggml-medium.bin";
+        assert_eq!(
+            transcribe_timeout(10.0, m, GpuProbeMode::GpuF16),
+            transcribe_timeout(10.0, m, GpuProbeMode::Cpu) / 2
+        );
+    }
+
+#[test] fn transcribe_timeout_should_let_large_models_finish() {
+        let clip = 7.5;
+        for model in ["ggml-small.bin", "ggml-medium.bin", "ggml-distil-medium.en.bin"] {
+            for mode in [GpuProbeMode::Cpu, GpuProbeMode::GpuF16, GpuProbeMode::GpuF32] {
+                let t = transcribe_timeout(clip, model, mode);
+                assert!(
+                    t > Duration::from_secs(30),
+                    "{model} on {mode:?} must exceed the old 30s ceiling, got {t:?}"
+                );
+            }
+        }
+    }
+
+#[test]
+    fn seeding_from_cache_should_restore_the_recorded_mode() {
+        seed_gpu_mode_from_cache(GpuProbeMode::GpuF32);
+        assert_eq!(probed_gpu_mode(), GpuProbeMode::GpuF32);
+        record_gpu_mode(GpuProbeMode::GpuF16);
+        assert_eq!(probed_gpu_mode(), GpuProbeMode::GpuF16);
+        record_gpu_mode(GpuProbeMode::GpuF32);
+    }
+
+#[test]
+    fn gpu_probe_mode_should_round_trip_through_its_encoding() {
+        for mode in [GpuProbeMode::Cpu, GpuProbeMode::GpuF16, GpuProbeMode::GpuF32] {
+            assert_eq!(GpuProbeMode::from_u8(mode.as_u8()), mode);
+        }
+    }
+
+#[test]
+    fn gpu_probe_mode_encodings_should_be_distinct() {
+        let encoded = [
+            GpuProbeMode::Cpu.as_u8(),
+            GpuProbeMode::GpuF16.as_u8(),
+            GpuProbeMode::GpuF32.as_u8(),
+        ];
+        let mut sorted = encoded.to_vec();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(sorted.len(), encoded.len(), "mode encodings must be unique");
+    }
+
+#[test] fn wait_timeout_should_detect_and_kill_hung_child() { let mut child = std::process::Command::new("ping").arg("-n").arg("31").arg("127.0.0.1").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().expect("spawn ping sleep"); let started = std::time::Instant::now(); let waited = child.wait_timeout(Duration::from_secs(2)).unwrap(); assert!(waited.is_none(), "ping child should not exit in 2s"); child.kill().unwrap(); child.wait().unwrap(); assert!(started.elapsed() < Duration::from_secs(5), "kill should be prompt, took {:?}", started.elapsed()); }
+
+#[test] #[ignore] fn transcribe_via_cli_should_transcribe_sample_wav() { let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test"); let speech = test_dir.join("speech_test.wav"); if !speech.exists() { eprintln!("SKIP: speech_test.wav missing"); return; }         let samples = load_test_wav_16k(&speech).expect("load speech_test.wav");
+        let t0 = std::time::Instant::now();
+        let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None, true, GpuProbeMode::GpuF16).expect("transcribe_via_cli").0; let elapsed = t0.elapsed().as_secs_f32(); println!("transcribe_via_cli: {elapsed:.2}s -> \"{text}\""); assert!(!text.trim().is_empty(), "transcript must not be empty"); assert!(!text.contains('['), "bracket non-speech tags should be stripped: {text}"); assert!(elapsed < 15.0, "too slow for Vulkan path: {elapsed:.2}s"); }
+
+#[test] #[ignore] fn transcribe_via_cli_should_return_empty_for_noise() { let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test"); for name in ["noise_loud.wav", "noise_crackle.wav", "silence.wav"] { let p = test_dir.join(name); if !p.exists() { eprintln!("SKIP: {name} missing"); continue; }             let samples = load_test_wav_16k(&p).expect("load noise sample");
+            let text = transcribe_via_cli(&samples, "ggml-base.en.bin", None, None, true, GpuProbeMode::GpuF16).expect("transcribe_via_cli").0; println!("{name}: -> \"{text}\""); assert!(text.trim().is_empty(), "{name} should yield empty transcript, got \"{text}\""); } }
+}
