@@ -104,7 +104,8 @@ fn format_memory(mb: u64) -> String {
 }
 
 /// Human-readable reason for a capability verdict, or `None` when the model can
-/// run. The wording names the actual shortfall rather than a generic failure, and
+/// run. `required_mb` is the model's peak; the displayed figure adds the reserve.
+/// The wording names the actual shortfall rather than a generic failure, and
 /// points at the setting when CPU is the way out.
 pub(crate) fn capability_hint(
     capability: ModelCapability,
@@ -112,16 +113,29 @@ pub(crate) fn capability_hint(
     available_mb: u64,
     compute: &str,
 ) -> Option<String> {
-    let required = format_memory(required_mb.unwrap_or(0));
+    let reserve_mb = MEMORY_RESERVE_BYTES / 1_048_576;
+    let required_with_reserve_mb = required_mb.unwrap_or(0).saturating_add(reserve_mb);
+    let required = format_memory(required_with_reserve_mb);
+    let reserve = format_memory(reserve_mb);
     let available = format_memory(available_mb);
+    // One decimal can render a real shortfall as "1.1 GB needed; 1.1 GB
+    // available". Call that out when the gap is small enough to be confusing.
+    let shortfall = if capability == ModelCapability::InsufficientMemory
+        && required_with_reserve_mb > available_mb
+        && required_with_reserve_mb - available_mb < 128
+    {
+        " — just short"
+    } else {
+        ""
+    };
     match capability {
         ModelCapability::Ok => None,
         ModelCapability::Tight => Some(format!(
-            "Needs {required} of free memory; {available} available. \
+            "Needs {required} free (including a {reserve} reserve); {available} available{shortfall}. \
              Close other apps first, or pick a smaller model."
         )),
         ModelCapability::InsufficientMemory => Some(format!(
-            "Needs {required} of free memory; {available} available. {}",
+            "Needs {required} free (including a {reserve} reserve); {available} available{shortfall}. {}",
             if compute == "cpu" {
                 "Free up memory or pick a smaller model."
             } else {
@@ -241,12 +255,43 @@ mod tests {
         let hint = capability_hint(ModelCapability::Tight, Some(343), 1544, "auto")
             .expect("tight must explain itself");
         assert!(
-            hint.contains("343 MB"),
-            "must name the real requirement: {hint}"
+            hint.contains("1.1 GB"),
+            "must include the reserve in the requirement: {hint}"
+        );
+        assert!(hint.contains("768 MB"), "must name the reserve: {hint}");
+        assert!(
+            !hint.contains("343 MB"),
+            "must not present the model peak as the total need: {hint}"
         );
         assert!(
             !hint.contains("0 GB"),
-            "must not round 343 MB to 0 GB: {hint}"
+            "must not round a sub-gigabyte figure to 0 GB: {hint}"
+        );
+    }
+
+    #[test]
+    fn capability_hint_should_call_out_a_rounding_shortfall() {
+        let hint = capability_hint(ModelCapability::InsufficientMemory, Some(343), 1100, "auto")
+            .expect("a refusal must explain itself");
+        assert!(
+            hint.contains("1.1 GB"),
+            "both figures round to 1.1 GB: {hint}"
+        );
+        assert!(
+            hint.contains("just short"),
+            "must distinguish a near miss from a large shortfall: {hint}"
+        );
+
+        let far = capability_hint(
+            ModelCapability::InsufficientMemory,
+            Some(3727),
+            2048,
+            "auto",
+        )
+        .expect("a refusal must explain itself");
+        assert!(
+            !far.contains("just short"),
+            "a clear shortfall must not be softened: {far}"
         );
     }
 

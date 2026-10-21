@@ -163,7 +163,7 @@ async fn transcribe_file_job(
                     },
                 );
                 // Local CLI output carries `[START --> END]` times for the
-                // speaker merge; cloud providers post plain JSON (None).
+                // speaker merge; cloud providers return text only (None).
                 match provider.transcribe_segments(chunk, None, initial_prompt.as_deref())? {
                     Some((part, mut chunk_segments)) => {
                         let offset = index as f32 * workspace::CHUNK_SECS as f32;

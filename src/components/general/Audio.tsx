@@ -56,7 +56,7 @@ function Audio({
                 </Button>
               }
             />
-            <DropdownMenuContent align="start" className="w-[--anchor-width] max-h-80 overflow-y-auto">
+            <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
               <DropdownMenuGroup>
                 <DropdownMenuLabel>Microphone device</DropdownMenuLabel>
               </DropdownMenuGroup>
@@ -64,7 +64,7 @@ function Audio({
               <DropdownMenuRadioGroup value={micDeviceId} onValueChange={(v) => onMicChange?.(v)}>
                 {availableMicDevices.map((d) => (
                   <DropdownMenuRadioItem key={d.id} value={d.id} className="gap-2">
-                    <span className="truncate">{d.label}</span>
+                    <span className="block truncate">{d.label}</span>
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>

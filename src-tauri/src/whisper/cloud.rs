@@ -1,0 +1,311 @@
+//! Cloud transcription: the metered-model gate plus two transports.
+//!
+//! Groq and OpenAI go through `rig-core`. OpenRouter stays on the hand-written
+//! multipart path: rig's JSON route rejects a top-level prompt, and the path
+//! could not be verified against a funded OpenRouter account. Keeping the
+//! existing transport avoids shipping both regressions untested.
+//!
+//! Cloud paths carry neither the GPU probe nor the memory gate.
+
+use std::future::Future;
+use std::sync::OnceLock;
+use std::time::Duration;
+
+use anyhow::{Context, Result};
+use rig_core::providers::{groq, openai};
+use rig_core::transcription::{TranscriptionRequest, TranscriptionRequestBuilder};
+use rig_core::ProviderError;
+
+use super::catalog::is_allowed_model;
+use super::output::write_temp_wav_16k;
+use super::process::transcribe_timeout;
+use crate::settings::GpuProbeMode;
+
+/// The app feeds every backend 16 kHz mono samples.
+const SAMPLE_RATE: f32 = 16_000.0;
+
+pub(crate) fn cloud_model_allowed(model: &str) -> bool {
+    const CLOUD_ALLOW: &[&str] = &[
+        "whisper-large-v3",
+        "whisper-large-v3-turbo",
+        "whisper-1",
+        "gpt-4o-transcribe",
+        "gpt-4o-mini-transcribe",
+        "openai/whisper-large-v3",
+        "openai/whisper-1",
+        "openai/gpt-4o-transcribe",
+    ];
+    CLOUD_ALLOW.contains(&model) || is_allowed_model(model)
+}
+
+pub(super) fn cloud_transcribe(
+    provider: &str,
+    model: &str,
+    api_key: &str,
+    samples: &[f32],
+    language: Option<&str>,
+    prompt: Option<&str>,
+) -> Result<String> {
+    if !cloud_model_allowed(model) {
+        anyhow::bail!("Model not in allow-list: {model}");
+    }
+    match provider {
+        "groq" => rig_transcribe(
+            groq::new(api_key),
+            model,
+            provider,
+            samples,
+            language,
+            prompt,
+        ),
+        "openai" => rig_transcribe(
+            openai::OpenAI::new(api_key),
+            model,
+            provider,
+            samples,
+            language,
+            prompt,
+        ),
+        "openrouter" => openrouter_transcribe(api_key, model, samples, language, prompt),
+        _ => anyhow::bail!("Unknown provider: {provider}"),
+    }
+}
+
+fn rig_transcribe(
+    client: openai::OpenAI,
+    model: &str,
+    provider: &str,
+    samples: &[f32],
+    language: Option<&str>,
+    prompt: Option<&str>,
+) -> Result<String> {
+    let (language, prompt) = cloud_request_fields(language, prompt);
+    let request = build_request(samples, language, prompt)?;
+    let transcriber = client.transcription(model);
+    let timeout = cloud_timeout(samples.len() as f32 / SAMPLE_RATE);
+    let result =
+        block_on(async move { tokio::time::timeout(timeout, transcriber.call(request)).await })?;
+    match result {
+        Ok(Ok(response)) => Ok(response.text),
+        Ok(Err(error)) => Err(provider_error(provider, &error)),
+        Err(_elapsed) => anyhow::bail!("{provider} timed out after {}s", timeout.as_secs()),
+    }
+}
+
+fn build_request(
+    samples: &[f32],
+    language: Option<&str>,
+    prompt: Option<&str>,
+) -> Result<TranscriptionRequest> {
+    let wav_path = write_temp_wav_16k(samples)?;
+    let _guard = scopeguard::guard(wav_path.clone(), |path| {
+        let _ = std::fs::remove_file(path);
+    });
+    let wav_bytes = std::fs::read(&wav_path).context("read temp wav for upload")?;
+
+    let mut builder = TranscriptionRequestBuilder::new(wav_bytes).filename("audio.wav".to_string());
+    if let Some(language) = language {
+        builder = builder.language(language.to_string());
+    }
+    if let Some(prompt) = prompt {
+        builder = builder.prompt(prompt.to_string());
+    }
+    Ok(builder.build())
+}
+
+fn cloud_request_fields<'a>(
+    language: Option<&'a str>,
+    prompt: Option<&'a str>,
+) -> (Option<&'a str>, Option<&'a str>) {
+    (
+        language.map(str::trim).filter(|value| !value.is_empty()),
+        prompt.map(str::trim).filter(|value| !value.is_empty()),
+    )
+}
+
+fn cloud_timeout(clip_secs: f32) -> Duration {
+    const MIN_SECS: f32 = 60.0;
+    const MAX_SECS: f32 = 900.0;
+    const TIMEOUT_SECS_PER_AUDIO_SEC: f32 = 3.0;
+    Duration::from_secs_f32((clip_secs * TIMEOUT_SECS_PER_AUDIO_SEC).clamp(MIN_SECS, MAX_SECS))
+}
+
+fn provider_error(provider: &str, error: &ProviderError) -> anyhow::Error {
+    let Some(status) = error.provider_response_status() else {
+        return anyhow::anyhow!("{provider} request failed: {error}");
+    };
+    let body = error.provider_response_body().unwrap_or_default();
+    anyhow::anyhow!("{provider} {status}: {body}")
+}
+
+fn runtime() -> Result<&'static tokio::runtime::Runtime> {
+    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
+    if let Some(runtime) = RUNTIME.get() {
+        return Ok(runtime);
+    }
+    let built = tokio::runtime::Runtime::new().context("build transcription runtime")?;
+    let _ = RUNTIME.set(built);
+    RUNTIME
+        .get()
+        .context("transcription runtime missing after initialization")
+}
+
+fn block_on<F: Future>(future: F) -> Result<F::Output> {
+    Ok(runtime()?.block_on(future))
+}
+
+fn openrouter_transcribe(
+    api_key: &str,
+    model: &str,
+    samples: &[f32],
+    language: Option<&str>,
+    prompt: Option<&str>,
+) -> Result<String> {
+    const URL: &str = "https://openrouter.ai/api/v1/audio/transcriptions";
+
+    // Write temp WAV for upload (same 16k mono as local)
+    let wav_path = write_temp_wav_16k(samples)?;
+    let _guard = scopeguard::guard(wav_path.clone(), |p| {
+        let _ = std::fs::remove_file(&p);
+    });
+    let wav_bytes = std::fs::read(&wav_path).context("read temp wav for upload")?;
+
+    let client = reqwest::blocking::Client::builder()
+        .timeout(transcribe_timeout(
+            samples.len() as f32 / SAMPLE_RATE,
+            model,
+            GpuProbeMode::Cpu,
+        ))
+        .build()
+        .context("build reqwest client")?;
+
+    let file_part = reqwest::blocking::multipart::Part::bytes(wav_bytes)
+        .file_name("audio.wav")
+        .mime_str("audio/wav")
+        .context("mime")?;
+
+    let mut form = reqwest::blocking::multipart::Form::new()
+        .part("file", file_part)
+        .text("model", model.to_string());
+    let (language, prompt) = cloud_request_fields(language, prompt);
+    if let Some(language) = language {
+        form = form.text("language", language.to_string());
+    }
+    if let Some(prompt) = prompt {
+        form = form.text("prompt", prompt.to_string());
+    }
+    let resp = client
+        .post(URL)
+        .bearer_auth(api_key)
+        .multipart(form)
+        .send()
+        .context("cloud transcribe request failed")?;
+
+    let status = resp.status();
+    let body = resp.text().context("read cloud response")?;
+    if !status.is_success() {
+        anyhow::bail!("openrouter {status}: {body}");
+    }
+    if let Some(text) = serde_json::from_str::<serde_json::Value>(&body)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("text")
+                .and_then(|text| text.as_str())
+                .map(str::to_string)
+        })
+    {
+        return Ok(text);
+    }
+    Ok(body.trim().trim_matches('"').to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every model the Settings UI offers for a cloud provider must be accepted;
+    /// a rejection here silently sends the user down the local path instead.
+    #[test]
+    fn cloud_allow_list_should_accept_every_advertised_cloud_model() {
+        for m in [
+            "whisper-large-v3",
+            "whisper-large-v3-turbo",
+            "whisper-1",
+            "gpt-4o-transcribe",
+            "gpt-4o-mini-transcribe",
+            "openai/whisper-large-v3",
+            "openai/whisper-1",
+            "openai/gpt-4o-transcribe",
+        ] {
+            assert!(cloud_model_allowed(m), "{m} should be allowed");
+        }
+    }
+
+    #[test]
+    fn cloud_allow_list_should_reject_unknown_models_and_be_exact() {
+        // The allow-list is the gate on a metered API, so near-misses must fail.
+        for m in [
+            "",
+            "whisper-2",
+            "gpt-4o",
+            "Whisper-1",
+            "whisper-large-v3 ",
+            "evil-model",
+        ] {
+            assert!(!cloud_model_allowed(m), "{m} must not be allowed");
+        }
+    }
+
+    #[test]
+    fn cloud_allow_list_should_also_accept_local_model_files() {
+        // A locally downloaded model is a valid cloud model name too.
+        assert!(cloud_model_allowed("ggml-base.en.bin"));
+        assert!(!cloud_model_allowed("ggml-not-a-model.bin"));
+    }
+
+    /// `cloud_transcribe` must reject an unlisted model before it opens a socket
+    /// or spends anything; that ordering is the whole point of the check.
+    #[test]
+    fn cloud_transcribe_should_reject_an_unlisted_model_without_sending_anything() {
+        let err = cloud_transcribe("groq", "evil-model", "key", &[], None, None).unwrap_err();
+        assert!(err.to_string().contains("allow-list"), "got: {err}");
+    }
+
+    #[test]
+    fn cloud_transcribe_should_reject_an_unknown_provider_before_sending_anything() {
+        let err = cloud_transcribe("bedrock", "whisper-1", "key", &[], None, None).unwrap_err();
+        assert!(err.to_string().contains("bedrock"), "got: {err}");
+    }
+
+    #[test]
+    fn cloud_request_fields_should_trim_and_drop_empty_values() {
+        assert_eq!(cloud_request_fields(Some("  "), Some("")), (None, None));
+        assert_eq!(
+            cloud_request_fields(Some(" en "), Some(" hi ")),
+            (Some("en"), Some("hi"))
+        );
+    }
+
+    #[test]
+    fn cloud_timeout_should_floor_scale_and_cap() {
+        assert_eq!(cloud_timeout(5.0), Duration::from_secs(60));
+        assert_eq!(cloud_timeout(100.0), Duration::from_secs(300));
+        assert_eq!(cloud_timeout(600.0), Duration::from_secs(900));
+    }
+
+    #[test]
+    fn block_on_should_run_an_async_block_from_a_plain_thread() {
+        let value = block_on(async { 42 }).expect("owned runtime should build");
+        assert_eq!(value, 42);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn block_on_should_run_an_async_block_inside_spawn_blocking() {
+        let value = tokio::task::spawn_blocking(|| block_on(async { 43 }))
+            .await
+            .expect("blocking task should join")
+            .expect("owned runtime should build");
+        assert_eq!(value, 43);
+    }
+}

@@ -39,8 +39,6 @@ export const WHISPER_MODEL_OPTIONS: { value: string; label: string; params: stri
   { value: 'ggml-small.en.bin', label: 'small.en', params: '244M', size: '466MB', hint: 'small English-only' },
   { value: 'ggml-medium.bin', label: 'medium', params: '769M', size: '1.5GB', hint: 'high accuracy, ~3× small' },
   { value: 'ggml-medium.en.bin', label: 'medium.en', params: '769M', size: '1.5GB', hint: 'medium English-only' },
-  { value: 'ggml-distil-small.en.bin', label: 'distil-small.en', params: '244M', size: '300MB', hint: 'small accuracy at base speed' },
-  { value: 'ggml-distil-medium.en.bin', label: 'distil-medium.en', params: '385M', size: '758MB', hint: 'medium accuracy at small speed' },
   { value: 'ggml-large-v3.bin', label: 'large-v3', params: '1550M', size: '2.9GB', hint: 'best multilingual, slow' },
   { value: 'ggml-large-v3-turbo.bin', label: 'large-v3-turbo', params: '809M', size: '1.6GB', hint: 'large accuracy at medium speed' },
 ]
@@ -66,7 +64,6 @@ export const PROVIDER_MODEL_OPTIONS: Record<WhisperProviderOption, { value: stri
   groq: [
     { value: 'whisper-large-v3', label: 'whisper-large-v3' },
     { value: 'whisper-large-v3-turbo', label: 'whisper-large-v3-turbo' },
-    { value: 'distil-whisper-large-v3-en', label: 'distil-whisper-large-v3-en' },
   ],
   openai: [{ value: 'whisper-1', label: 'whisper-1' }],
   openrouter: [

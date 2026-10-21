@@ -70,8 +70,11 @@ pub fn registered_command() -> Option<String> {
     }
     // Data is UTF-16LE, may include trailing NUL.
     let u16s: Vec<u16> = data
-        .chunks_exact(2)
-        .map(|c| u16::from_le_bytes([c[0], c[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .copied()
+        .map(u16::from_le_bytes)
         .take_while(|&u| u != 0)
         .collect();
     String::from_utf16(&u16s).ok()

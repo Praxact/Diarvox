@@ -45,7 +45,7 @@ export function OptionDropdown({
           </Button>
         }
       />
-      <DropdownMenuContent align="start" className="w-[--anchor-width]">
+      <DropdownMenuContent align="start">
         <DropdownMenuGroup>
           <DropdownMenuLabel>{menuLabel}</DropdownMenuLabel>
         </DropdownMenuGroup>

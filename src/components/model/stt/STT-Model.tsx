@@ -110,32 +110,34 @@ function Model({
           downloadProgress={downloadProgress}
           isDownloading={isDownloading}
         />
-        <div className="grid gap-2">
-          <Label htmlFor="compute" className="flex items-center gap-2">
-            <Cpu className="size-4 text-muted-foreground" />
-            Compute
-            {compute === 'gpu' && gpuVerified === false && (
-              <Badge variant="destructive" className="text-xs">
-                Self-test failed — expect wrong transcripts
-              </Badge>
-            )}
-            {compute === 'gpu' && gpuVerified === true && (
-              <Badge variant="secondary" className="text-xs">
-                Self-test passed
-              </Badge>
-            )}
-          </Label>
-          <OptionDropdown
-            id="compute"
-            menuLabel="Compute device"
-            value={compute}
-            options={COMPUTE_OPTIONS}
-            onChange={(v) => onComputeChange?.(v)}
-          />
-          <p className="text-xs text-muted-foreground">
-            Auto follows the GPU self-test. Forcing GPU skips that safety check.
-          </p>
-        </div>
+        {effectiveProvider === 'local' && (
+          <div className="grid gap-2">
+            <Label htmlFor="compute" className="flex items-center gap-2">
+              <Cpu className="size-4 text-muted-foreground" />
+              Compute
+              {compute === 'gpu' && gpuVerified === false && (
+                <Badge variant="destructive" className="text-xs">
+                  Self-test failed — expect wrong transcripts
+                </Badge>
+              )}
+              {compute === 'gpu' && gpuVerified === true && (
+                <Badge variant="secondary" className="text-xs">
+                  Self-test passed
+                </Badge>
+              )}
+            </Label>
+            <OptionDropdown
+              id="compute"
+              menuLabel="Compute device"
+              value={compute}
+              options={COMPUTE_OPTIONS}
+              onChange={(v) => onComputeChange?.(v)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Auto follows the GPU self-test. Forcing GPU skips that safety check.
+            </p>
+          </div>
+        )}
         <PromptSection initialPrompt={initialPrompt} onInitialPromptChange={onInitialPromptChange} />
         <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
           <div className="space-y-1">

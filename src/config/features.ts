@@ -5,5 +5,5 @@
 export const FEATURES = {
   /** Local-only transcription: hide the Whisper provider picker and force
    *  `local`. Model selection keeps working. */
-  localOnlyTranscription: true,
+  localOnlyTranscription: false,
 } as const;

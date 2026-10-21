@@ -1,6 +1,6 @@
 "use client"
 
-import { Cpu, ChevronDown, Download } from 'lucide-react'
+import { ChevronDown, CircleAlert, Cpu, Download } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -30,48 +30,52 @@ function CapabilityNote({ opt }: { opt: WhisperModelOption }) {
   if (opt.capability === 'ok' || opt.capability === 'notDownloaded') return null
   const insufficient = opt.capability === 'insufficientMemory'
   return (
-    <span className="flex items-start gap-1 text-xs text-muted-foreground">
-      <span aria-hidden>⚠</span>
+    <span className="flex items-start gap-1.5 text-xs text-muted-foreground">
+      <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
       <span>{opt.capability_hint ?? (insufficient ? 'Not enough free memory.' : 'Low on free memory.')}</span>
     </span>
   )
 }
 
+function modelStatusLabel(
+  downloaded: boolean,
+  downloading: boolean,
+  capability?: WhisperModelOption['capability'],
+) {
+  if (downloading) return 'Downloading…'
+  if (!downloaded) return 'Not downloaded'
+  if (capability === 'insufficientMemory') return 'May not fit'
+  if (capability === 'tight') return 'Low memory'
+  return 'Downloaded'
+}
+
 function ModelRadioRow({
   opt,
   downloaded,
+  downloading,
+  capability,
   isLocal,
 }: {
   opt: WhisperModelOption
   downloaded: boolean
+  downloading: boolean
+  capability?: WhisperModelOption['capability']
   isLocal: boolean
 }) {
+  const meta = isLocal ? [opt.params, opt.size, opt.hint].filter(Boolean).join(' · ') : undefined
+  const status = modelStatusLabel(downloaded, downloading, capability)
   return (
-    <DropdownMenuRadioItem value={opt.value} className="gap-2">
-      <div className="flex flex-col items-start">
-        <span className="flex items-center gap-1.5 font-medium">
-          {opt.label}
-          {isLocal && opt.params && opt.size && (
-            <span className="text-xs font-normal text-muted-foreground">
-              ({opt.params}, {opt.size})
-            </span>
-          )}
-          {downloaded ? (
-            <Badge variant="secondary" className="ml-1 px-1 py-0 text-[10px]">
-              ✓
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="ml-1 px-1 py-0 text-[10px]">
-              ↓
-            </Badge>
-          )}
-        </span>
-        <span className="text-xs text-muted-foreground">{opt.hint ?? ''}</span>
-{isLocal && <CapabilityNote opt={opt} />}
+    <DropdownMenuRadioItem value={opt.value}>
+      <div className="flex min-w-0 items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate font-medium">{opt.label}</span>
+          {meta && <span className="truncate text-xs text-muted-foreground">{meta}</span>}
+        </div>
+        {isLocal && <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{status}</span>}
       </div>
-      </DropdownMenuRadioItem>
-    )
-  }
+    </DropdownMenuRadioItem>
+  )
+}
 
 function DownloadStatus({
   whisperModel,
@@ -91,18 +95,19 @@ function DownloadStatus({
   const pct =
     progress && progress.total > 0 ? Math.round((progress.downloaded / progress.total) * 100) : null
   return (
-    <>
-      <div className="flex items-center gap-2">
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="outline"
           size="sm"
           disabled={isDownloading === whisperModel}
+          aria-label={`Download ${currentLabel}`}
           onClick={() => onDownloadModel?.(whisperModel)}
           className="gap-1.5"
         >
           <Download className="size-3.5" />
-          {isDownloading === whisperModel ? 'Downloading…' : `Download ${currentLabel}`}
+          {isDownloading === whisperModel ? 'Downloading…' : 'Download'}
         </Button>
         <span className="text-xs text-muted-foreground">
           Not downloaded yet{currentSize ? ` (${currentSize})` : ''}.
@@ -116,7 +121,7 @@ function DownloadStatus({
           <span className="text-xs tabular-nums text-muted-foreground">{pct}%</span>
         </div>
       )}
-    </>
+    </div>
   )
 }
 
@@ -138,38 +143,36 @@ export function ModelSection({
   isDownloading?: string | null
 }) {
   const isLocal = whisperProvider === 'local'
-  const providerModels = isLocal
+  const models: WhisperModelOption[] = isLocal
     ? WHISPER_MODEL_OPTIONS
-    : (PROVIDER_MODEL_OPTIONS[whisperProvider as WhisperProviderOption] as unknown as typeof WHISPER_MODEL_OPTIONS) ?? []
-  const current =
-    (providerModels as unknown as { value: string; label: string; params?: string; size?: string; hint?: string }[]).find(
-      (o) => o.value === whisperModel,
-    ) ??
-    WHISPER_MODEL_OPTIONS.find((o) => o.value === whisperModel) ??
-    WHISPER_MODEL_OPTIONS.find((o) => o.value === 'ggml-base.bin')!
-  const modelInfo = whisperModels.find((m) => m.value === whisperModel) as WhisperModelOption | undefined
+    : (PROVIDER_MODEL_OPTIONS[whisperProvider as WhisperProviderOption] ?? [])
+  const modelInfo = isLocal ? whisperModels.find((m) => m.value === whisperModel) : undefined
+  const current: WhisperModelOption =
+    models.find((o) => o.value === whisperModel) ?? modelInfo ?? { value: whisperModel, label: whisperModel }
   const isDownloaded = isLocal ? (modelInfo?.is_downloaded ?? false) : true
+  const needsAttention =
+    isLocal &&
+    (!isDownloaded || modelInfo?.capability === 'tight' || modelInfo?.capability === 'insufficientMemory')
 
   return (
     <div className="grid gap-2">
       <Label htmlFor="whisperModel" className="flex items-center gap-2">
         <Cpu className="size-4 text-muted-foreground" />
         Model
-        <Badge variant="outline" className="text-xs">
-          {isLocal ? (isDownloaded ? '✓ Downloaded' : '↓ Download needed') : 'No download needed'}
+        <Badge variant={isLocal && isDownloaded ? 'secondary' : 'outline'} className="text-xs">
+          {isLocal ? (isDownloaded ? 'Downloaded' : 'Download needed') : 'No download'}
         </Badge>
       </Label>
       <DropdownMenu>
         <DropdownMenuTrigger
           id="whisperModel"
           render={
-            <Button variant="outline" className="w-full justify-between font-normal">
-              <span className="flex items-center gap-2">
-                <span className="font-medium">{(current as unknown as { label: string }).label}</span>
-                {isLocal && (current as unknown as { params?: string }).params && (
-                  <span className="text-xs text-muted-foreground">
-                    {(current as unknown as { params: string; size: string }).params},{' '}
-                    {(current as unknown as { params: string; size: string }).size}
+            <Button variant="outline" className="w-full justify-between gap-2 font-normal">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="truncate font-medium">{current.label}</span>
+                {isLocal && current.params && current.size && (
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {current.params} · {current.size}
                   </span>
                 )}
               </span>
@@ -177,14 +180,16 @@ export function ModelSection({
             </Button>
           }
         />
-        <DropdownMenuContent align="start" className="w-[--anchor-width] overflow-y-hidden p-0">
+        <DropdownMenuContent align="start" className="max-w-md p-0">
           <div className="p-1 pb-0">
             <DropdownMenuGroup>
-              <DropdownMenuLabel>{isLocal ? 'STT model (download to use)' : `Model for ${whisperProvider}`}</DropdownMenuLabel>
+              <DropdownMenuLabel>
+                {isLocal ? 'Local models' : `Models for ${whisperProvider}`}
+              </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
           </div>
-          <ScrollArea className={isLocal ? 'h-80' : 'max-h-80'}>
+          <ScrollArea viewportClassName="max-h-80">
             <div className="p-1">
               <DropdownMenuRadioGroup
                 value={whisperModel}
@@ -192,21 +197,18 @@ export function ModelSection({
                   if (v) onWhisperModelChange?.(v)
                 }}
               >
-                {(isLocal
-                  ? WHISPER_MODEL_OPTIONS
-                  : (PROVIDER_MODEL_OPTIONS[whisperProvider as WhisperProviderOption] as unknown as typeof WHISPER_MODEL_OPTIONS)
-                ).map((opt) => {
-const info = isLocal ? whisperModels.find((m) => m.value === opt.value) : null
-                    const downloaded = isLocal ? (info?.is_downloaded ?? false) : true
-                    // `info` carries the capability fields the static catalog lacks.
-                    return (
-                      <ModelRadioRow
-                        key={opt.value}
-                        opt={{ ...opt, ...info }}
-                        downloaded={downloaded}
-                        isLocal={isLocal}
-                      />
-                    )
+                {models.map((opt) => {
+                  const info = isLocal ? whisperModels.find((m) => m.value === opt.value) : undefined
+                  return (
+                    <ModelRadioRow
+                      key={opt.value}
+                      opt={opt}
+                      downloaded={isLocal ? (info?.is_downloaded ?? false) : true}
+                      downloading={isDownloading === opt.value}
+                      capability={info?.capability}
+                      isLocal={isLocal}
+                    />
+                  )
                 })}
               </DropdownMenuRadioGroup>
             </div>
@@ -214,19 +216,35 @@ const info = isLocal ? whisperModels.find((m) => m.value === opt.value) : null
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {!isDownloaded && (
-        <DownloadStatus
-          whisperModel={whisperModel}
-          currentLabel={(current as unknown as { label: string }).label}
-          currentSize={(current as unknown as { size?: string }).size}
-          isDownloading={isDownloading}
-          progress={downloadProgress[whisperModel]}
-          onDownloadModel={onDownloadModel}
-        />
+      {needsAttention && (
+        <div className="grid gap-2 rounded-lg border bg-muted/30 p-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span className="text-sm font-medium">{current.label}</span>
+            {isLocal && current.params && current.size && (
+              <span className="text-xs text-muted-foreground">
+                {current.params} · {current.size}
+              </span>
+            )}
+          </div>
+          {isLocal && current.hint && <p className="text-xs text-muted-foreground">{current.hint}</p>}
+          {!isDownloaded && (
+            <DownloadStatus
+              whisperModel={whisperModel}
+              currentLabel={current.label}
+              currentSize={current.size}
+              isDownloading={isDownloading}
+              progress={downloadProgress[whisperModel]}
+              onDownloadModel={onDownloadModel}
+            />
+          )}
+          {isDownloaded && modelInfo && <CapabilityNote opt={modelInfo} />}
+        </div>
       )}
+
       <p className="text-xs text-muted-foreground">
-        Pick any model that fits your machine. The next dictation uses it. Large models need a
-        1.5 to 3GB download.
+        {isLocal
+          ? 'Pick any model that fits your machine. The next dictation uses it. Large models need a 1.5–3 GB download.'
+          : 'The next dictation uses this cloud model. It runs on the provider, not on this machine.'}
       </p>
     </div>
   )
