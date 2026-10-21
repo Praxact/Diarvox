@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import Model from '@/components/model/stt/STT-Model'
+import LLM from '@/components/model/llm/LLM-Model'
 import type { ModelCapability } from '@/components/model/stt/options'
 import { getHealth, type DictationSettings } from '@/lib/tauri'
 
@@ -134,6 +135,23 @@ export default function ModelsPage({
           compute={settings.compute}
           onComputeChange={(c) => onUpdate('compute', c as unknown as DictationSettings['compute'])}
           gpuVerified={gpuVerified}
+        />
+        <LLM
+          enabled={settings.llmCleanupEnabled}
+          onEnabledChange={(value) => onUpdate('llmCleanupEnabled', value)}
+          provider={settings.llmProvider}
+          onProviderChange={(value) => onUpdate('llmProvider', value)}
+          model={settings.llmModel}
+          onModelChange={(value) => onUpdate('llmModel', value)}
+          baseUrl={settings.llmBaseUrl}
+          onBaseUrlChange={(value) => onUpdate('llmBaseUrl', value)}
+          prompt={settings.llmPrompt}
+          onPromptChange={(value) => onUpdate('llmPrompt', value)}
+          maxTokens={settings.llmMaxTokens}
+          onMaxTokensChange={(value) => onUpdate('llmMaxTokens', value)}
+          temperature={settings.llmTemperature}
+          onTemperatureChange={(value) => onUpdate('llmTemperature', value)}
+          sttProvider={settings.whisperProvider}
         />
       </div>
     </div>

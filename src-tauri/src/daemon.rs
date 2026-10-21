@@ -2,6 +2,7 @@ use crate::audio::capture_until_stopped;
 use crate::history;
 use crate::history::HistoryEntry;
 use crate::hotkey::{parse_combo, start_hotkey, HotkeyEvent, HotkeyMode};
+use crate::llm;
 use crate::now_unix_ms;
 use crate::paste::inject_text;
 use crate::whisper;
@@ -222,8 +223,12 @@ pub(crate) fn run_daemon(
                     continue;
                 }
 
-                // whisper-only test: bypass llm_cleanup, use raw whisper output directly
-                let cleaned = raw.trim().to_string();
+                let cleanup = llm::clean_or_raw(raw.trim(), &settings);
+                if let Some(warning) = &cleanup.warning {
+                    // Provider response bodies are untrusted: log only the prefix.
+                    eprintln!("llm cleanup skipped: {}", llm::loggable_warning(warning));
+                }
+                let cleaned = cleanup.text;
 
                 println!(
                     "\n--- Cleaned Output (whisper-cli, {:.2}s) ---",

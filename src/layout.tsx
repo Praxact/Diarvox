@@ -129,6 +129,13 @@ export default function Root() {
           return {
             dtype: defaults.dtype,
             maxTokens: defaults.maxTokens,
+            llmCleanupEnabled: defaults.llmCleanupEnabled,
+            llmProvider: defaults.llmProvider,
+            llmModel: defaults.llmModel,
+            llmBaseUrl: defaults.llmBaseUrl,
+            llmPrompt: defaults.llmPrompt,
+            llmMaxTokens: defaults.llmMaxTokens,
+            llmTemperature: defaults.llmTemperature,
             initialPrompt: defaults.initialPrompt,
             whisperModel: defaults.whisperModel,
             whisperProvider: defaults.whisperProvider,

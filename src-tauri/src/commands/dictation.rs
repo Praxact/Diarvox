@@ -1,6 +1,7 @@
 use crate::audio::capture_until_stopped;
 use crate::history;
 use crate::history::HistoryEntry;
+use crate::llm;
 use crate::whisper;
 use crate::workspace::{FileTranscriptionResult, SAMPLE_RATE};
 use crate::AppState;
@@ -30,6 +31,7 @@ pub(crate) async fn test_dictation(
         (!settings.initial_prompt.trim().is_empty()).then_some(settings.initial_prompt.clone());
     let model_file = settings.whisper_model.clone();
     let provider = settings.whisper_provider.clone();
+    let cleanup_settings = settings;
     // Snapshot the GPU verdict outside `spawn_blocking`: `state` is borrowed
     // for the command lifetime, but the blocking closure requires 'static.
     // A plain bool is Copy + 'static, so it crosses freely.
@@ -46,10 +48,14 @@ pub(crate) async fn test_dictation(
             let samples = capture_until_stopped(stop, mic, |_| {})?;
             let p = whisper::provider_for(&provider, &model_file, use_gpu)?;
             let transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;
-            Ok((
-                transcript.trim().to_string(),
-                t0.elapsed().as_millis() as u64,
-            ))
+            let cleanup = llm::clean_or_raw(transcript.trim(), &cleanup_settings);
+            if let Some(warning) = &cleanup.warning {
+                eprintln!(
+                    "test dictation: cleanup skipped: {}",
+                    llm::loggable_warning(warning)
+                );
+            }
+            Ok((cleanup.text, t0.elapsed().as_millis() as u64))
         })
         .await
         .map_err(|e| format!("test task failed: {e}"))?
@@ -80,6 +86,7 @@ pub(crate) async fn transcribe_samples(
     let history_provider = provider.clone();
     let history_model = model_file.clone();
     let audio_secs = samples.len() as f32 / SAMPLE_RATE as f32;
+    let cleanup_settings = settings;
     // See test_dictation: snapshot the verdict outside `spawn_blocking`.
     let use_gpu = state.local_gpu_allowed();
     let (transcript, latency_ms) =
@@ -87,10 +94,14 @@ pub(crate) async fn transcribe_samples(
             let t0 = Instant::now();
             let p = whisper::provider_for(&provider, &model_file, use_gpu)?;
             let transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;
-            Ok((
-                transcript.trim().to_string(),
-                t0.elapsed().as_millis() as u64,
-            ))
+            let cleanup = llm::clean_or_raw(transcript.trim(), &cleanup_settings);
+            if let Some(warning) = &cleanup.warning {
+                eprintln!(
+                    "record: cleanup skipped: {}",
+                    llm::loggable_warning(warning)
+                );
+            }
+            Ok((cleanup.text, t0.elapsed().as_millis() as u64))
         })
         .await
         .map_err(|e| format!("transcription task failed: {e}"))?

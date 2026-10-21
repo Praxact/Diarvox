@@ -8,7 +8,7 @@ import {
   WHISPER_PROVIDER_OPTIONS,
   type WhisperProviderOption,
 } from './options'
-import { OptionDropdown } from './option-dropdown'
+import { OptionDropdown } from '@/components/model/shared/option-dropdown'
 
 export function ProviderSection({
   whisperProvider,

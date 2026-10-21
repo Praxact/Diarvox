@@ -7,18 +7,16 @@
 //!
 //! Cloud paths carry neither the GPU probe nor the memory gate.
 
-use std::future::Future;
-use std::sync::OnceLock;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
 use rig_core::providers::{groq, openai};
 use rig_core::transcription::{TranscriptionRequest, TranscriptionRequestBuilder};
-use rig_core::ProviderError;
 
 use super::catalog::is_allowed_model;
 use super::output::write_temp_wav_16k;
 use super::process::transcribe_timeout;
+use crate::rig_support::{block_on, provider_error};
 use crate::settings::GpuProbeMode;
 
 /// The app feeds every backend 16 kHz mono samples.
@@ -128,30 +126,6 @@ fn cloud_timeout(clip_secs: f32) -> Duration {
     const MAX_SECS: f32 = 900.0;
     const TIMEOUT_SECS_PER_AUDIO_SEC: f32 = 3.0;
     Duration::from_secs_f32((clip_secs * TIMEOUT_SECS_PER_AUDIO_SEC).clamp(MIN_SECS, MAX_SECS))
-}
-
-fn provider_error(provider: &str, error: &ProviderError) -> anyhow::Error {
-    let Some(status) = error.provider_response_status() else {
-        return anyhow::anyhow!("{provider} request failed: {error}");
-    };
-    let body = error.provider_response_body().unwrap_or_default();
-    anyhow::anyhow!("{provider} {status}: {body}")
-}
-
-fn runtime() -> Result<&'static tokio::runtime::Runtime> {
-    static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
-    if let Some(runtime) = RUNTIME.get() {
-        return Ok(runtime);
-    }
-    let built = tokio::runtime::Runtime::new().context("build transcription runtime")?;
-    let _ = RUNTIME.set(built);
-    RUNTIME
-        .get()
-        .context("transcription runtime missing after initialization")
-}
-
-fn block_on<F: Future>(future: F) -> Result<F::Output> {
-    Ok(runtime()?.block_on(future))
 }
 
 fn openrouter_transcribe(
@@ -292,20 +266,5 @@ mod tests {
         assert_eq!(cloud_timeout(5.0), Duration::from_secs(60));
         assert_eq!(cloud_timeout(100.0), Duration::from_secs(300));
         assert_eq!(cloud_timeout(600.0), Duration::from_secs(900));
-    }
-
-    #[test]
-    fn block_on_should_run_an_async_block_from_a_plain_thread() {
-        let value = block_on(async { 42 }).expect("owned runtime should build");
-        assert_eq!(value, 42);
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn block_on_should_run_an_async_block_inside_spawn_blocking() {
-        let value = tokio::task::spawn_blocking(|| block_on(async { 43 }))
-            .await
-            .expect("blocking task should join")
-            .expect("owned runtime should build");
-        assert_eq!(value, 43);
     }
 }

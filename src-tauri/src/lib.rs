@@ -7,10 +7,6 @@ use tauri::{AppHandle, Manager, PhysicalPosition};
 use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
 use windows::Win32::System::Threading::CreateMutexW;
 
-mod llm_cleanup; // kept on disk, not called in whisper-only test
-#[allow(unused_imports)]
-use llm_cleanup::clean_text_regex;
-
 mod audio;
 mod hotkey;
 
@@ -20,6 +16,9 @@ mod settings;
 use settings::DictationSettings;
 
 mod startup;
+
+mod llm;
+mod rig_support;
 
 mod whisper;
 
@@ -181,35 +180,6 @@ fn ensure_single_instance() -> bool {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Test mode: run the Qwen cleaner directly on sample2 transcripts and exit.
-    // Usage: transcribe --qwen-test "raw transcript..."
-    if std::env::args().any(|a| a == "--qwen-test") {
-        let inputs: Vec<String> = std::env::args()
-            .skip_while(|a| a != "--qwen-test")
-            .skip(1)
-            .collect();
-        let inputs = if inputs.is_empty() {
-            // Defaults matching sample2.wav transcripts from base.en / small.en / small
-            vec![
-                "How do you help me? How do you help me? How do you help me? How do you help me?"
-                    .to_string(),
-                "How do you sharpen these sharpens? How do you sharpen these sharpens?".to_string(),
-                "How do you sharpen? How do you sharpen?".to_string(),
-            ]
-        } else {
-            inputs
-        };
-        for raw in &inputs {
-            println!("=== input  : {raw:?}");
-            match llm_cleanup::clean_text_llm(raw) {
-                Ok(cleaned) => println!("   LLM   : {cleaned:?}"),
-                Err(e) => println!("   LLM err: {e:#}"),
-            }
-            println!();
-        }
-        std::process::exit(0);
-    }
-
     // Single-instance enforcement first (spec §7: one daemon only).
     if !ensure_single_instance() {
         eprintln!("OffRecord is already running — exiting.");
@@ -259,6 +229,9 @@ pub fn run() {
             commands::keys::get_api_key_status,
             commands::keys::set_api_key,
             commands::keys::test_whisper_key,
+            commands::llm::get_llm_key_status,
+            commands::llm::set_llm_key,
+            commands::llm::test_llm_cleanup,
             commands::status::get_health,
             commands::status::recalibrate_host,
             commands::status::get_last_error,

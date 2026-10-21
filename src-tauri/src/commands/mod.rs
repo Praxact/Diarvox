@@ -5,6 +5,7 @@
 pub mod dictation;
 pub mod history;
 pub mod keys;
+pub mod llm;
 pub mod models;
 pub mod settings;
 pub mod status;
