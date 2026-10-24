@@ -1,17 +1,24 @@
-use crate::whisper;
 use crate::AppState;
+use crate::{provider_keys, whisper};
 use std::sync::Arc;
-use tauri::{Emitter, State};
+use tauri::{AppHandle, Emitter, State};
 /// Returns whether a key is stored for the provider (never returns the key itself).
 #[tauri::command]
 pub(crate) fn get_api_key_status(provider: String) -> bool {
-    whisper::get_api_key(&provider).is_some()
+    provider_keys::has_provider_key(&provider)
 }
 
-/// Stores or deletes an API key in the OS keychain. Empty `key` deletes.
+/// Stores or deletes the shared provider key. Empty `key` deletes it for both
+/// transcription and cleanup.
 #[tauri::command]
-pub(crate) fn set_api_key(provider: String, key: String) -> Result<(), String> {
-    whisper::set_api_key(&provider, &key).map_err(|e| e.to_string())
+pub(crate) fn set_api_key(app: AppHandle, provider: String, key: String) -> Result<(), String> {
+    let has_key = !key.trim().is_empty();
+    provider_keys::set_provider_key(&provider, &key)?;
+    let _ = app.emit(
+        "provider-key:changed",
+        serde_json::json!({ "provider": provider, "hasKey": has_key }),
+    );
+    Ok(())
 }
 
 /// Probes the provider with a tiny silent WAV to validate the key. Emits `whisper:key-test-result`.
@@ -21,7 +28,7 @@ pub(crate) async fn test_whisper_key(
     state: State<'_, Arc<AppState>>,
     provider: String,
 ) -> Result<(), String> {
-    let key = whisper::get_api_key(&provider)
+    let key = provider_keys::get_provider_key(&provider)
         .ok_or_else(|| format!("No API key for {provider} — set it first"))?;
     let samples = vec![0.0f32; 8000];
     // Use the model the user actually selected in Settings (falls back to provider default if empty/invalid)

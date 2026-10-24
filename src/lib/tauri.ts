@@ -371,6 +371,21 @@ export async function setLlmKey(provider: LlmProviderOption, key: string): Promi
   await invoke('set_llm_key', { provider, key });
 }
 
+export interface ProviderKeyChangedEvent {
+  provider: string;
+  hasKey: boolean;
+}
+
+/** Shared provider key was saved or deleted. No-op unlisten in browser dev. */
+export async function listenProviderKeyChanged(
+  handler: (event: ProviderKeyChangedEvent) => void,
+): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  return listen<ProviderKeyChangedEvent>('provider-key:changed', (event) =>
+    handler(event.payload),
+  );
+}
+
 /** Runs cleanup on the fixed sample. Throws in plain browser dev. */
 export async function testLlmCleanup(config: LlmTestConfig): Promise<LlmTestResult> {
   if (!isTauri()) throw new Error('Cleanup tests run in the app, not the browser');

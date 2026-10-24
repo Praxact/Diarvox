@@ -3,7 +3,9 @@
 import { Mic } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
 import type { TestDictationResult } from '@/lib/tauri'
+import { TestCleanupAction } from './test-cleanup-action'
 
 function QuickActions({
   testing,
@@ -44,6 +46,8 @@ function QuickActions({
           Records the default mic for 3 seconds and transcribes. Nothing is pasted. Don&apos;t
           hold the hotkey during the test, both can&apos;t use the mic at once.
         </p>
+        <Separator />
+        <TestCleanupAction />
       </CardContent>
     </Card>
   )

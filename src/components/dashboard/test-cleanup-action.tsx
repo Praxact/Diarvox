@@ -5,28 +5,12 @@ import { CircleAlert, FlaskConical, Loader2 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { isTauri, testLlmCleanup, type LlmProviderOption, type LlmTestResult } from '@/lib/tauri'
-import { providerLabel } from './options'
+import { getSettings, isTauri, testLlmCleanup, type LlmTestResult } from '@/lib/tauri'
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
 
-export function TestSection({
-  provider,
-  model,
-  baseUrl,
-  prompt,
-  maxTokens,
-  temperature,
-}: {
-  provider: LlmProviderOption
-  model: string
-  baseUrl: string
-  prompt: string
-  maxTokens: number
-  temperature: number
-}) {
+export function TestCleanupAction() {
   const desktop = isTauri()
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<LlmTestResult | null>(null)
@@ -37,13 +21,14 @@ export function TestSection({
     setError(null)
     setResult(null)
     try {
+      const settings = await getSettings()
       const tested = await testLlmCleanup({
-        provider,
-        model,
-        baseUrl,
-        prompt,
-        maxTokens,
-        temperature,
+        provider: settings.llmProvider,
+        model: settings.llmModel,
+        baseUrl: settings.llmBaseUrl,
+        prompt: settings.llmPrompt,
+        maxTokens: settings.llmMaxTokens,
+        temperature: settings.llmTemperature,
       })
       setResult(tested)
     } catch (testError) {
@@ -54,14 +39,9 @@ export function TestSection({
   }
 
   return (
-    <div className="grid gap-2">
-      <Label htmlFor="llmTestCleanup" className="flex items-center gap-2">
-        <FlaskConical className="size-4 text-muted-foreground" />
-        Test cleanup
-      </Label>
+    <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Button
-          id="llmTestCleanup"
           type="button"
           variant="outline"
           size="sm"
@@ -76,18 +56,13 @@ export function TestSection({
           )}
           {busy ? 'Testing…' : 'Test cleanup'}
         </Button>
-        <span className="text-xs text-muted-foreground">
-          {desktop
-            ? `Uses the fixed sample with ${providerLabel(provider)} and the current prompt and generation settings. Save a new key first if you changed it.`
-            : 'Cleanup tests run in the desktop app.'}
-        </span>
       </div>
 
       {result && (
         <div
           role="status"
           aria-live="polite"
-          className="grid gap-2 rounded-lg border bg-muted/30 p-3"
+          className="flex flex-col gap-2 rounded-md border bg-muted/30 p-3"
         >
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="font-medium text-foreground">Cleaned sample</span>
@@ -109,6 +84,12 @@ export function TestSection({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
+
+      <p className="text-xs text-muted-foreground">
+        {desktop
+          ? 'Uses the fixed sample with the saved cleanup provider, prompt, and generation settings. Save any changes first.'
+          : 'Cleanup tests run in the desktop app.'}
+      </p>
     </div>
   )
 }

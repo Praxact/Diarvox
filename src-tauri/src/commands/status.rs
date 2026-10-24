@@ -64,7 +64,7 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
             // Local needs no key; the dashboard shows n/a for it.
             false
         } else {
-            whisper::get_api_key(&settings.whisper_provider).is_some()
+            crate::provider_keys::has_provider_key(&settings.whisper_provider)
         },
         cli_present: find_whisper_cli_path().exists(),
         hotkey: settings.hotkey.clone(),

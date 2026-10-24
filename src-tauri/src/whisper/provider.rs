@@ -7,11 +7,11 @@
 
 use anyhow::{Context, Result};
 
-use super::catalog::get_api_key;
 use super::cloud::cloud_transcribe;
 use super::process::probed_gpu_mode;
 use super::process::transcribe_via_cli;
 use super::WhisperSegment;
+use crate::provider_keys::get_provider_key;
 use crate::settings::GpuProbeMode;
 
 pub(crate) trait WhisperProvider: Send + Sync {
@@ -156,7 +156,8 @@ pub(crate) fn provider_for(
             gpu_mode: probed_gpu_mode(),
         })),
         "groq" => {
-            let key = get_api_key("groq").context("No API key for groq — set it in Settings")?;
+            let key =
+                get_provider_key("groq").context("No API key for groq — set it in Settings")?;
             Ok(Box::new(GroqProvider {
                 model: model_file.to_string(),
                 api_key: key,
@@ -164,14 +165,14 @@ pub(crate) fn provider_for(
         }
         "openai" => {
             let key =
-                get_api_key("openai").context("No API key for openai — set it in Settings")?;
+                get_provider_key("openai").context("No API key for openai — set it in Settings")?;
             Ok(Box::new(OpenAIProvider {
                 model: model_file.to_string(),
                 api_key: key,
             }))
         }
         "openrouter" => {
-            let key = get_api_key("openrouter")
+            let key = get_provider_key("openrouter")
                 .context("No API key for openrouter — set it in Settings")?;
             Ok(Box::new(OpenRouterProvider {
                 model: model_file.to_string(),

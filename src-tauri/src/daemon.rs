@@ -72,7 +72,7 @@ pub(crate) fn run_daemon(
             cli_path.display()
         );
     } else {
-        let key_present = whisper::get_api_key(&initial_provider).is_some();
+        let key_present = crate::provider_keys::has_provider_key(&initial_provider);
         println!(
             "whisper provider: {}  model: {}  key present: {}",
             initial_provider, initial_model, key_present

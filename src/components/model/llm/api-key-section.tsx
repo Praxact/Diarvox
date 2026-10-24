@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getLlmKeyStatus, isTauri, setLlmKey } from '@/lib/tauri'
 import type { LlmProviderOption } from '@/lib/tauri'
+import { isSharedKeyProvider } from '../shared/provider-keys'
 import { isLocalProvider, providerLabel, type LlmKeyStatus } from './options'
 
 const errorMessage = (error: unknown) =>
@@ -91,6 +92,7 @@ export function ApiKeySection({
   }
 
   const local = isLocalProvider(provider)
+  const shared = isSharedKeyProvider(provider)
 
   return (
     <div className="grid gap-2 rounded-lg border p-3">
@@ -112,7 +114,9 @@ export function ApiKeySection({
           }}
           placeholder={
             status === 'saved'
-              ? '•••••••• (saved, enter a new key to overwrite)'
+              ? shared
+                ? '•••••••• (saved for transcription and cleanup)'
+                : '•••••••• (saved, enter a new key to overwrite)'
               : 'Paste the provider API key'
           }
           autoComplete="off"
@@ -153,7 +157,9 @@ export function ApiKeySection({
       <p className="text-xs text-muted-foreground">
         {status === 'unavailable'
           ? 'Key storage is available in the desktop app. The browser preview cannot read or save API keys.'
-          : 'LLM keys are stored separately from STT keys in Windows Credential Manager. Never in settings.json or logs.'}
+          : shared
+            ? 'Shared with transcription when the same provider is selected. Stored in Windows Credential Manager; deleting it affects both. Never in settings.json or logs.'
+            : 'Stored in Windows Credential Manager. Never in settings.json or logs.'}
       </p>
     </div>
   )

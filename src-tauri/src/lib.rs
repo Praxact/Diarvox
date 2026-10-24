@@ -15,6 +15,8 @@ mod paste;
 mod settings;
 use settings::DictationSettings;
 
+mod provider_keys;
+
 mod startup;
 
 mod llm;

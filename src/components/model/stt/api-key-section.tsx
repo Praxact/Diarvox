@@ -6,12 +6,23 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
+import { listenProviderKeyChanged } from '@/lib/tauri'
+import { isSharedKeyProvider } from '../shared/provider-keys'
 import { WHISPER_PROVIDER_OPTIONS } from './options'
 
 export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) {
   const [apiKey, setApiKey] = useState('')
   const [apiKeyStatus, setApiKeyStatus] = useState<Record<string, boolean>>({})
   const [showKey, setShowKey] = useState(false)
+  const shared = isSharedKeyProvider(whisperProvider)
+
+  useTauriSubscription((isCancelled) =>
+    listenProviderKeyChanged(({ provider, hasKey }) => {
+      if (isCancelled()) return
+      setApiKeyStatus((previous) => ({ ...previous, [provider]: hasKey }))
+    }),
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -30,9 +41,10 @@ export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) 
   }, [whisperProvider])
 
   const handleApiKeySave = async () => {
+    const key = apiKey.trim()
     try {
-      await invoke('set_api_key', { provider: whisperProvider, key: apiKey })
-      setApiKeyStatus((prev) => ({ ...prev, [whisperProvider]: apiKey.length > 0 }))
+      await invoke('set_api_key', { provider: whisperProvider, key })
+      setApiKeyStatus((prev) => ({ ...prev, [whisperProvider]: key.length > 0 }))
       setApiKey('')
     } catch (e) {
       console.error('set_api_key failed', e)
@@ -53,7 +65,13 @@ export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) 
           type={showKey ? 'text' : 'password'}
           value={apiKey}
           onChange={(e) => setApiKey(e.target.value)}
-          placeholder={apiKeyStatus[whisperProvider] ? '•••••••• (saved, enter new to overwrite)' : 'sk-... / gsk_...'}
+          placeholder={
+            apiKeyStatus[whisperProvider]
+              ? shared
+                ? '•••••••• (saved for transcription and cleanup)'
+                : '•••••••• (saved, enter new to overwrite)'
+              : 'sk-... / gsk_...'
+          }
           className="flex-1 font-mono text-sm"
         />
         <Button type="button" variant="outline" size="sm" onClick={() => setShowKey((v) => !v)}>
@@ -77,7 +95,11 @@ export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) 
           Delete
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">Stored in the OS keychain (Windows Credential Manager). Never in settings.json.</p>
+      <p className="text-xs text-muted-foreground">
+        {shared
+          ? 'Shared with LLM cleanup when the same provider is selected. Stored in Windows Credential Manager; never in settings.json.'
+          : 'Stored in the OS keychain (Windows Credential Manager). Never in settings.json.'}
+      </p>
     </div>
   )
 }

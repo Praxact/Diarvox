@@ -165,25 +165,6 @@ pub(crate) fn is_allowed_model(file: &str) -> bool {
     ALLOWED_MODELS.contains(&file)
 }
 
-fn keyring_entry(provider: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new("com.localdictation.whisper", provider).map_err(|e| e.to_string())
-}
-
-pub(crate) fn get_api_key(provider: &str) -> Option<String> {
-    keyring_entry(provider).ok()?.get_password().ok()
-}
-
-pub(crate) fn set_api_key(provider: &str, key: &str) -> Result<(), String> {
-    let entry = keyring_entry(provider)?;
-    if key.is_empty() {
-        // Empty key = delete (UI "Delete" button uses this path)
-        let _ = entry.delete_password();
-        Ok(())
-    } else {
-        entry.set_password(key).map_err(|e| e.to_string())
-    }
-}
-
 /// Finds the given `file` under `models/` next to the exe or walking up to repo root.
 pub(crate) fn find_whisper_model_path_for_file(file: &str) -> std::path::PathBuf {
     let rel = format!("models/{file}");

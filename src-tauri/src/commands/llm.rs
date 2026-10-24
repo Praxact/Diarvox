@@ -1,6 +1,7 @@
 use crate::llm;
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
+use tauri::{AppHandle, Emitter};
 
 pub(crate) const TEST_SAMPLE: &str = "um so i think we should uh ship the new build tomorrow";
 
@@ -36,10 +37,17 @@ pub(crate) fn get_llm_key_status(provider: String) -> bool {
     llm::has_llm_api_key(&provider)
 }
 
-/// Stores or deletes an LLM API key in the OS keychain. Empty `key` deletes.
+/// Stores or deletes the shared provider key. Empty `key` deletes it for both
+/// transcription and cleanup.
 #[tauri::command]
-pub(crate) fn set_llm_key(provider: String, key: String) -> Result<(), String> {
-    llm::set_llm_api_key(&provider, &key)
+pub(crate) fn set_llm_key(app: AppHandle, provider: String, key: String) -> Result<(), String> {
+    let has_key = !key.trim().is_empty();
+    llm::set_llm_api_key(&provider, &key)?;
+    let _ = app.emit(
+        "provider-key:changed",
+        serde_json::json!({ "provider": provider, "hasKey": has_key }),
+    );
+    Ok(())
 }
 
 /// Runs cleanup on the fixed sample. The config is validated before keyring or

@@ -12,15 +12,21 @@ import {
 } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
 import { cn } from '@/lib/utils'
-import { isTauri, listLlmModels, type LlmModelOption, type LlmProviderOption } from '@/lib/tauri'
+import {
+  isTauri,
+  listenProviderKeyChanged,
+  listLlmModels,
+  type LlmModelOption,
+  type LlmProviderOption,
+} from '@/lib/tauri'
 import { ApiKeySection } from './api-key-section'
 import { EndpointSection } from './endpoint-section'
 import { GenerationSection } from './generation-section'
 import { ModelSection } from './model-section'
 import { PromptSection } from './prompt-section'
 import { ProviderSection } from './provider-section'
-import { TestSection } from './test-section'
 import {
   isAzureProvider,
   isLocalProvider,
@@ -78,6 +84,13 @@ export function LLM({
       setKeyStatus((previous) => ({ ...previous, [changedProvider]: status }))
     },
     [],
+  )
+
+  useTauriSubscription((isCancelled) =>
+    listenProviderKeyChanged(({ provider: changedProvider, hasKey }) => {
+      if (isCancelled()) return
+      handleKeyStatusChange(changedProvider, hasKey ? 'saved' : 'missing')
+    }),
   )
 
   useEffect(() => {
@@ -175,18 +188,20 @@ export function LLM({
           models={modelOptions}
           onModelChange={onModelChange}
         />
+        {!local && (
+          <ApiKeySection
+            key={provider}
+            provider={provider}
+            status={keyStatus[provider] ?? 'checking'}
+            onStatusChange={handleKeyStatusChange}
+          />
+        )}
         <PromptSection prompt={prompt} onPromptChange={onPromptChange} />
         <GenerationSection
           maxTokens={maxTokens}
           onMaxTokensChange={onMaxTokensChange}
           temperature={temperature}
           onTemperatureChange={onTemperatureChange}
-        />
-        <ApiKeySection
-          key={provider}
-          provider={provider}
-          status={keyStatus[provider] ?? 'checking'}
-          onStatusChange={handleKeyStatusChange}
         />
 
         {warnings.length > 0 && (
@@ -202,16 +217,6 @@ export function LLM({
             </AlertDescription>
           </Alert>
         )}
-
-        <TestSection
-          key={`${provider}:${model}:${baseUrl}:${prompt}:${maxTokens}:${temperature}`}
-          provider={provider}
-          model={model}
-          baseUrl={baseUrl}
-          prompt={prompt}
-          maxTokens={maxTokens}
-          temperature={temperature}
-        />
 
         <Alert role="note">
           {local ? <ShieldCheck /> : <TriangleAlert />}
