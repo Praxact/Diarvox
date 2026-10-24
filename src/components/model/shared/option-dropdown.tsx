@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ScrollArea } from '@/components/ui/scroll-area'
 
 export type OptionItem = {
   value: string
@@ -24,14 +25,34 @@ export function OptionDropdown({
   menuLabel,
   value,
   options,
+  scrollable = false,
   onChange,
 }: {
   id: string
   menuLabel: string
   value: string
   options: OptionItem[]
+  scrollable?: boolean
   onChange: (value: string) => void
 }) {
+  const optionsList = (
+    <DropdownMenuRadioGroup
+      value={value}
+      onValueChange={(v) => {
+        if (v) onChange(v)
+      }}
+    >
+      {options.map((opt) => (
+        <DropdownMenuRadioItem key={opt.value} value={opt.value} className="gap-2">
+          <div className="flex flex-col items-start">
+            <span className="font-medium">{opt.label}</span>
+            <span className="text-xs text-muted-foreground">{opt.hint}</span>
+          </div>
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  )
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -50,21 +71,13 @@ export function OptionDropdown({
           <DropdownMenuLabel>{menuLabel}</DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuRadioGroup
-          value={value}
-          onValueChange={(v) => {
-            if (v) onChange(v)
-          }}
-        >
-          {options.map((opt) => (
-            <DropdownMenuRadioItem key={opt.value} value={opt.value} className="gap-2">
-              <div className="flex flex-col items-start">
-                <span className="font-medium">{opt.label}</span>
-                <span className="text-xs text-muted-foreground">{opt.hint}</span>
-              </div>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
+        {scrollable ? (
+          <ScrollArea viewportClassName="max-h-[calc(var(--available-height)_-_3.5rem)]">
+            {optionsList}
+          </ScrollArea>
+        ) : (
+          optionsList
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

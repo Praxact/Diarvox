@@ -5,12 +5,12 @@
 
 use keyring::Entry;
 
+use super::providers::is_supported_provider;
+
 pub(crate) const KEYRING_SERVICE: &str = "com.localdictation.llm";
 
-const ALLOWED_PROVIDERS: &[&str] = &["local", "openai", "openrouter"];
-
 pub(crate) fn allowed_provider(provider: &str) -> bool {
-    ALLOWED_PROVIDERS.contains(&provider)
+    is_supported_provider(provider)
 }
 
 fn keyring_entry(provider: &str) -> Result<Entry, String> {
@@ -51,8 +51,10 @@ mod tests {
     fn allowed_provider_should_accept_only_the_supported_providers() {
         assert!(allowed_provider("local"));
         assert!(allowed_provider("openai"));
-        assert!(allowed_provider("openrouter"));
-        assert!(!allowed_provider("groq"));
+        assert!(allowed_provider("groq"));
+        assert!(allowed_provider("mira"));
+        assert!(allowed_provider("gcp.gemini"));
+        assert!(!allowed_provider("bedrock"));
         assert!(!allowed_provider(""));
     }
 }

@@ -30,7 +30,8 @@ export function ProviderSection({
         menuLabel="Cleanup provider"
         value={provider}
         options={LLM_PROVIDER_OPTIONS}
-        onChange={(value) => onProviderChange?.(value as LlmProviderOption)}
+        scrollable
+        onChange={(value) => onProviderChange?.(value)}
       />
       <p className="text-xs text-muted-foreground">
         {current?.hint ?? 'Choose where transcript cleanup runs.'}

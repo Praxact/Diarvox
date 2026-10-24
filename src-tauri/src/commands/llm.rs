@@ -24,6 +24,12 @@ pub struct LlmTestResult {
     pub model: String,
 }
 
+/// Returns the active text models Rig's catalog lists for a provider.
+#[tauri::command]
+pub(crate) fn list_llm_models(provider: String) -> Result<Vec<llm::LlmModelOption>, String> {
+    llm::models_for(&provider)
+}
+
 /// Returns whether a key is stored for the LLM provider (never returns the key).
 #[tauri::command]
 pub(crate) fn get_llm_key_status(provider: String) -> bool {
@@ -113,14 +119,28 @@ mod tests {
     }
 
     #[test]
+    fn list_llm_models_should_reject_an_unknown_provider() {
+        let error = list_llm_models("bedrock".into()).unwrap_err();
+
+        assert!(error.contains("Unknown LLM provider"), "got: {error}");
+    }
+
+    #[test]
+    fn list_llm_models_should_return_catalog_rows_for_a_supported_provider() {
+        let models = list_llm_models("openai".into()).expect("openai is supported");
+
+        assert!(!models.is_empty());
+    }
+
+    #[test]
     fn get_llm_key_status_should_be_false_for_an_unknown_provider() {
-        assert!(!get_llm_key_status("groq".into()));
+        assert!(!get_llm_key_status("bedrock".into()));
     }
 
     #[tokio::test]
     async fn test_llm_cleanup_should_reject_an_unknown_provider_before_keyring_access() {
         let error = test_llm_cleanup(LlmTestConfig {
-            provider: "groq".into(),
+            provider: "bedrock".into(),
             model: "model".into(),
             base_url: "http://localhost:11434/v1".into(),
             prompt: "Clean it.".into(),
@@ -131,5 +151,21 @@ mod tests {
         .unwrap_err();
 
         assert!(error.contains("Unknown LLM provider"), "got: {error}");
+    }
+
+    #[tokio::test]
+    async fn test_llm_cleanup_should_reject_an_azure_endpoint_before_keyring_access() {
+        let error = test_llm_cleanup(LlmTestConfig {
+            provider: "azure".into(),
+            model: "deployment".into(),
+            base_url: String::new(),
+            prompt: "Clean it.".into(),
+            max_tokens: 512,
+            temperature: 0.0,
+        })
+        .await
+        .unwrap_err();
+
+        assert!(error.contains("Azure endpoint"), "got: {error}");
     }
 }

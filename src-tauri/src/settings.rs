@@ -120,13 +120,13 @@ pub struct DictationSettings {
     /// Enable the post-transcription LLM cleanup stage.
     #[serde(default)]
     pub llm_cleanup_enabled: bool,
-    /// LLM provider: "local" | "openai" | "openrouter"
+    /// LLM provider: "local" or a supported cloud vendor.
     #[serde(default = "default_llm_provider")]
     pub llm_provider: String,
     /// Provider model identifier. Empty until the user chooses one.
     #[serde(default = "default_llm_model")]
     pub llm_model: String,
-    /// OpenAI-compatible base URL used by the local provider.
+    /// Endpoint for the local provider or the Azure OpenAI resource.
     #[serde(default = "default_llm_base_url")]
     pub llm_base_url: String,
     /// System prompt for cleanup. Runtime validation fails closed when empty.

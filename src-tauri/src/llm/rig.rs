@@ -3,13 +3,14 @@
 
 use std::time::Duration;
 
-use anyhow::{bail, Result};
+use anyhow::{anyhow, bail, Result};
+use rig_core::catalog::{Catalog, Sampling};
 use rig_core::completion::{AssistantContent, CompletionRequest, CompletionResponse, FinishReason};
 use rig_core::providers::openai::{self, wire::Auth};
-use rig_core::providers::openrouter;
+use rig_core::providers::registry::ConnectOptions;
 
 use super::prompt::build_request;
-use super::LlmProvider;
+use super::{model_spec, LlmProvider};
 use crate::rig_support::{block_on, provider_error};
 
 const CLOUD_TIMEOUT: Duration = Duration::from_secs(20);
@@ -95,6 +96,7 @@ impl LocalProvider {
 pub(crate) struct CloudProvider {
     provider: LlmProvider,
     model: String,
+    base_url: String,
     api_key: String,
     prompt: String,
     max_tokens: u64,
@@ -106,6 +108,7 @@ impl CloudProvider {
     pub(crate) fn new(
         provider: LlmProvider,
         model: String,
+        base_url: String,
         api_key: String,
         prompt: String,
         max_tokens: u64,
@@ -114,6 +117,7 @@ impl CloudProvider {
         Self {
             provider,
             model,
+            base_url,
             api_key,
             prompt,
             max_tokens,
@@ -132,13 +136,31 @@ impl CloudProvider {
     }
 
     fn clean_request(&self, request: CompletionRequest) -> Result<String> {
-        let client = match self.provider {
-            LlmProvider::OpenAI => openai::OpenAI::new(self.api_key.as_str()),
-            LlmProvider::OpenRouter => openrouter::new(self.api_key.as_str()),
-            LlmProvider::Local => bail!("local provider cannot use CloudProvider"),
-        };
-        let model = client.chat(self.model.as_str());
         let provider = self.provider.as_str();
+        let spec = model_spec(provider, &self.model)
+            .map_err(|error| anyhow!("{provider} model setup failed: {error}"))?;
+        let options = ConnectOptions::new().api_key(self.api_key.clone());
+        let options = if self.base_url.is_empty() {
+            options
+        } else {
+            options.base_url(self.base_url.clone())
+        };
+        let model = Catalog::builtin()
+            .connect_with(&spec, options)
+            .map_err(|error| anyhow!("{provider} connection failed: {error}"))?;
+
+        let mut request = request;
+        if let Some(spec) = model.spec() {
+            // Cleanup does not need sampling, so omit it for models that reject
+            // it rather than failing the whole lookup.
+            if matches!(
+                spec.sampling,
+                Some(Sampling::Never | Sampling::ReasoningOff)
+            ) {
+                request.temperature = None;
+            }
+        }
+
         let timeout = self.timeout;
         let result =
             block_on(async move { tokio::time::timeout(timeout, model.call(request)).await })?;

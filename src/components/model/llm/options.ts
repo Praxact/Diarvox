@@ -5,31 +5,55 @@ import {
   LLM_MAX_TOKENS_MAX,
   LLM_MAX_TOKENS_MIN,
   LLM_PROMPT_MAX_CHARS,
+  LLM_PROVIDER_IDS,
   LLM_TEMPERATURE_MAX,
   LLM_TEMPERATURE_MIN,
-  type LlmProviderOption,
+  type LlmProviderId,
 } from '@/lib/tauri'
 
 export type LlmKeyStatus = 'checking' | 'saved' | 'missing' | 'unavailable'
 
 export const DEFAULT_LLM_BASE_URL = 'http://localhost:11434/v1'
 
-export const LLM_PROVIDER_OPTIONS: {
-  value: LlmProviderOption
-  label: string
-  hint: string
-}[] = [
-  {
-    value: 'local',
+const PROVIDER_META: Record<LlmProviderId, { label: string; hint: string }> = {
+  local: {
     label: 'Self-hosted',
     hint: 'OpenAI-compatible endpoint such as Ollama, LM Studio, or OpenCode',
   },
-  { value: 'openai', label: 'OpenAI', hint: 'Cloud, requires an OpenAI API key' },
-  { value: 'openrouter', label: 'OpenRouter', hint: 'Cloud, requires an OpenRouter API key' },
-]
+  openai: { label: 'OpenAI', hint: 'Cloud, requires an OpenAI API key' },
+  azure: { label: 'Azure OpenAI', hint: 'Cloud, requires a resource endpoint and API key' },
+  anthropic: { label: 'Anthropic', hint: 'Cloud, requires an Anthropic API key' },
+  'gcp.gemini': { label: 'Google Gemini', hint: 'Cloud, requires a Google AI API key' },
+  xai: { label: 'xAI', hint: 'Cloud, requires an xAI API key' },
+  deepseek: { label: 'DeepSeek', hint: 'Cloud, requires a DeepSeek API key' },
+  mistral: { label: 'Mistral', hint: 'Cloud, requires a Mistral API key' },
+  groq: { label: 'Groq', hint: 'Cloud, requires a Groq API key' },
+  cohere: { label: 'Cohere', hint: 'Cloud, requires a Cohere API key' },
+  perplexity: { label: 'Perplexity', hint: 'Cloud, requires a Perplexity API key' },
+  together: { label: 'Together AI', hint: 'Cloud, requires a Together API key' },
+  openrouter: { label: 'OpenRouter', hint: 'Cloud, requires an OpenRouter API key' },
+  huggingface: { label: 'Hugging Face', hint: 'Cloud, requires a Hugging Face token' },
+  hyperbolic: { label: 'Hyperbolic', hint: 'Cloud, requires a Hyperbolic API key' },
+  mira: { label: 'Mira', hint: 'Cloud, requires a Mira API key' },
+  venice: { label: 'Venice AI', hint: 'Cloud, requires a Venice API key' },
+  doubleword: { label: 'Doubleword', hint: 'Cloud, requires a Doubleword API key' },
+  zai: { label: 'Z.ai', hint: 'Cloud, requires a Z.ai API key' },
+  minimax: { label: 'MiniMax', hint: 'Cloud, requires a MiniMax API key' },
+  moonshot: { label: 'Moonshot AI', hint: 'Cloud, requires a Moonshot API key' },
+  xiaomimimo: { label: 'Xiaomi MiMo', hint: 'Cloud, requires a Xiaomi MiMo API key' },
+}
+
+export const LLM_PROVIDER_OPTIONS = LLM_PROVIDER_IDS.map((value) => ({
+  value,
+  ...PROVIDER_META[value],
+}))
 
 export function isLocalProvider(provider: string): boolean {
   return provider === 'local'
+}
+
+export function isAzureProvider(provider: string): boolean {
+  return provider === 'azure'
 }
 
 export function providerLabel(provider: string): string {
@@ -86,5 +110,30 @@ export function validateLocalBaseUrl(value: string): string | null {
   if (url.protocol === 'http:' && !loopback) {
     return 'Use https:// for a remote endpoint.'
   }
+  return null
+}
+
+export function validateAzureBaseUrl(value: string): string | null {
+  const raw = value.trim()
+  if (!raw) return 'Add the Azure resource endpoint.'
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    return 'Enter a valid Azure resource endpoint.'
+  }
+  if (url.protocol !== 'https:') return 'Use an https:// Azure resource endpoint.'
+  if (url.username || url.password) return 'Remove credentials from the endpoint.'
+  if (url.search) return 'Remove the query string from the endpoint.'
+  if (url.hash) return 'Remove the fragment from the endpoint.'
+  if (url.pathname.replace(/\/+$/, '')) {
+    return 'Use the resource endpoint without a path.'
+  }
+  return null
+}
+
+export function validateProviderBaseUrl(provider: string, value: string): string | null {
+  if (isLocalProvider(provider)) return validateLocalBaseUrl(value)
+  if (isAzureProvider(provider)) return validateAzureBaseUrl(value)
   return null
 }

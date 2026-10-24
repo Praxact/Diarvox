@@ -3,18 +3,27 @@
 import { Cpu } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import type { LlmProviderOption } from '@/lib/tauri'
-import { providerLabel } from './options'
+import type { LlmModelOption, LlmProviderOption } from '@/lib/tauri'
+import { isAzureProvider, providerLabel } from './options'
 
 export function ModelSection({
   provider,
   model,
+  models = [],
   onModelChange,
 }: {
   provider: LlmProviderOption
   model: string
+  models?: LlmModelOption[]
   onModelChange?: (model: string) => void
 }) {
+  const azure = isAzureProvider(provider)
+  const hint = azure
+    ? 'Enter the Azure deployment name you configured. Catalog suggestions are model names.'
+    : models.length > 0
+      ? `Search ${models.length} catalog models or enter any ID ${providerLabel(provider)} accepts.`
+      : `Exact model ID for ${providerLabel(provider)}. Any ID the provider accepts works.`
+
   return (
     <div className="grid gap-2">
       <Label htmlFor="llmModel" className="flex items-center gap-2">
@@ -29,11 +38,19 @@ export function ModelSection({
         placeholder="model-id"
         autoComplete="off"
         spellCheck={false}
+        list="llmModel-options"
         aria-describedby="llmModel-hint"
         className="font-mono text-sm"
       />
+      <datalist id="llmModel-options">
+        {models.map((option) => (
+          <option key={option.id} value={option.id}>
+            {option.label}
+          </option>
+        ))}
+      </datalist>
       <p id="llmModel-hint" className="text-xs text-muted-foreground">
-        Exact model ID for {providerLabel(provider)}. Any ID the provider accepts works.
+        {hint}
       </p>
     </div>
   )

@@ -12,7 +12,41 @@ import { FEATURES } from '@/config/features';
 /** UI-side settings shape (frontend types — mirrors Rust serde camelCase). */
 export type DtypeOption = 'f32' | 'f16' | 'bf16';
 export type WhisperProviderOption = 'local' | 'groq' | 'openai' | 'openrouter';
-export type LlmProviderOption = 'local' | 'openai' | 'openrouter';
+
+/** Keep in sync with `CLOUD_PROVIDERS` and `LOCAL_PROVIDER` in
+ *  `src-tauri/src/llm/providers.rs`. */
+export const LLM_PROVIDER_IDS = [
+  'local',
+  'openai',
+  'azure',
+  'anthropic',
+  'gcp.gemini',
+  'xai',
+  'deepseek',
+  'mistral',
+  'groq',
+  'cohere',
+  'perplexity',
+  'together',
+  'openrouter',
+  'huggingface',
+  'hyperbolic',
+  'mira',
+  'venice',
+  'doubleword',
+  'zai',
+  'minimax',
+  'moonshot',
+  'xiaomimimo',
+] as const;
+
+export type LlmProviderId = (typeof LLM_PROVIDER_IDS)[number];
+export type LlmProviderOption = string;
+
+export function isLlmProviderId(value: string): value is LlmProviderId {
+  return (LLM_PROVIDER_IDS as readonly string[]).includes(value);
+}
+
 export type HotkeyModeOption = 'hold' | 'toggle';
 export type ComputeOption = 'auto' | 'cpu' | 'gpu';
 
@@ -59,9 +93,9 @@ export interface DictationSettings {
   restoreClipboard: boolean;
   maxTokens: number;
   llmCleanupEnabled: boolean; // optional post-transcription cleanup
-  llmProvider: LlmProviderOption; // local OpenAI-compatible, OpenAI, or OpenRouter
+  llmProvider: LlmProviderOption; // local or a supported cloud vendor
   llmModel: string; // provider model id; empty until chosen
-  llmBaseUrl: string; // OpenAI-compatible base URL for the local provider
+  llmBaseUrl: string; // endpoint for the local provider or Azure OpenAI
   llmPrompt: string; // system prompt for cleanup
   llmMaxTokens: number; // output token cap for cleanup
   llmTemperature: number; // cleanup sampling temperature
@@ -177,7 +211,7 @@ export async function getSettings(): Promise<DictationSettingsPayload> {
       out = { ...out, speakerLabels: false };
     if (typeof (out as unknown as { llmCleanupEnabled: unknown }).llmCleanupEnabled !== 'boolean')
       out = { ...out, llmCleanupEnabled: false };
-    if (out.llmProvider !== 'local' && out.llmProvider !== 'openai' && out.llmProvider !== 'openrouter')
+    if (typeof out.llmProvider !== 'string' || !isLlmProviderId(out.llmProvider))
       out = { ...out, llmProvider: 'local' };
     if (typeof out.llmModel !== 'string') out = { ...out, llmModel: '' };
     if (typeof out.llmBaseUrl !== 'string' || !out.llmBaseUrl.trim())
@@ -293,6 +327,13 @@ export interface TestDictationResult {
   latency_ms: number;
 }
 
+export interface LlmModelOption {
+  id: string;
+  label: string;
+  contextWindow: number | null;
+  maxOutputTokens: number | null;
+}
+
 export interface LlmTestConfig {
   provider: LlmProviderOption;
   model: string;
@@ -311,6 +352,12 @@ export interface LlmTestResult {
 
 const LLM_BROWSER_ERROR =
   'LLM cleanup settings are available in the desktop app, not the browser';
+
+/** Active text models Rig's catalog lists for a provider; empty in browser dev. */
+export async function listLlmModels(provider: LlmProviderOption): Promise<LlmModelOption[]> {
+  if (!isTauri()) return [];
+  return invoke<LlmModelOption[]>('list_llm_models', { provider });
+}
 
 /** Whether an LLM key is stored (never returns the key itself). Throws in browser dev. */
 export async function getLlmKeyStatus(provider: LlmProviderOption): Promise<boolean> {

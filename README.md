@@ -70,7 +70,7 @@ Models (`models/`, gitignored) download on demand inside the app; only `ggml-bas
 | Shell | Tauri v2 (Rust), NSIS installer |
 | Speech | whisper.cpp CLI (local), OpenAI-compatible audio APIs (cloud) |
 | Diarization | Nemotron-3 via NeMo-Speech.cpp sidecar (local, opt-in) |
-| Local LLM | SmolLM-135M via candle (transcript cleanup) |
+| Post-processing | Rig-backed cloud LLM or self-hosted OpenAI-compatible endpoint (optional transcript cleanup) |
 | Frontend | React 19, Vite, Tailwind, shadcn/ui |
 | Audio | cpal capture, symphonia decode, rubato resample |
 

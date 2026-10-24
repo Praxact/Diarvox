@@ -229,6 +229,7 @@ pub fn run() {
             commands::keys::get_api_key_status,
             commands::keys::set_api_key,
             commands::keys::test_whisper_key,
+            commands::llm::list_llm_models,
             commands::llm::get_llm_key_status,
             commands::llm::set_llm_key,
             commands::llm::test_llm_cleanup,

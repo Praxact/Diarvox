@@ -6,6 +6,7 @@
 
 mod keys;
 mod prompt;
+mod providers;
 mod rig;
 
 use anyhow::{anyhow, bail, Result};
@@ -13,36 +14,34 @@ use anyhow::{anyhow, bail, Result};
 use crate::settings::DictationSettings;
 
 pub(crate) use keys::{get_llm_api_key, has_llm_api_key, set_llm_api_key};
+pub(crate) use providers::{model_spec, models_for, LlmModelOption};
 
+use providers::{canonical_provider, AZURE_PROVIDER, LOCAL_PROVIDER};
 use rig::CleanupProvider;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum LlmProvider {
-    Local,
-    OpenAI,
-    OpenRouter,
+pub(crate) struct LlmProvider {
+    id: &'static str,
 }
 
 impl LlmProvider {
     pub(crate) fn parse(value: &str) -> Result<Self> {
-        match value.trim() {
-            "local" => Ok(Self::Local),
-            "openai" => Ok(Self::OpenAI),
-            "openrouter" => Ok(Self::OpenRouter),
-            _ => bail!("Unknown LLM provider: {value}"),
-        }
+        let value = value.trim();
+        canonical_provider(value)
+            .map(|id| Self { id })
+            .ok_or_else(|| anyhow!("Unknown LLM provider: {value}"))
     }
 
     pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Self::Local => "local",
-            Self::OpenAI => "openai",
-            Self::OpenRouter => "openrouter",
-        }
+        self.id
     }
 
     fn is_local(self) -> bool {
-        matches!(self, Self::Local)
+        self.id == LOCAL_PROVIDER
+    }
+
+    fn is_azure(self) -> bool {
+        self.id == AZURE_PROVIDER
     }
 }
 
@@ -86,6 +85,8 @@ pub(crate) fn config_from_parts(
     let model = validate_model(model)?;
     let base_url = if provider.is_local() {
         validate_local_base_url(base_url)?
+    } else if provider.is_azure() {
+        validate_azure_base_url(base_url)?
     } else {
         String::new()
     };
@@ -103,29 +104,28 @@ pub(crate) fn config_from_parts(
 }
 
 pub(crate) fn provider_for(config: &LlmCleanupConfig) -> Result<CleanupProvider> {
-    match config.provider {
-        LlmProvider::Local => Ok(CleanupProvider::Local(rig::LocalProvider::new(
+    if config.provider.is_local() {
+        return Ok(CleanupProvider::Local(rig::LocalProvider::new(
             config.base_url.clone(),
             config.model.clone(),
-            get_llm_api_key("local"),
+            get_llm_api_key(LOCAL_PROVIDER),
             config.prompt.clone(),
             config.max_tokens,
             config.temperature,
-        ))),
-        LlmProvider::OpenAI | LlmProvider::OpenRouter => {
-            let provider = config.provider.as_str();
-            let key =
-                get_llm_api_key(provider).ok_or_else(|| anyhow!("No API key for {provider}"))?;
-            Ok(CleanupProvider::Cloud(rig::CloudProvider::new(
-                config.provider,
-                config.model.clone(),
-                key,
-                config.prompt.clone(),
-                config.max_tokens,
-                config.temperature,
-            )))
-        }
+        )));
     }
+
+    let provider = config.provider.as_str();
+    let key = get_llm_api_key(provider).ok_or_else(|| anyhow!("No API key for {provider}"))?;
+    Ok(CleanupProvider::Cloud(rig::CloudProvider::new(
+        config.provider,
+        config.model.clone(),
+        config.base_url.clone(),
+        key,
+        config.prompt.clone(),
+        config.max_tokens,
+        config.temperature,
+    )))
 }
 
 pub(crate) fn clean_text(raw: &str, config: &LlmCleanupConfig) -> Result<String> {
@@ -286,6 +286,35 @@ fn validate_local_base_url(raw: &str) -> Result<String> {
     Ok(url.to_string().trim_end_matches('/').to_string())
 }
 
+fn validate_azure_base_url(raw: &str) -> Result<String> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        bail!("Azure endpoint is required");
+    }
+    let mut url =
+        reqwest::Url::parse(raw).map_err(|_| anyhow!("Azure endpoint is not a valid URL"))?;
+    if url.scheme() != "https" {
+        bail!("Azure endpoint must use https");
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        bail!("Azure endpoint must not include credentials");
+    }
+    if url.query().is_some() {
+        bail!("Azure endpoint must not include a query string");
+    }
+    if url.fragment().is_some() {
+        bail!("Azure endpoint must not include a fragment");
+    }
+    if url.host_str().is_none() {
+        bail!("Azure endpoint must include a host");
+    }
+    if !url.path().trim_end_matches('/').is_empty() {
+        bail!("Azure endpoint must be the resource endpoint without a path");
+    }
+    url.set_path("");
+    Ok(url.to_string().trim_end_matches('/').to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -301,19 +330,20 @@ mod tests {
 
     #[test]
     fn provider_parse_should_accept_only_the_supported_values() {
-        assert_eq!(LlmProvider::parse("local").unwrap(), LlmProvider::Local);
-        assert_eq!(LlmProvider::parse("openai").unwrap(), LlmProvider::OpenAI);
+        assert_eq!(LlmProvider::parse("local").unwrap().as_str(), "local");
+        assert_eq!(LlmProvider::parse("openai").unwrap().as_str(), "openai");
+        assert_eq!(LlmProvider::parse("groq").unwrap().as_str(), "groq");
         assert_eq!(
-            LlmProvider::parse("openrouter").unwrap(),
-            LlmProvider::OpenRouter
+            LlmProvider::parse("gcp.gemini").unwrap().as_str(),
+            "gcp.gemini"
         );
-        assert!(LlmProvider::parse("groq").is_err());
+        assert!(LlmProvider::parse("bedrock").is_err());
     }
 
     #[test]
     fn config_from_parts_should_reject_an_unknown_provider() {
-        let error =
-            config_from_parts_for_test("groq", "model", "http://localhost:11434/v1").unwrap_err();
+        let error = config_from_parts_for_test("bedrock", "model", "http://localhost:11434/v1")
+            .unwrap_err();
         assert!(error.to_string().contains("Unknown LLM provider"));
     }
 
@@ -371,10 +401,62 @@ mod tests {
     }
 
     #[test]
-    fn config_from_parts_should_ignore_the_base_url_for_cloud_providers() {
+    fn config_from_parts_should_ignore_the_base_url_for_non_azure_cloud_providers() {
         let config =
             config_from_parts_for_test("openai", "gpt-4o-mini", "http://evil.example/v1").unwrap();
         assert_eq!(config.base_url, "");
+    }
+
+    #[test]
+    fn config_from_parts_should_accept_every_supported_provider() {
+        for provider in providers::provider_ids() {
+            let base_url = match provider {
+                LOCAL_PROVIDER => "http://localhost:11434/v1",
+                AZURE_PROVIDER => "https://example.openai.azure.com",
+                _ => "",
+            };
+            let config = config_from_parts_for_test(provider, "model", base_url)
+                .unwrap_or_else(|error| panic!("{provider}: {error}"));
+
+            assert_eq!(config.provider.as_str(), provider);
+        }
+    }
+
+    #[test]
+    fn config_from_parts_should_require_an_azure_endpoint() {
+        let error = config_from_parts_for_test("azure", "deployment", "").unwrap_err();
+
+        assert!(error.to_string().contains("Azure endpoint is required"));
+    }
+
+    #[test]
+    fn config_from_parts_should_require_https_for_azure() {
+        let error =
+            config_from_parts_for_test("azure", "deployment", "http://example.openai.azure.com")
+                .unwrap_err();
+
+        assert!(error.to_string().contains("https"));
+    }
+
+    #[test]
+    fn config_from_parts_should_reject_an_azure_path() {
+        let error = config_from_parts_for_test(
+            "azure",
+            "deployment",
+            "https://example.openai.azure.com/openai/deployments",
+        )
+        .unwrap_err();
+
+        assert!(error.to_string().contains("without a path"));
+    }
+
+    #[test]
+    fn config_from_parts_should_normalize_an_azure_endpoint() {
+        let config =
+            config_from_parts_for_test("azure", "deployment", "https://example.openai.azure.com/")
+                .unwrap();
+
+        assert_eq!(config.base_url, "https://example.openai.azure.com");
     }
 
     #[test]

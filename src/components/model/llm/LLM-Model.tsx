@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
@@ -13,7 +13,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
-import type { LlmProviderOption } from '@/lib/tauri'
+import { isTauri, listLlmModels, type LlmModelOption, type LlmProviderOption } from '@/lib/tauri'
 import { ApiKeySection } from './api-key-section'
 import { EndpointSection } from './endpoint-section'
 import { GenerationSection } from './generation-section'
@@ -22,21 +22,16 @@ import { PromptSection } from './prompt-section'
 import { ProviderSection } from './provider-section'
 import { TestSection } from './test-section'
 import {
+  isAzureProvider,
   isLocalProvider,
   providerLabel,
   validateLlmMaxTokens,
   validateLlmPrompt,
   validateLlmTemperature,
-  validateLocalBaseUrl,
   validateModelId,
+  validateProviderBaseUrl,
   type LlmKeyStatus,
 } from './options'
-
-const INITIAL_KEY_STATUS: Record<LlmProviderOption, LlmKeyStatus> = {
-  local: 'checking',
-  openai: 'checking',
-  openrouter: 'checking',
-}
 
 export function LLM({
   enabled,
@@ -73,8 +68,11 @@ export function LLM({
   sttProvider: string
   className?: string
 }) {
-  const [keyStatus, setKeyStatus] =
-    useState<Record<LlmProviderOption, LlmKeyStatus>>(INITIAL_KEY_STATUS)
+  const [keyStatus, setKeyStatus] = useState<Record<string, LlmKeyStatus>>({})
+  const [modelCatalog, setModelCatalog] = useState<{
+    provider: LlmProviderOption
+    models: LlmModelOption[]
+  }>({ provider: '', models: [] })
   const handleKeyStatusChange = useCallback(
     (changedProvider: LlmProviderOption, status: LlmKeyStatus) => {
       setKeyStatus((previous) => ({ ...previous, [changedProvider]: status }))
@@ -82,7 +80,25 @@ export function LLM({
     [],
   )
 
+  useEffect(() => {
+    if (!isTauri()) return
+
+    let cancelled = false
+    void listLlmModels(provider)
+      .then((models) => {
+        if (!cancelled) setModelCatalog({ provider, models })
+      })
+      .catch(() => {
+        if (!cancelled) setModelCatalog({ provider, models: [] })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [provider])
+
+  const modelOptions = modelCatalog.provider === provider ? modelCatalog.models : []
   const local = isLocalProvider(provider)
+  const endpoint = local || isAzureProvider(provider)
   const warnings: string[] = []
   if (enabled) {
     const modelError = validateModelId(model)
@@ -93,10 +109,11 @@ export function LLM({
     if (maxTokensError) warnings.push(maxTokensError)
     const temperatureError = validateLlmTemperature(temperature)
     if (temperatureError) warnings.push(temperatureError)
-    if (local) {
-      const urlError = validateLocalBaseUrl(baseUrl)
+    if (endpoint) {
+      const urlError = validateProviderBaseUrl(provider, baseUrl)
       if (urlError) warnings.push(urlError)
-    } else if (keyStatus[provider] === 'missing') {
+    }
+    if (!local && keyStatus[provider] === 'missing') {
       warnings.push(`Add an API key for ${providerLabel(provider)}.`)
     }
   }
@@ -145,10 +162,19 @@ export function LLM({
         </div>
 
         <ProviderSection provider={provider} onProviderChange={onProviderChange} />
-        {local && (
-          <EndpointSection baseUrl={baseUrl} onBaseUrlChange={onBaseUrlChange} />
+        {endpoint && (
+          <EndpointSection
+            provider={provider}
+            baseUrl={baseUrl}
+            onBaseUrlChange={onBaseUrlChange}
+          />
         )}
-        <ModelSection provider={provider} model={model} onModelChange={onModelChange} />
+        <ModelSection
+          provider={provider}
+          model={model}
+          models={modelOptions}
+          onModelChange={onModelChange}
+        />
         <PromptSection prompt={prompt} onPromptChange={onPromptChange} />
         <GenerationSection
           maxTokens={maxTokens}
@@ -159,7 +185,7 @@ export function LLM({
         <ApiKeySection
           key={provider}
           provider={provider}
-          status={keyStatus[provider]}
+          status={keyStatus[provider] ?? 'checking'}
           onStatusChange={handleKeyStatusChange}
         />
 
