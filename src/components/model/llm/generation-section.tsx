@@ -1,6 +1,7 @@
 'use client'
 
 import { ChevronDown, ChevronUp, Gauge, Thermometer } from 'lucide-react'
+import { InfoTip } from '@/components/model/shared/info-tip'
 import {
   InputGroup,
   InputGroupAddon,
@@ -37,6 +38,8 @@ export function GenerationSection({
 }) {
   const maxTokensError = validateLlmMaxTokens(maxTokens)
   const temperatureError = validateLlmTemperature(temperature)
+  const maxTokensHint = `Caps the cleaned transcript length (${LLM_MAX_TOKENS_MIN}–${LLM_MAX_TOKENS_MAX}).`
+  const temperatureHint = '0 keeps cleanup deterministic; higher values allow more variation.'
 
   const stepMaxTokens = (delta: number) => {
     const next = clampMaxTokens(maxTokens + delta)
@@ -46,10 +49,13 @@ export function GenerationSection({
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="grid gap-2">
-        <Label htmlFor="llmMaxTokens" className="flex items-center gap-2">
-          <Gauge className="size-4 text-muted-foreground" />
-          Max output tokens
-        </Label>
+        <div className="flex flex-wrap items-center gap-2">
+          <Label htmlFor="llmMaxTokens" className="flex items-center gap-2">
+            <Gauge className="size-4 text-muted-foreground" />
+            Max output tokens
+          </Label>
+          <InfoTip label="Max output tokens" description={maxTokensHint} />
+        </div>
         <InputGroup>
           <InputGroupInput
             id="llmMaxTokens"
@@ -111,8 +117,8 @@ export function GenerationSection({
             </InputGroupButton>
           </InputGroupAddon>
         </InputGroup>
-        <p id="llmMaxTokens-hint" className="text-xs text-muted-foreground">
-          Caps the cleaned transcript length ({LLM_MAX_TOKENS_MIN}–{LLM_MAX_TOKENS_MAX}).
+        <p id="llmMaxTokens-hint" className="sr-only">
+          {maxTokensHint}
         </p>
         {maxTokensError && (
           <p id="llmMaxTokens-error" role="alert" className="text-xs text-destructive">
@@ -123,11 +129,14 @@ export function GenerationSection({
 
       <div className="grid gap-2">
         <div className="flex items-center justify-between gap-2">
-          <Label id="llmTemperature-label" className="flex items-center gap-2">
-            <Thermometer className="size-4 text-muted-foreground" />
-            Temperature
-          </Label>
-          <span aria-hidden="true" className="text-sm tabular-nums text-muted-foreground">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Label id="llmTemperature-label" className="flex items-center gap-2">
+              <Thermometer className="size-4 text-muted-foreground" />
+              Temperature
+            </Label>
+            <InfoTip label="Temperature" description={temperatureHint} />
+          </div>
+          <span aria-hidden="true" className="shrink-0 text-sm tabular-nums text-muted-foreground">
             {temperature}
           </span>
         </div>
@@ -146,8 +155,8 @@ export function GenerationSection({
           }}
           className="py-2.5"
         />
-        <p id="llmTemperature-hint" className="text-xs text-muted-foreground">
-          0 keeps cleanup deterministic; higher values allow more variation.
+        <p id="llmTemperature-hint" className="sr-only">
+          {temperatureHint}
         </p>
         {temperatureError && (
           <p id="llmTemperature-error" role="alert" className="text-xs text-destructive">

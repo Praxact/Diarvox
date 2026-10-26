@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { InfoTip } from '@/components/model/shared/info-tip'
 import {
   NO_DOWNLOAD_PROGRESS,
   NO_WHISPER_MODELS,
@@ -153,16 +154,22 @@ export function ModelSection({
   const needsAttention =
     isLocal &&
     (!isDownloaded || modelInfo?.capability === 'tight' || modelInfo?.capability === 'insufficientMemory')
+  const helpText = isLocal
+    ? 'Pick any model that fits your machine. The next dictation uses it. Large models need a 1.5–3 GB download.'
+    : 'The next dictation uses this cloud model. It runs on the provider, not on this machine.'
 
   return (
     <div className="grid gap-2">
-      <Label htmlFor="whisperModel" className="flex items-center gap-2">
-        <Cpu className="size-4 text-muted-foreground" />
-        Model
-        <Badge variant={isLocal && isDownloaded ? 'secondary' : 'outline'} className="text-xs">
-          {isLocal ? (isDownloaded ? 'Downloaded' : 'Download needed') : 'No download'}
-        </Badge>
-      </Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor="whisperModel" className="flex items-center gap-2">
+          <Cpu className="size-4 text-muted-foreground" />
+          Model
+          <Badge variant={isLocal && isDownloaded ? 'secondary' : 'outline'} className="text-xs">
+            {isLocal ? (isDownloaded ? 'Downloaded' : 'Download needed') : 'No download'}
+          </Badge>
+        </Label>
+        <InfoTip label="Model" description={helpText} />
+      </div>
       <DropdownMenu>
         <DropdownMenuTrigger
           id="whisperModel"
@@ -240,12 +247,6 @@ export function ModelSection({
           {isDownloaded && modelInfo && <CapabilityNote opt={modelInfo} />}
         </div>
       )}
-
-      <p className="text-xs text-muted-foreground">
-        {isLocal
-          ? 'Pick any model that fits your machine. The next dictation uses it. Large models need a 1.5–3 GB download.'
-          : 'The next dictation uses this cloud model. It runs on the provider, not on this machine.'}
-      </p>
     </div>
   )
 }

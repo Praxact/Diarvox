@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from 'react'
-import { Link2, RotateCcw, X } from 'lucide-react'
+import { Info, Link2, RotateCcw, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -51,7 +51,22 @@ export function UrlAudio({ className }: { className?: string }) {
       />
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <Label htmlFor="url-audio-input">Import from URL</Label>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="url-audio-input">Import from URL</Label>
+            <TooltipTip
+              label={`Add one at a time, or paste several links separated by spaces or new lines. Up to ${MAX_URLS} URLs.`}
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="About importing from URLs"
+                className="text-muted-foreground"
+              >
+                <Info aria-hidden />
+              </Button>
+            </TooltipTip>
+          </div>
           <div className="flex gap-2">
             <Input
               id="url-audio-input"
@@ -78,10 +93,6 @@ export function UrlAudio({ className }: { className?: string }) {
               Add
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Add one at a time, or paste several links separated by spaces or new lines. Up to{' '}
-            {MAX_URLS} URLs.
-          </p>
         </div>
 
         {notice && (

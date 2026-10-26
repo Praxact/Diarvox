@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
 import { listenProviderKeyChanged } from '@/lib/tauri'
+import { InfoTip } from '../shared/info-tip'
 import { isSharedKeyProvider } from '../shared/provider-keys'
 import { WHISPER_PROVIDER_OPTIONS } from './options'
 
@@ -16,6 +17,11 @@ export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) 
   const [apiKeyStatus, setApiKeyStatus] = useState<Record<string, boolean>>({})
   const [showKey, setShowKey] = useState(false)
   const shared = isSharedKeyProvider(whisperProvider)
+  const providerLabel =
+    WHISPER_PROVIDER_OPTIONS.find((o) => o.value === whisperProvider)?.label ?? whisperProvider
+  const helpText = shared
+    ? 'Shared with LLM cleanup when the same provider is selected. Stored in Windows Credential Manager; never in settings.json.'
+    : 'Stored in the OS keychain (Windows Credential Manager). Never in settings.json.'
 
   useTauriSubscription((isCancelled) =>
     listenProviderKeyChanged(({ provider, hasKey }) => {
@@ -53,12 +59,15 @@ export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) 
 
   return (
     <div className="grid gap-2 rounded-lg border p-3">
-      <Label htmlFor="apiKey" className="flex items-center gap-2">
-        API key for {WHISPER_PROVIDER_OPTIONS.find((o) => o.value === whisperProvider)?.label}
-        <Badge variant={apiKeyStatus[whisperProvider] ? 'secondary' : 'outline'} className="text-xs">
-          {apiKeyStatus[whisperProvider] ? '✓ Saved' : 'Not set'}
-        </Badge>
-      </Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor="apiKey" className="flex items-center gap-2">
+          API key for {providerLabel}
+          <Badge variant={apiKeyStatus[whisperProvider] ? 'secondary' : 'outline'} className="text-xs">
+            {apiKeyStatus[whisperProvider] ? '✓ Saved' : 'Not set'}
+          </Badge>
+        </Label>
+        <InfoTip label={`API key for ${providerLabel}`} description={helpText} />
+      </div>
       <div className="flex items-center gap-2">
         <Input
           id="apiKey"
@@ -95,11 +104,6 @@ export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) 
           Delete
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {shared
-          ? 'Shared with LLM cleanup when the same provider is selected. Stored in Windows Credential Manager; never in settings.json.'
-          : 'Stored in the OS keychain (Windows Credential Manager). Never in settings.json.'}
-      </p>
     </div>
   )
 }

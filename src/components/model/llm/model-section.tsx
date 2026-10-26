@@ -1,6 +1,7 @@
 'use client'
 
 import { Cpu } from 'lucide-react'
+import { InfoTip } from '@/components/model/shared/info-tip'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { LlmModelOption, LlmProviderOption } from '@/lib/tauri'
@@ -26,10 +27,13 @@ export function ModelSection({
 
   return (
     <div className="grid gap-2">
-      <Label htmlFor="llmModel" className="flex items-center gap-2">
-        <Cpu className="size-4 text-muted-foreground" />
-        Cleanup model
-      </Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor="llmModel" className="flex items-center gap-2">
+          <Cpu className="size-4 text-muted-foreground" />
+          Cleanup model
+        </Label>
+        <InfoTip label="Cleanup model" description={hint} />
+      </div>
       <Input
         id="llmModel"
         type="text"
@@ -49,7 +53,7 @@ export function ModelSection({
           </option>
         ))}
       </datalist>
-      <p id="llmModel-hint" className="text-xs text-muted-foreground">
+      <p id="llmModel-hint" className="sr-only">
         {hint}
       </p>
     </div>

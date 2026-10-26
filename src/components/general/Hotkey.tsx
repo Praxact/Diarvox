@@ -1,13 +1,30 @@
 "use client"
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Keyboard } from 'lucide-react'
+import { Info, Keyboard } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
+import { TooltipTip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+
+function InfoButton({ description, label }: { description: string; label: string }) {
+  return (
+    <TooltipTip label={description}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label={label}
+        className="text-muted-foreground"
+      >
+        <Info aria-hidden />
+      </Button>
+    </TooltipTip>
+  )
+}
 
 function HotkeyCapture({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [isCapturing, setIsCapturing] = useState(false)
@@ -119,22 +136,26 @@ function General({ hotkey, onHotkeyChange, hotkeyMode, onHotkeyModeChange }: {
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <div className="grid gap-2">
-          <Label htmlFor="hotkey" className="flex items-center gap-1.5">
-            Global hotkey
-            <span className="text-xs font-normal text-muted-foreground">{hotkeyMode === 'toggle' ? '(press to start, press again to paste)' : '(hold to record, release to paste)'}</span>
-          </Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor="hotkey" className="flex items-center gap-1.5">
+              Global hotkey
+              <span className="text-xs font-normal text-muted-foreground">{hotkeyMode === 'toggle' ? '(press to start, press again to paste)' : '(hold to record, release to paste)'}</span>
+            </Label>
+            <InfoButton
+              description="Listens system-wide, even when the app is in the background."
+              label="About global hotkey"
+            />
+          </div>
           <HotkeyCapture value={hotkey} onChange={onHotkeyChange} />
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Listens system-wide, even when the app is in the background.
-          </p>
         </div>
 
         <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
-          <div className="space-y-1">
+          <div className="flex min-w-0 items-center gap-2">
             <div className="text-sm font-medium">Toggle to record</div>
-            <p className="text-xs text-muted-foreground">
-              Press once to start, press again to stop. No holding. Stops by itself after 5 minutes.
-            </p>
+            <InfoButton
+              description="Press once to start, press again to stop. No holding. Stops by itself after 5 minutes."
+              label="About toggle to record"
+            />
           </div>
           <Switch
             checked={hotkeyMode === 'toggle'}

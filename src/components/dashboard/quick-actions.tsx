@@ -1,9 +1,10 @@
 "use client"
 
-import { Mic } from 'lucide-react'
+import { Info, Mic } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
+import { TooltipTip } from '@/components/ui/tooltip'
 import type { TestDictationResult } from '@/lib/tauri'
 import { TestCleanupAction } from './test-cleanup-action'
 
@@ -30,6 +31,17 @@ function QuickActions({
             <Mic className="h-3.5 w-3.5" />
             {testing ? 'Listening… speak now' : 'Test dictation (3s)'}
           </Button>
+          <TooltipTip label="Records the default mic for 3 seconds and transcribes. Nothing is pasted. Don't hold the hotkey during the test, both can't use the mic at once.">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="About test dictation"
+              className="text-muted-foreground"
+            >
+              <Info aria-hidden />
+            </Button>
+          </TooltipTip>
         </div>
         {testResult && (
           <div className="flex flex-col gap-1 rounded-md border bg-muted/30 p-3">
@@ -42,10 +54,6 @@ function QuickActions({
           </div>
         )}
         {testError && <span className="text-xs text-destructive">{testError}</span>}
-        <p className="text-xs text-muted-foreground">
-          Records the default mic for 3 seconds and transcribes. Nothing is pasted. Don&apos;t
-          hold the hotkey during the test, both can&apos;t use the mic at once.
-        </p>
         <Separator />
         <TestCleanupAction />
       </CardContent>

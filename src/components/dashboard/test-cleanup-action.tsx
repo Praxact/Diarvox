@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { CircleAlert, FlaskConical, Loader2 } from 'lucide-react'
+import { CircleAlert, FlaskConical, Info, Loader2 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { TooltipTip } from '@/components/ui/tooltip'
 import { getSettings, isTauri, testLlmCleanup, type LlmTestResult } from '@/lib/tauri'
 
 const errorMessage = (error: unknown) =>
@@ -15,6 +16,9 @@ export function TestCleanupAction() {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<LlmTestResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const helpText = desktop
+    ? 'Uses the fixed sample with the saved cleanup provider, prompt, and generation settings. Save any changes first.'
+    : 'Cleanup tests run in the desktop app.'
 
   const handleTest = async () => {
     setBusy(true)
@@ -56,6 +60,17 @@ export function TestCleanupAction() {
           )}
           {busy ? 'Testing…' : 'Test cleanup'}
         </Button>
+        <TooltipTip label={helpText}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label="About test cleanup"
+            className="text-muted-foreground"
+          >
+            <Info aria-hidden />
+          </Button>
+        </TooltipTip>
       </div>
 
       {result && (
@@ -84,12 +99,6 @@ export function TestCleanupAction() {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
-
-      <p className="text-xs text-muted-foreground">
-        {desktop
-          ? 'Uses the fixed sample with the saved cleanup provider, prompt, and generation settings. Save any changes first.'
-          : 'Cleanup tests run in the desktop app.'}
-      </p>
     </div>
   )
 }

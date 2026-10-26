@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { ProviderSection } from './provider-section'
 import { ApiKeySection } from './api-key-section'
 import { ModelSection } from './model-section'
+import { InfoTip } from '@/components/model/shared/info-tip'
 import { OptionDropdown } from '@/components/model/shared/option-dropdown'
 import { PromptSection } from './prompt-section'
 import type { WhisperModelOption } from './options'
@@ -112,20 +113,26 @@ function Model({
         />
         {effectiveProvider === 'local' && (
           <div className="grid gap-2">
-            <Label htmlFor="compute" className="flex items-center gap-2">
-              <Cpu className="size-4 text-muted-foreground" />
-              Compute
-              {compute === 'gpu' && gpuVerified === false && (
-                <Badge variant="destructive" className="text-xs">
-                  Self-test failed — expect wrong transcripts
-                </Badge>
-              )}
-              {compute === 'gpu' && gpuVerified === true && (
-                <Badge variant="secondary" className="text-xs">
-                  Self-test passed
-                </Badge>
-              )}
-            </Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <Label htmlFor="compute" className="flex items-center gap-2">
+                <Cpu className="size-4 text-muted-foreground" />
+                Compute
+                {compute === 'gpu' && gpuVerified === false && (
+                  <Badge variant="destructive" className="text-xs">
+                    Self-test failed — expect wrong transcripts
+                  </Badge>
+                )}
+                {compute === 'gpu' && gpuVerified === true && (
+                  <Badge variant="secondary" className="text-xs">
+                    Self-test passed
+                  </Badge>
+                )}
+              </Label>
+              <InfoTip
+                label="Compute"
+                description="Auto follows the GPU self-test. Forcing GPU skips that safety check."
+              />
+            </div>
             <OptionDropdown
               id="compute"
               menuLabel="Compute device"
@@ -133,20 +140,18 @@ function Model({
               options={COMPUTE_OPTIONS}
               onChange={(v) => onComputeChange?.(v)}
             />
-            <p className="text-xs text-muted-foreground">
-              Auto follows the GPU self-test. Forcing GPU skips that safety check.
-            </p>
           </div>
         )}
         <PromptSection initialPrompt={initialPrompt} onInitialPromptChange={onInitialPromptChange} />
         <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
-          <div className="space-y-1">
-            <div className="text-sm font-medium">Speaker labels</div>
-            <p className="text-xs text-muted-foreground">
-              Diarization weights for labeling workspace transcripts with Speaker 1,
-              Speaker 2, and so on (up to 8). Fully on-device; each workspace tab
-              has its own labels switch. Local transcription only.
-            </p>
+          <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="text-sm font-medium">Speaker labels</div>
+              <InfoTip
+                label="Speaker labels"
+                description="Diarization weights for labeling workspace transcripts with Speaker 1, Speaker 2, and so on (up to 8). Fully on-device; each workspace tab has its own labels switch. Local transcription only."
+              />
+            </div>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {diarReady && diarDownload === 'idle' ? (
                 <span className="text-xs font-medium text-muted-foreground">

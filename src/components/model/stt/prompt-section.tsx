@@ -1,5 +1,6 @@
 "use client"
 
+import { InfoTip } from '@/components/model/shared/info-tip'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -13,9 +14,15 @@ export function PromptSection({
 }) {
   return (
     <div className="grid gap-2">
-      <Label htmlFor="initialPrompt">
-        Model prompt <Badge variant="outline" className="text-xs">domain hint</Badge>
-      </Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor="initialPrompt">
+          Model prompt <Badge variant="outline" className="text-xs">domain hint</Badge>
+        </Label>
+        <InfoTip
+          label="Model prompt"
+          description="Optional hint for the model, like knife sharpening or kitchen tools. Leave it empty for no prompt."
+        />
+      </div>
       <Input
         id="initialPrompt"
         type="text"
@@ -24,7 +31,6 @@ export function PromptSection({
         placeholder="The user is dictating in English. Transcribe clearly with proper punctuation."
         className="font-mono text-sm"
       />
-      <p className="text-xs text-muted-foreground">Optional hint for the model, like knife sharpening or kitchen tools. Leave it empty for no prompt.</p>
     </div>
   )
 }

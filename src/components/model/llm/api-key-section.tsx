@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getLlmKeyStatus, isTauri, setLlmKey } from '@/lib/tauri'
 import type { LlmProviderOption } from '@/lib/tauri'
+import { InfoTip } from '../shared/info-tip'
 import { isSharedKeyProvider } from '../shared/provider-keys'
 import { isLocalProvider, providerLabel, type LlmKeyStatus } from './options'
 
@@ -93,16 +94,25 @@ export function ApiKeySection({
 
   const local = isLocalProvider(provider)
   const shared = isSharedKeyProvider(provider)
+  const hint =
+    status === 'unavailable'
+      ? 'Key storage is available in the desktop app. The browser preview cannot read or save API keys.'
+      : shared
+        ? 'Shared with transcription when the same provider is selected. Stored in Windows Credential Manager; deleting it affects both. Never in settings.json or logs.'
+        : 'Stored in Windows Credential Manager. Never in settings.json or logs.'
 
   return (
     <div className="grid gap-2 rounded-lg border p-3">
-      <Label htmlFor="llmApiKey" className="flex flex-wrap items-center gap-2">
-        <KeyRound className="size-4 text-muted-foreground" />
-        API key for {providerLabel(provider)} {local ? '(optional)' : '(required)'}
-        <Badge variant={status === 'saved' ? 'secondary' : 'outline'} className="text-xs">
-          {statusLabel(status)}
-        </Badge>
-      </Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor="llmApiKey" className="flex flex-wrap items-center gap-2">
+          <KeyRound className="size-4 text-muted-foreground" />
+          API key for {providerLabel(provider)} {local ? '(optional)' : '(required)'}
+          <Badge variant={status === 'saved' ? 'secondary' : 'outline'} className="text-xs">
+            {statusLabel(status)}
+          </Badge>
+        </Label>
+        <InfoTip label={`API key for ${providerLabel(provider)}`} description={hint} />
+      </div>
       <div className="flex items-center gap-2">
         <Input
           id="llmApiKey"
@@ -123,6 +133,7 @@ export function ApiKeySection({
           spellCheck={false}
           disabled={!desktop || busy}
           aria-invalid={error ? true : undefined}
+          aria-describedby="llmApiKey-hint"
           className="flex-1 font-mono text-sm"
         />
         <Button
@@ -154,12 +165,8 @@ export function ApiKeySection({
           {error}
         </p>
       )}
-      <p className="text-xs text-muted-foreground">
-        {status === 'unavailable'
-          ? 'Key storage is available in the desktop app. The browser preview cannot read or save API keys.'
-          : shared
-            ? 'Shared with transcription when the same provider is selected. Stored in Windows Credential Manager; deleting it affects both. Never in settings.json or logs.'
-            : 'Stored in Windows Credential Manager. Never in settings.json or logs.'}
+      <p id="llmApiKey-hint" className="sr-only">
+        {hint}
       </p>
     </div>
   )

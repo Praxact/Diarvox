@@ -1,10 +1,12 @@
 "use client"
 
 // React import removed (new JSX transform)
+import { Info } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
+import { TooltipTip } from '@/components/ui/tooltip'
 import {
   Select,
   SelectContent,
@@ -14,6 +16,33 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import type { CalibrationInfo, ComputeOption } from '@/lib/tauri'
+
+function SectionLabel({
+  label,
+  description,
+  htmlFor,
+}: {
+  label: string
+  description: string
+  htmlFor?: string
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <Label htmlFor={htmlFor}>{label}</Label>
+      <TooltipTip label={description}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`About ${label}`}
+          className="text-muted-foreground"
+        >
+          <Info aria-hidden />
+        </Button>
+      </TooltipTip>
+    </div>
+  )
+}
 
 function System({
   launchAtLogin = false,
@@ -52,31 +81,31 @@ function System({
         <CardDescription>Tray, startup, and pasting.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div>
-            <Label className="mb-1">Launch at login</Label>
-            <p className="text-xs text-muted-foreground">Starts with Windows, minimized to the tray. No admin needed.</p>
-          </div>
+        <div className="flex items-center justify-between gap-3 rounded-lg border p-4">
+          <SectionLabel
+            label="Launch at login"
+            description="Starts with Windows, minimized to the tray. No admin needed."
+          />
           <Switch checked={launchAtLogin} onCheckedChange={(v) => onLaunchChange?.(Boolean(v))} />
         </div>
 
-        <div className="flex items-center justify-between rounded-lg border p-4">
-          <div>
-            <Label className="mb-1">Restore clipboard after paste</Label>
-            <p className="text-xs text-muted-foreground">Your clipboard is put back after pasting.</p>
-          </div>
+        <div className="flex items-center justify-between gap-3 rounded-lg border p-4">
+          <SectionLabel
+            label="Restore clipboard after paste"
+            description="Your clipboard is put back after pasting."
+          />
           <Switch checked={restoreClipboard} onCheckedChange={(v) => onRestoreChange?.(Boolean(v))} />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
-          <div className="min-w-0">
-            <Label className="mb-1" htmlFor="compute-select">Transcription device</Label>
-            <p className="text-xs text-muted-foreground">
-              Auto runs a self-test at startup and uses the GPU only if it produces a
-              correct transcript. Forcing a device skips that check.
-            </p>
+          <div className="flex min-w-0 flex-col gap-1">
+            <SectionLabel
+              label="Transcription device"
+              description="Auto runs a self-test at startup and uses the GPU only if it produces a correct transcript. Forcing a device skips that check."
+              htmlFor="compute-select"
+            />
             {compute === 'auto' && activeCompute && (
-              <p className="mt-1 text-xs text-muted-foreground">Currently using: {activeCompute}</p>
+              <p className="text-xs text-muted-foreground">Currently using: {activeCompute}</p>
             )}
           </div>
           <Select
@@ -96,14 +125,13 @@ function System({
 
         <div className="rounded-lg border p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <Label className="mb-1">Speed calibration</Label>
-              <p className="text-xs text-muted-foreground">
-                OffRecord times a short clip once to size transcription timeouts for this
-                machine. Takes a few seconds on first launch.
-              </p>
+            <div className="flex min-w-0 flex-col gap-1">
+              <SectionLabel
+                label="Speed calibration"
+                description="OffRecord times a short clip once to size transcription timeouts for this machine. Takes a few seconds on first launch."
+              />
               {calibration ? (
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {typeof calibration.cost_rate === 'number'
                     ? `Measured ${calibration.cost_rate.toFixed(2)} s per second of audio${
                         typeof calibration.probe_audio_secs === 'number'
@@ -114,7 +142,7 @@ function System({
                   {calibration.stale && ' Outdated — will re-measure at next launch.'}
                 </p>
               ) : (
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Not measured yet — using the default estimate.
                 </p>
               )}
@@ -135,8 +163,6 @@ function System({
             <p className="mt-2 text-xs text-muted-foreground">{recalibrateNotice}</p>
           )}
         </div>
-
-        <div className="text-sm text-muted-foreground">Only one copy runs. Opening the app again focuses the window.</div>
       </CardContent>
     </Card>
   )

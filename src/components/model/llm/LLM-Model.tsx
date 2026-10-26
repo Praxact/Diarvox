@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { ShieldCheck, Sparkles, TriangleAlert } from 'lucide-react'
+import { Sparkles, TriangleAlert } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
   Card,
@@ -21,6 +21,7 @@ import {
   type LlmModelOption,
   type LlmProviderOption,
 } from '@/lib/tauri'
+import { InfoTip } from '@/components/model/shared/info-tip'
 import { ApiKeySection } from './api-key-section'
 import { EndpointSection } from './endpoint-section'
 import { GenerationSection } from './generation-section'
@@ -54,7 +55,6 @@ export function LLM({
   onMaxTokensChange,
   temperature,
   onTemperatureChange,
-  sttProvider,
   className,
 }: {
   enabled: boolean
@@ -71,7 +71,6 @@ export function LLM({
   onMaxTokensChange?: (maxTokens: number) => void
   temperature: number
   onTemperatureChange?: (temperature: number) => void
-  sttProvider: string
   className?: string
 }) {
   const [keyStatus, setKeyStatus] = useState<Record<string, LlmKeyStatus>>({})
@@ -131,20 +130,6 @@ export function LLM({
     }
   }
 
-  const sttLocal = sttProvider === 'local'
-  const privacyTitle = local ? 'Local cleanup endpoint' : 'Transcript text leaves this device'
-  const privacyDescription = local
-    ? `Cleanup sends transcript text to the endpoint you configure. ${
-        sttLocal
-          ? 'Audio stays on this device.'
-          : 'Audio is sent to your cloud STT provider for transcription.'
-      }`
-    : `Cleanup sends transcript text to ${providerLabel(provider)}. ${
-        sttLocal
-          ? 'Audio stays local; only text is sent for cleanup.'
-          : 'Audio is sent to your cloud STT provider for transcription.'
-      }`
-
   return (
     <Card className={cn(className)}>
       <CardHeader className="pb-4">
@@ -159,10 +144,14 @@ export function LLM({
       <CardContent className="flex flex-col gap-6">
         <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
           <div className="min-w-0">
-            <Label htmlFor="llmCleanupEnabled" className="mb-1">
-              Clean up transcripts
-            </Label>
-            <p className="text-xs text-muted-foreground">
+            <div className="flex min-w-0 items-center gap-2">
+              <Label htmlFor="llmCleanupEnabled">Clean up transcripts</Label>
+              <InfoTip
+                label="Clean up transcripts"
+                description="Removes fillers and fixes punctuation with the selected provider. Off by default."
+              />
+            </div>
+            <p id="llmCleanupEnabled-hint" className="sr-only">
               Removes fillers and fixes punctuation with the selected provider. Off by default.
             </p>
           </div>
@@ -171,6 +160,7 @@ export function LLM({
             checked={enabled}
             onCheckedChange={(value) => onEnabledChange?.(Boolean(value))}
             aria-label="Enable LLM cleanup"
+            aria-describedby="llmCleanupEnabled-hint"
           />
         </div>
 
@@ -217,12 +207,6 @@ export function LLM({
             </AlertDescription>
           </Alert>
         )}
-
-        <Alert role="note">
-          {local ? <ShieldCheck /> : <TriangleAlert />}
-          <AlertTitle>{privacyTitle}</AlertTitle>
-          <AlertDescription>{privacyDescription}</AlertDescription>
-        </Alert>
       </CardContent>
     </Card>
   )

@@ -8,6 +8,7 @@ import {
   WHISPER_PROVIDER_OPTIONS,
   type WhisperProviderOption,
 } from './options'
+import { InfoTip } from '@/components/model/shared/info-tip'
 import { OptionDropdown } from '@/components/model/shared/option-dropdown'
 
 export function ProviderSection({
@@ -23,13 +24,19 @@ export function ProviderSection({
 }) {
   return (
     <div className="grid gap-2">
-      <Label htmlFor="whisperProvider" className="flex items-center gap-2">
-        <Globe className="size-4 text-muted-foreground" />
-        Whisper provider
-        <Badge variant={whisperProvider === 'local' ? 'secondary' : 'default'} className="text-xs">
-          {whisperProvider === 'local' ? 'Offline' : 'Cloud'}
-        </Badge>
-      </Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor="whisperProvider" className="flex items-center gap-2">
+          <Globe className="size-4 text-muted-foreground" />
+          Whisper provider
+          <Badge variant={whisperProvider === 'local' ? 'secondary' : 'default'} className="text-xs">
+            {whisperProvider === 'local' ? 'Offline' : 'Cloud'}
+          </Badge>
+        </Label>
+        <InfoTip
+          label="Whisper provider"
+          description="Local runs offline on this device. Nothing leaves it. Cloud sends your audio to the provider."
+        />
+      </div>
       <OptionDropdown
         id="whisperProvider"
         menuLabel="Whisper provider"
@@ -45,10 +52,6 @@ export function ProviderSection({
           }
         }}
       />
-      <p className="text-xs text-muted-foreground">
-        Local runs offline on this device. Nothing leaves it. Cloud sends your audio to the
-        provider.
-      </p>
     </div>
   )
 }

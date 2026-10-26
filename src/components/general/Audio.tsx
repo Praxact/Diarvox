@@ -1,9 +1,10 @@
 "use client"
 
-import { Mic, ChevronDown } from 'lucide-react'
+import { Info, Mic, ChevronDown } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { TooltipTip } from '@/components/ui/tooltip'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,7 +46,20 @@ function Audio({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="grid gap-2">
-          <Label htmlFor="mic">Microphone device</Label>
+          <div className="flex min-w-0 items-center gap-2">
+            <Label htmlFor="mic">Microphone device</Label>
+            <TooltipTip label="Works with any mic sample rate. Live audio is never rejected.">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="About microphone device"
+                className="text-muted-foreground"
+              >
+                <Info aria-hidden />
+              </Button>
+            </TooltipTip>
+          </div>
           <DropdownMenu>
             <DropdownMenuTrigger
               id="mic"
@@ -70,16 +84,6 @@ function Audio({
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          <p className="text-xs text-muted-foreground">
-            Works with any mic sample rate. Live audio is never rejected.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 rounded-lg border border-dashed bg-muted/20 p-3">
-          <div className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-          <span className="text-xs text-muted-foreground">
-            Use your hotkey in any app, from Notion to Chrome.
-          </span>
         </div>
       </CardContent>
     </Card>

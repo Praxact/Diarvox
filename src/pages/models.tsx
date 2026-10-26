@@ -151,7 +151,6 @@ export default function ModelsPage({
           onMaxTokensChange={(value) => onUpdate('llmMaxTokens', value)}
           temperature={settings.llmTemperature}
           onTemperatureChange={(value) => onUpdate('llmTemperature', value)}
-          sttProvider={settings.whisperProvider}
         />
       </div>
     </div>
