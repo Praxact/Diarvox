@@ -1,8 +1,6 @@
 "use client"
 
-import { useEffect, useState } from 'react'
 import { Cpu } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
@@ -16,7 +14,6 @@ import { PromptSection } from './prompt-section'
 import type { WhisperModelOption } from './options'
 import { COMPUTE_OPTIONS, NO_DOWNLOAD_PROGRESS, NO_WHISPER_MODELS } from './options'
 import { FEATURES } from '@/config/features'
-import { diarizationModelStatus, downloadDiarizationModel, isTauri } from '@/lib/tauri'
 
 function Model({
   initialPrompt,
@@ -52,37 +49,6 @@ function Model({
   // Local-only mode: the provider picker is hidden and everything downstream
   // sees `local`. Flip FEATURES.localOnlyTranscription to restore providers.
   const effectiveProvider = FEATURES.localOnlyTranscription ? 'local' : whisperProvider
-  const [diarDownload, setDiarDownload] = useState<'idle' | 'busy' | 'done' | 'error'>('idle')
-  const [diarError, setDiarError] = useState<string | null>(null)
-  // Reflect weights already on disk (downloaded in a previous session) so
-  // the section doesn't prompt for a download every restart.
-  const [diarReady, setDiarReady] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    void diarizationModelStatus()
-      .then((ready) => {
-        if (!cancelled) setDiarReady(ready)
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const handleDiarDownload = async () => {
-    if (diarDownload === 'busy') return
-    setDiarDownload('busy')
-    setDiarError(null)
-    try {
-      await downloadDiarizationModel()
-      setDiarDownload('done')
-      setDiarReady(true)
-    } catch (e: unknown) {
-      setDiarDownload('error')
-      setDiarError(e instanceof Error ? e.message : String(e))
-    }
-  }
   return (
     <Card className={cn(className)}>
       <CardHeader className="pb-4">
@@ -145,39 +111,6 @@ function Model({
           </div>
         )}
         <PromptSection initialPrompt={initialPrompt} onInitialPromptChange={onInitialPromptChange} />
-        <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
-          <div className="flex flex-col gap-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <div className="text-sm font-medium">Speaker labels</div>
-              <InfoTip
-                label="Speaker labels"
-                description="Diarization weights for labeling workspace transcripts with Speaker 1, Speaker 2, and so on (up to 8). Fully on-device; each workspace tab has its own labels switch. Local transcription only."
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              {diarReady && diarDownload === 'idle' ? (
-                <span className="text-xs font-medium text-muted-foreground">
-                  ✓ Downloaded
-                </span>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={diarDownload === 'busy' || !isTauri()}
-                  onClick={() => void handleDiarDownload()}
-                >
-                  {diarDownload === 'busy' ? 'Downloading…' : 'Download diarization model (107 MB)'}
-                </Button>
-              )}
-              {diarDownload === 'done' && (
-                <span className="text-xs text-muted-foreground">Ready</span>
-              )}
-              {diarDownload === 'error' && diarError && (
-                <span className="text-xs text-destructive">{diarError}</span>
-              )}
-            </div>
-          </div>
-        </div>
       </CardContent>
     </Card>
   )

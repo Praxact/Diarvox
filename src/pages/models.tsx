@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import Model from '@/components/model/stt/STT-Model'
+import SpeakerLabelsCard from '@/components/model/stt/speaker-labels-card'
 import LLM from '@/components/model/llm/LLM-Model'
 import type { ModelCapability } from '@/components/model/stt/options'
 import { getHealth, type DictationSettings } from '@/lib/tauri'
@@ -136,6 +137,7 @@ export default function ModelsPage({
           onComputeChange={(c) => onUpdate('compute', c as unknown as DictationSettings['compute'])}
           gpuVerified={gpuVerified}
         />
+        <SpeakerLabelsCard />
         <LLM
           enabled={settings.llmCleanupEnabled}
           onEnabledChange={(value) => onUpdate('llmCleanupEnabled', value)}
