@@ -1,6 +1,6 @@
 "use client"
 
-import { InfoTip } from '@/components/model/shared/info-tip'
+import { InfoTip } from '@/components/shared/info-tip'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'

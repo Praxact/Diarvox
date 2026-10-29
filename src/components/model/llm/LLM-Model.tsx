@@ -12,16 +12,14 @@ import {
 } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
 import { cn } from '@/lib/utils'
 import {
   isTauri,
-  listenProviderKeyChanged,
   listLlmModels,
   type LlmModelOption,
   type LlmProviderOption,
 } from '@/lib/tauri'
-import { InfoTip } from '@/components/model/shared/info-tip'
+import { InfoTip } from '@/components/shared/info-tip'
 import { ApiKeySection } from './api-key-section'
 import { EndpointSection } from './endpoint-section'
 import { GenerationSection } from './generation-section'
@@ -73,23 +71,19 @@ export function LLM({
   onTemperatureChange?: (temperature: number) => void
   className?: string
 }) {
-  const [keyStatus, setKeyStatus] = useState<Record<string, LlmKeyStatus>>({})
+  const [keyStatus, setKeyStatus] = useState<{
+    provider: LlmProviderOption
+    status: LlmKeyStatus
+  }>({ provider: '', status: 'checking' })
   const [modelCatalog, setModelCatalog] = useState<{
     provider: LlmProviderOption
     models: LlmModelOption[]
   }>({ provider: '', models: [] })
   const handleKeyStatusChange = useCallback(
-    (changedProvider: LlmProviderOption, status: LlmKeyStatus) => {
-      setKeyStatus((previous) => ({ ...previous, [changedProvider]: status }))
+    (status: LlmKeyStatus) => {
+      setKeyStatus({ provider, status })
     },
-    [],
-  )
-
-  useTauriSubscription((isCancelled) =>
-    listenProviderKeyChanged(({ provider: changedProvider, hasKey }) => {
-      if (isCancelled()) return
-      handleKeyStatusChange(changedProvider, hasKey ? 'saved' : 'missing')
-    }),
+    [provider],
   )
 
   useEffect(() => {
@@ -125,7 +119,11 @@ export function LLM({
       const urlError = validateProviderBaseUrl(provider, baseUrl)
       if (urlError) warnings.push(urlError)
     }
-    if (!local && keyStatus[provider] === 'missing') {
+    if (
+      !local &&
+      keyStatus.provider === provider &&
+      keyStatus.status === 'missing'
+    ) {
       warnings.push(`Add an API key for ${providerLabel(provider)}.`)
     }
   }
@@ -172,27 +170,31 @@ export function LLM({
             onBaseUrlChange={onBaseUrlChange}
           />
         )}
+        {!local && (
+          <ApiKeySection
+            key={provider}
+            provider={provider}
+            model={model}
+            baseUrl={baseUrl}
+            prompt={prompt}
+            maxTokens={maxTokens}
+            temperature={temperature}
+            onStatusChange={handleKeyStatusChange}
+          />
+        )}
         <ModelSection
           provider={provider}
           model={model}
           models={modelOptions}
           onModelChange={onModelChange}
         />
-        {!local && (
-          <ApiKeySection
-            key={provider}
-            provider={provider}
-            status={keyStatus[provider] ?? 'checking'}
-            onStatusChange={handleKeyStatusChange}
-          />
-        )}
-        <PromptSection prompt={prompt} onPromptChange={onPromptChange} />
         <GenerationSection
           maxTokens={maxTokens}
           onMaxTokensChange={onMaxTokensChange}
           temperature={temperature}
           onTemperatureChange={onTemperatureChange}
         />
+        <PromptSection prompt={prompt} onPromptChange={onPromptChange} />
 
         {warnings.length > 0 && (
           <Alert variant="destructive">

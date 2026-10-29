@@ -1,7 +1,7 @@
 'use client'
 
 import { MessageSquareText } from 'lucide-react'
-import { InfoTip } from '@/components/model/shared/info-tip'
+import { InfoTip } from '@/components/shared/info-tip'
 import { Label } from '@/components/ui/label'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { LLM_PROMPT_MAX_CHARS } from '@/lib/tauri'

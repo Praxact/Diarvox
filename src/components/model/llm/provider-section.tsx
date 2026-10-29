@@ -3,7 +3,7 @@
 import { Globe } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
-import { InfoTip } from '@/components/model/shared/info-tip'
+import { InfoTip } from '@/components/shared/info-tip'
 import { OptionDropdown } from '@/components/model/shared/option-dropdown'
 import type { LlmProviderOption } from '@/lib/tauri'
 import { LLM_PROVIDER_OPTIONS, isLocalProvider } from './options'

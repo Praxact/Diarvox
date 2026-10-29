@@ -43,11 +43,39 @@ export const WHISPER_MODEL_OPTIONS: { value: string; label: string; params: stri
   { value: 'ggml-large-v3-turbo.bin', label: 'large-v3-turbo', params: '809M', size: '1.6GB', hint: 'large accuracy at medium speed' },
 ]
 
-export const WHISPER_PROVIDER_OPTIONS: { value: WhisperProviderOption; label: string; hint: string }[] = [
+export const WHISPER_PROVIDER_OPTIONS: {
+  value: WhisperProviderOption
+  label: string
+  hint: string
+  keyPlaceholder?: string
+  keyPrefix?: string
+  keyDocsUrl?: string
+}[] = [
   { value: 'local', label: 'Local', hint: 'offline, no data leaves device' },
-  { value: 'groq', label: 'Groq', hint: 'cloud, fast' },
-  { value: 'openai', label: 'OpenAI', hint: 'cloud, standard' },
-  { value: 'openrouter', label: 'OpenRouter', hint: 'cloud, proxy' },
+  {
+    value: 'groq',
+    label: 'Groq',
+    hint: 'cloud, fast',
+    keyPlaceholder: 'gsk_...',
+    keyPrefix: 'gsk_',
+    keyDocsUrl: 'https://console.groq.com/keys',
+  },
+  {
+    value: 'openai',
+    label: 'OpenAI',
+    hint: 'cloud, standard',
+    keyPlaceholder: 'sk-...',
+    keyPrefix: 'sk-',
+    keyDocsUrl: 'https://platform.openai.com/api-keys',
+  },
+  {
+    value: 'openrouter',
+    label: 'OpenRouter',
+    hint: 'cloud, proxy',
+    keyPlaceholder: 'sk-or-...',
+    keyPrefix: 'sk-or-',
+    keyDocsUrl: 'https://openrouter.ai/keys',
+  },
 ]
 
 export const COMPUTE_OPTIONS: { value: 'auto' | 'cpu' | 'gpu'; label: string; hint: string }[] = [

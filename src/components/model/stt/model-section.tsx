@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { InfoTip } from '@/components/model/shared/info-tip'
+import { InfoTip } from '@/components/shared/info-tip'
 import {
   NO_DOWNLOAD_PROGRESS,
   NO_WHISPER_MODELS,

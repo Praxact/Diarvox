@@ -1,6 +1,7 @@
 "use client"
 
 import { Palette } from "lucide-react"
+import { InfoTip } from '@/components/shared/info-tip'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
@@ -46,29 +47,45 @@ export default function VisualizerSettings({
           </CardTitle>
           <CardDescription>Wave color and overlay appearance.</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-6 md:flex-row">
-          <div className="grid min-w-0 flex-1 content-start gap-2">
-            <Label className="flex items-center gap-2">Wave color</Label>
+        <CardContent className="flex flex-col gap-6">
+          <div className="grid min-w-0 content-start gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Label className="flex items-center gap-2">Wave color</Label>
+              <InfoTip
+                label="Wave color"
+                description="Hex color for the overlay wave."
+              />
+            </div>
             <div className="flex items-center gap-3">
               <ColorSwatchPicker value={visualizerColor} onChange={onChangeVisualizerColor} label="Pick wave color" />
               <Input value={visualizerColor} onChange={(e) => onChangeVisualizerColor(e.target.value)} className="flex-1" />
             </div>
-            <p className="text-xs text-muted-foreground">Hex color for the overlay wave.</p>
           </div>
 
-          <div className="grid min-w-0 flex-1 content-start gap-2">
-            <Label className="flex items-center gap-2">Background color</Label>
+          <div className="grid min-w-0 content-start gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Label className="flex items-center gap-2">Background color</Label>
+              <InfoTip
+                label="Background color"
+                description="Background for the overlay. Dark backgrounds show best; on light ones, use a dark wave."
+              />
+            </div>
             <div className="flex items-center gap-3">
               <ColorSwatchPicker value={visualizerBackground} onChange={onChangeVisualizerBackground} label="Pick background color" />
               <Input value={visualizerBackground} onChange={(e) => onChangeVisualizerBackground(e.target.value)} className="flex-1" />
             </div>
-            <p className="text-xs text-muted-foreground">Background for the overlay. Dark backgrounds show best; on light ones, use a dark wave.</p>
           </div>
 
-          <div className="grid min-w-0 flex-1 content-start gap-2">
+          <div className="grid min-w-0 content-start gap-2">
             <div className="flex items-center justify-between gap-2">
-              <Label>Border color</Label>
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <Label>Border color</Label>
+                <InfoTip
+                  label="Border color"
+                  description="Animated border around the overlay. Four corner glows, or one flat color."
+                />
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
                 <span className="text-xs text-muted-foreground">
                   {gradientMode === 'solid' ? 'Solid border color' : 'Gradient border colors'}
                 </span>
@@ -112,7 +129,6 @@ export default function VisualizerSettings({
                 ))}
               </div>
             )}
-            <p className="text-xs text-muted-foreground">Animated border around the overlay. Four corner glows, or one flat color.</p>
           </div>
         </CardContent>
       </Card>

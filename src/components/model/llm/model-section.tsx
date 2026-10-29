@@ -1,7 +1,7 @@
 'use client'
 
 import { Cpu } from 'lucide-react'
-import { InfoTip } from '@/components/model/shared/info-tip'
+import { InfoTip } from '@/components/shared/info-tip'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { LlmModelOption, LlmProviderOption } from '@/lib/tauri'

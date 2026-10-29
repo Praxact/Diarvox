@@ -1,7 +1,7 @@
 'use client'
 
 import { ChevronDown, ChevronUp, Gauge, Thermometer } from 'lucide-react'
-import { InfoTip } from '@/components/model/shared/info-tip'
+import { InfoTip } from '@/components/shared/info-tip'
 import {
   InputGroup,
   InputGroupAddon,

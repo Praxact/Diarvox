@@ -1,22 +1,47 @@
 use crate::AppState;
 use crate::{provider_keys, whisper};
+use serde::Serialize;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
-/// Returns whether a key is stored for the provider (never returns the key itself).
+
+/// UI-safe key status: presence plus a non-secret last-four hint.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ApiKeyStatus {
+    pub(crate) has_key: bool,
+    pub(crate) last_four: Option<String>,
+}
+
+impl ApiKeyStatus {
+    /// Builds the IPC status shape without exposing the key.
+    pub(crate) fn from_key(key: Option<String>) -> Self {
+        Self {
+            has_key: key.is_some(),
+            last_four: key.as_deref().and_then(provider_keys::last_four),
+        }
+    }
+}
+
+/// Returns whether a key is stored and its last-four hint. Never returns the key.
 #[tauri::command]
-pub(crate) fn get_api_key_status(provider: String) -> bool {
-    provider_keys::has_provider_key(&provider)
+pub(crate) fn get_api_key_status(provider: String) -> ApiKeyStatus {
+    ApiKeyStatus::from_key(provider_keys::get_provider_key(&provider))
 }
 
 /// Stores or deletes the shared provider key. Empty `key` deletes it for both
 /// transcription and cleanup.
 #[tauri::command]
 pub(crate) fn set_api_key(app: AppHandle, provider: String, key: String) -> Result<(), String> {
-    let has_key = !key.trim().is_empty();
-    provider_keys::set_provider_key(&provider, &key)?;
+    let key = key.trim();
+    let has_key = !key.is_empty();
+    provider_keys::set_provider_key(&provider, key)?;
     let _ = app.emit(
         "provider-key:changed",
-        serde_json::json!({ "provider": provider, "hasKey": has_key }),
+        serde_json::json!({
+            "provider": provider,
+            "hasKey": has_key,
+            "lastFour": provider_keys::last_four(key),
+        }),
     );
     Ok(())
 }
@@ -83,5 +108,34 @@ pub(crate) async fn test_whisper_key(
             );
             Err(msg)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn api_key_status_should_expose_the_last_four_for_long_keys() {
+        let status = ApiKeyStatus::from_key(Some("gsk_1234567890".into()));
+
+        assert_eq!(status.last_four.as_deref(), Some("7890"));
+    }
+
+    #[test]
+    fn api_key_status_should_hide_the_last_four_for_short_keys() {
+        let status = ApiKeyStatus::from_key(Some("short".into()));
+
+        assert_eq!(status.last_four, None);
+    }
+
+    #[test]
+    fn api_key_status_should_serialize_with_camel_case_and_no_key() {
+        let status = ApiKeyStatus::from_key(Some("gsk_1234567890".into()));
+        let value = serde_json::to_value(status).unwrap();
+
+        assert_eq!(value["hasKey"], true);
+        assert_eq!(value["lastFour"], "7890");
+        assert!(value.get("key").is_none());
     }
 }

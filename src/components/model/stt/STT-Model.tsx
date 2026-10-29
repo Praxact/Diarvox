@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { ProviderSection } from './provider-section'
 import { ApiKeySection } from './api-key-section'
 import { ModelSection } from './model-section'
-import { InfoTip } from '@/components/model/shared/info-tip'
+import { InfoTip } from '@/components/shared/info-tip'
 import { OptionDropdown } from '@/components/model/shared/option-dropdown'
 import { PromptSection } from './prompt-section'
 import type { WhisperModelOption } from './options'
@@ -101,7 +101,9 @@ function Model({
             onWhisperModelChange={onWhisperModelChange}
           />
         )}
-        {effectiveProvider !== 'local' && <ApiKeySection whisperProvider={effectiveProvider} />}
+        {effectiveProvider !== 'local' && (
+          <ApiKeySection key={effectiveProvider} whisperProvider={effectiveProvider} />
+        )}
         <ModelSection
           whisperProvider={effectiveProvider}
           whisperModel={whisperModel}

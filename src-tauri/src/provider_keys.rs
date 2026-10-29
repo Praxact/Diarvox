@@ -65,6 +65,17 @@ pub(crate) fn has_provider_key(provider: &str) -> bool {
     get_provider_key(provider).is_some()
 }
 
+/// Returns the last four characters of a key for a non-secret UI hint.
+/// `None` for empty, whitespace-only, or too-short keys.
+pub(crate) fn last_four(key: &str) -> Option<String> {
+    let key = key.trim();
+    if key.chars().count() < 8 {
+        return None;
+    }
+    let reversed_tail: String = key.chars().rev().take(4).collect();
+    Some(reversed_tail.chars().rev().collect())
+}
+
 /// Stores or deletes the shared provider key. Empty `key` deletes it for both
 /// transcription and cleanup.
 pub(crate) fn set_provider_key(provider: &str, key: &str) -> Result<(), String> {
@@ -105,5 +116,25 @@ mod tests {
     #[test]
     fn set_provider_key_should_reject_an_empty_provider() {
         assert!(set_provider_key(" ", "secret").is_err());
+    }
+
+    #[test]
+    fn last_four_should_return_the_tail() {
+        assert_eq!(last_four("gsk_1234567890").as_deref(), Some("7890"));
+    }
+
+    #[test]
+    fn last_four_should_return_the_tail_at_the_minimum_length() {
+        assert_eq!(last_four("abcd1234").as_deref(), Some("1234"));
+    }
+
+    #[test]
+    fn last_four_should_return_none_for_short_keys() {
+        assert_eq!(last_four("abcd123"), None);
+    }
+
+    #[test]
+    fn last_four_should_return_none_for_blank_keys() {
+        assert_eq!(last_four("   "), None);
     }
 }

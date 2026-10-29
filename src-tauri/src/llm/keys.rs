@@ -17,10 +17,6 @@ pub(crate) fn get_llm_api_key(provider: &str) -> Option<String> {
     provider_keys::get_provider_key(provider)
 }
 
-pub(crate) fn has_llm_api_key(provider: &str) -> bool {
-    get_llm_api_key(provider).is_some()
-}
-
 pub(crate) fn set_llm_api_key(provider: &str, key: &str) -> Result<(), String> {
     if !allowed_provider(provider) {
         return Err(format!("Unknown LLM provider: {provider}"));

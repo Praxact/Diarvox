@@ -13,7 +13,7 @@ use anyhow::{anyhow, bail, Result};
 
 use crate::settings::DictationSettings;
 
-pub(crate) use keys::{get_llm_api_key, has_llm_api_key, set_llm_api_key};
+pub(crate) use keys::{get_llm_api_key, set_llm_api_key};
 pub(crate) use providers::{model_spec, models_for, LlmModelOption};
 
 use providers::{canonical_provider, AZURE_PROVIDER, LOCAL_PROVIDER};

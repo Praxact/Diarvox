@@ -1,4 +1,5 @@
-use crate::llm;
+use super::keys::ApiKeyStatus;
+use crate::{llm, provider_keys};
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
 use tauri::{AppHandle, Emitter};
@@ -31,21 +32,27 @@ pub(crate) fn list_llm_models(provider: String) -> Result<Vec<llm::LlmModelOptio
     llm::models_for(&provider)
 }
 
-/// Returns whether a key is stored for the LLM provider (never returns the key).
+/// Returns whether a key is stored for the LLM provider and its last-four hint.
+/// Never returns the key.
 #[tauri::command]
-pub(crate) fn get_llm_key_status(provider: String) -> bool {
-    llm::has_llm_api_key(&provider)
+pub(crate) fn get_llm_key_status(provider: String) -> ApiKeyStatus {
+    ApiKeyStatus::from_key(llm::get_llm_api_key(&provider))
 }
 
 /// Stores or deletes the shared provider key. Empty `key` deletes it for both
 /// transcription and cleanup.
 #[tauri::command]
 pub(crate) fn set_llm_key(app: AppHandle, provider: String, key: String) -> Result<(), String> {
-    let has_key = !key.trim().is_empty();
-    llm::set_llm_api_key(&provider, &key)?;
+    let key = key.trim();
+    let has_key = !key.is_empty();
+    llm::set_llm_api_key(&provider, key)?;
     let _ = app.emit(
         "provider-key:changed",
-        serde_json::json!({ "provider": provider, "hasKey": has_key }),
+        serde_json::json!({
+            "provider": provider,
+            "hasKey": has_key,
+            "lastFour": provider_keys::last_four(key),
+        }),
     );
     Ok(())
 }
@@ -142,7 +149,10 @@ mod tests {
 
     #[test]
     fn get_llm_key_status_should_be_false_for_an_unknown_provider() {
-        assert!(!get_llm_key_status("bedrock".into()));
+        let status = get_llm_key_status("bedrock".into());
+
+        assert!(!status.has_key);
+        assert_eq!(status.last_four, None);
     }
 
     #[tokio::test]

@@ -1,110 +1,691 @@
-"use client"
+'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
+import {
+  Check,
+  Eye,
+  EyeOff,
+  KeyRound,
+  LoaderCircle,
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group'
 import { Label } from '@/components/ui/label'
 import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
-import { listenProviderKeyChanged } from '@/lib/tauri'
-import { InfoTip } from '../shared/info-tip'
+import { isTauri, listenProviderKeyChanged } from '@/lib/tauri'
+import { InfoTip } from '@/components/shared/info-tip'
 import { isSharedKeyProvider } from '../shared/provider-keys'
 import { WHISPER_PROVIDER_OPTIONS } from './options'
 
+type KeyStatus = 'checking' | 'saved' | 'missing' | 'unavailable'
+type Verification = 'untested' | 'testing' | 'verified' | 'failed'
+type PendingAction = 'save' | 'remove' | 'test' | null
+type FocusTarget = 'input' | 'replace' | 'remove' | 'confirm-remove' | 'test'
+
+interface ProviderKeyStatus {
+  hasKey: boolean
+  lastFour: string | null
+}
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error)
+
+function statusLabel(
+  status: KeyStatus,
+  verification: Verification,
+  editing: boolean,
+  statusError: boolean,
+): string {
+  if (status === 'unavailable') return 'Desktop app only'
+  if (status === 'checking') return 'Checking…'
+  if (status === 'missing') return statusError ? 'Check failed' : 'Not set'
+  if (editing) return 'Editing'
+  if (verification === 'testing') return 'Testing…'
+  if (verification === 'verified') return 'Verified'
+  if (verification === 'failed') return 'Test failed'
+  return 'Saved'
+}
+
 export function ApiKeySection({ whisperProvider }: { whisperProvider: string }) {
-  const [apiKey, setApiKey] = useState('')
-  const [apiKeyStatus, setApiKeyStatus] = useState<Record<string, boolean>>({})
-  const [showKey, setShowKey] = useState(false)
+  const desktop = isTauri()
+  const providerOption = WHISPER_PROVIDER_OPTIONS.find(
+    (option) => option.value === whisperProvider,
+  )
+  const providerLabel = providerOption?.label ?? whisperProvider
   const shared = isSharedKeyProvider(whisperProvider)
-  const providerLabel =
-    WHISPER_PROVIDER_OPTIONS.find((o) => o.value === whisperProvider)?.label ?? whisperProvider
-  const helpText = shared
-    ? 'Shared with LLM cleanup when the same provider is selected. Stored in Windows Credential Manager; never in settings.json.'
-    : 'Stored in the OS keychain (Windows Credential Manager). Never in settings.json.'
+  const fieldId = useId()
+  const warningId = useId()
+  const errorId = useId()
+
+  const [hasKey, setHasKey] = useState(false)
+  const [checking, setChecking] = useState(desktop)
+  const [apiKey, setApiKey] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [showKey, setShowKey] = useState(false)
+  const [pending, setPending] = useState<PendingAction>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [statusError, setStatusError] = useState<string | null>(null)
+  const [copyError, setCopyError] = useState<string | null>(null)
+  const [verification, setVerification] = useState<Verification>('untested')
+  const [confirmingRemove, setConfirmingRemove] = useState(false)
+  const [lastFour, setLastFour] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [focusRequest, setFocusRequest] = useState<{
+    target: FocusTarget
+    id: number
+  } | null>(null)
+
+  const inputRef = useRef<HTMLInputElement>(null)
+  const replaceRef = useRef<HTMLButtonElement>(null)
+  const removeRef = useRef<HTMLButtonElement>(null)
+  const confirmRemoveRef = useRef<HTMLButtonElement>(null)
+  const testRef = useRef<HTMLButtonElement>(null)
+  const providerRef = useRef(whisperProvider)
+  const keyEventVersion = useRef(0)
+
+  useEffect(() => {
+    providerRef.current = whisperProvider
+  }, [whisperProvider])
 
   useTauriSubscription((isCancelled) =>
-    listenProviderKeyChanged(({ provider, hasKey }) => {
-      if (isCancelled()) return
-      setApiKeyStatus((previous) => ({ ...previous, [provider]: hasKey }))
-    }),
+    listenProviderKeyChanged(
+      ({ provider, hasKey: nextHasKey, lastFour: nextLastFour }) => {
+        if (isCancelled() || provider !== providerRef.current) return
+
+        keyEventVersion.current += 1
+        setStatusError(null)
+        setError(null)
+        setHasKey(nextHasKey)
+        setLastFour(nextHasKey ? (nextLastFour ?? null) : null)
+        setVerification('untested')
+        if (nextHasKey) return
+
+        setEditing(false)
+        setApiKey('')
+        setShowKey(false)
+        setConfirmingRemove(false)
+      },
+    ),
   )
 
   useEffect(() => {
+    if (!desktop) return
+
     let cancelled = false
-    ;(async () => {
-      if (whisperProvider === 'local') return
-      try {
-        const hasKey = await invoke<boolean>('get_api_key_status', { provider: whisperProvider })
-        if (!cancelled) setApiKeyStatus((prev) => ({ ...prev, [whisperProvider]: hasKey }))
-      } catch {
-        // not in Tauri
-      }
-    })()
+    const requestVersion = keyEventVersion.current
+    void invoke<ProviderKeyStatus>('get_api_key_status', {
+      provider: whisperProvider,
+    })
+      .then((keyStatus) => {
+        if (cancelled || keyEventVersion.current !== requestVersion) return
+        setStatusError(null)
+        setHasKey(keyStatus.hasKey)
+        setLastFour(keyStatus.lastFour)
+      })
+      .catch((readError: unknown) => {
+        if (cancelled || keyEventVersion.current !== requestVersion) return
+        setStatusError(`Couldn't check the saved key. ${errorMessage(readError)}`)
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false)
+      })
+
     return () => {
       cancelled = true
     }
-  }, [whisperProvider])
+  }, [desktop, whisperProvider])
 
-  const handleApiKeySave = async () => {
+  useEffect(() => {
+    if (!focusRequest) return
+    if (focusRequest.target === 'input') inputRef.current?.focus()
+    if (focusRequest.target === 'replace') replaceRef.current?.focus()
+    if (focusRequest.target === 'remove') removeRef.current?.focus()
+    if (focusRequest.target === 'confirm-remove') {
+      confirmRemoveRef.current?.focus()
+    }
+    if (focusRequest.target === 'test') testRef.current?.focus()
+  }, [focusRequest])
+
+  const requestFocus = (target: FocusTarget) => {
+    setFocusRequest((previous) => ({
+      target,
+      id: (previous?.id ?? 0) + 1,
+    }))
+  }
+
+  const status: KeyStatus = !desktop
+    ? 'unavailable'
+    : checking
+      ? 'checking'
+      : hasKey
+        ? 'saved'
+        : 'missing'
+  const busy = pending !== null
+  const showForm =
+    desktop &&
+    status !== 'checking' &&
+    status !== 'unavailable' &&
+    (!hasKey || editing) &&
+    pending === null
+  const trimmedKey = apiKey.trim()
+  const expectedPrefix = providerOption?.keyPrefix
+  const formatWarning =
+    showForm &&
+    expectedPrefix &&
+    trimmedKey.length >= expectedPrefix.length &&
+    !trimmedKey.startsWith(expectedPrefix)
+      ? `${providerLabel} keys usually start with ${expectedPrefix}. Check for a copy error before saving.`
+      : null
+  const hint = !desktop
+    ? 'Key storage is available in the desktop app. The browser preview cannot read or save API keys.'
+    : shared
+      ? 'Shared with LLM cleanup when the same provider is selected. Stored in Windows Credential Manager; deleting it affects both. Never in settings.json or logs.'
+      : 'Stored in Windows Credential Manager. Never in settings.json or logs.'
+  const docsUrl = providerOption?.keyDocsUrl
+  const fieldLabel = editing
+    ? `Replace API key for ${providerLabel}`
+    : `API key for ${providerLabel}`
+
+  const handleSave = async () => {
     const key = apiKey.trim()
+    if (!key || pending) return
+
+    const targetProvider = whisperProvider
+    setPending('save')
+    setError(null)
+    setShowKey(false)
+    let succeeded = false
+
     try {
-      await invoke('set_api_key', { provider: whisperProvider, key })
-      setApiKeyStatus((prev) => ({ ...prev, [whisperProvider]: key.length > 0 }))
+      await invoke('set_api_key', { provider: targetProvider, key })
+      if (providerRef.current !== targetProvider) return
+
+      setStatusError(null)
+      setHasKey(true)
+      setLastFour(key.length >= 8 ? key.slice(-4) : null)
       setApiKey('')
-    } catch (e) {
-      console.error('set_api_key failed', e)
+      setShowKey(false)
+      setEditing(false)
+      setVerification('untested')
+      succeeded = true
+    } catch (saveError) {
+      if (providerRef.current === targetProvider) {
+        setError(errorMessage(saveError))
+      }
+    } finally {
+      if (providerRef.current === targetProvider) {
+        setPending(null)
+        requestFocus(succeeded ? 'replace' : 'input')
+      }
+    }
+  }
+
+  const handleRemove = async () => {
+    if (pending) return
+
+    const targetProvider = whisperProvider
+    setPending('remove')
+    setError(null)
+    let succeeded = false
+
+    try {
+      await invoke('set_api_key', { provider: targetProvider, key: '' })
+      if (providerRef.current !== targetProvider) return
+
+      setStatusError(null)
+      setHasKey(false)
+      setLastFour(null)
+      setApiKey('')
+      setShowKey(false)
+      setEditing(false)
+      setConfirmingRemove(false)
+      setVerification('untested')
+      succeeded = true
+    } catch (removeError) {
+      if (providerRef.current === targetProvider) {
+        setError(errorMessage(removeError))
+      }
+    } finally {
+      if (providerRef.current === targetProvider) {
+        setPending(null)
+        requestFocus(succeeded ? 'input' : 'confirm-remove')
+      }
+    }
+  }
+
+  const handleTest = async () => {
+    if (!hasKey || pending) return
+
+    const targetProvider = whisperProvider
+    setPending('test')
+    setError(null)
+    setVerification('testing')
+
+    try {
+      await invoke('test_whisper_key', { provider: targetProvider })
+      if (providerRef.current !== targetProvider) return
+      setVerification('verified')
+    } catch (testError) {
+      if (providerRef.current === targetProvider) {
+        setVerification('failed')
+        setError(errorMessage(testError))
+      }
+    } finally {
+      if (providerRef.current === targetProvider) {
+        setPending(null)
+        requestFocus('test')
+      }
+    }
+  }
+
+  const startEditing = () => {
+    if (pending) return
+    setEditing(true)
+    setApiKey('')
+    setShowKey(false)
+    setError(null)
+    setVerification('untested')
+    requestFocus('input')
+  }
+
+  const cancelEditing = () => {
+    if (pending) return
+    setEditing(false)
+    setApiKey('')
+    setShowKey(false)
+    setError(null)
+    setVerification('untested')
+    requestFocus('replace')
+  }
+
+  const startRemove = () => {
+    if (pending) return
+    setConfirmingRemove(true)
+    setError(null)
+    setVerification('untested')
+    requestFocus('confirm-remove')
+  }
+
+  const cancelRemove = () => {
+    if (pending) return
+    setConfirmingRemove(false)
+    setError(null)
+    setVerification('untested')
+    requestFocus('remove')
+  }
+
+  const handleCopyDocsUrl = async () => {
+    if (!docsUrl) return
+    try {
+      await navigator.clipboard.writeText(docsUrl)
+      setCopyError(null)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+      setCopyError(`Couldn't copy the link. Open ${docsUrl} in a browser.`)
+    }
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Escape' || pending) return
+
+    if (confirmingRemove) {
+      event.preventDefault()
+      event.stopPropagation()
+      cancelRemove()
+      return
+    }
+
+    if (editing) {
+      event.preventDefault()
+      event.stopPropagation()
+      cancelEditing()
+      return
+    }
+
+    if (apiKey) {
+      event.preventDefault()
+      event.stopPropagation()
+      setApiKey('')
+      setShowKey(false)
+      setError(null)
+      requestFocus('input')
     }
   }
 
   return (
-    <div className="grid gap-2 rounded-lg border p-3">
+    <div
+      className="grid gap-2 rounded-lg border p-3"
+      aria-busy={busy}
+      onKeyDown={handleKeyDown}
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <Label htmlFor="apiKey" className="flex items-center gap-2">
-          API key for {providerLabel}
-          <Badge variant={apiKeyStatus[whisperProvider] ? 'secondary' : 'outline'} className="text-xs">
-            {apiKeyStatus[whisperProvider] ? '✓ Saved' : 'Not set'}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <KeyRound className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          {showForm ? (
+            <Label htmlFor={fieldId}>{fieldLabel}</Label>
+          ) : (
+            <span className="text-sm font-medium">{fieldLabel}</span>
+          )}
+          <Badge
+            variant={
+              editing
+                ? 'outline'
+                : verification === 'failed'
+                  ? 'destructive'
+                  : status === 'saved'
+                    ? 'secondary'
+                    : status === 'missing' && statusError
+                      ? 'destructive'
+                      : 'outline'
+            }
+            aria-live="polite"
+          >
+            {!editing &&
+              verification === 'verified' &&
+              status === 'saved' && <Check aria-hidden />}
+            {statusLabel(status, verification, editing, statusError !== null)}
           </Badge>
-        </Label>
-        <InfoTip label={`API key for ${providerLabel}`} description={helpText} />
+        </div>
+        <InfoTip label={`API key for ${providerLabel}`} description={hint} />
       </div>
-      <div className="flex items-center gap-2">
-        <Input
-          id="apiKey"
-          type={showKey ? 'text' : 'password'}
-          value={apiKey}
-          onChange={(e) => setApiKey(e.target.value)}
-          placeholder={
-            apiKeyStatus[whisperProvider]
-              ? shared
-                ? '•••••••• (saved for transcription and cleanup)'
-                : '•••••••• (saved, enter new to overwrite)'
-              : 'sk-... / gsk_...'
-          }
-          className="flex-1 font-mono text-sm"
-        />
-        <Button type="button" variant="outline" size="sm" onClick={() => setShowKey((v) => !v)}>
-          {showKey ? 'Hide' : 'Show'}
-        </Button>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={handleApiKeySave} disabled={!apiKey.trim()}>
-          Save key
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={async () => {
-            await invoke('set_api_key', { provider: whisperProvider, key: '' })
-            setApiKey('')
-            setApiKeyStatus((prev) => ({ ...prev, [whisperProvider]: false }))
+
+      {status === 'checking' && (
+        <div
+          role="status"
+          className="flex h-8 items-center gap-2 rounded-lg border border-dashed px-2.5 text-sm text-muted-foreground"
+        >
+          <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
+          Checking for a saved key…
+        </div>
+      )}
+
+      {statusError && (
+        <p role="alert" className="text-xs break-words text-destructive">
+          {statusError}
+        </p>
+      )}
+
+      {showForm && (
+        <form
+          className="grid gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void handleSave()
           }}
         >
-          Delete
-        </Button>
-      </div>
+          <InputGroup>
+            <InputGroupInput
+              ref={inputRef}
+              id={fieldId}
+              type={showKey ? 'text' : 'password'}
+              value={apiKey}
+              onChange={(event) => {
+                const next = event.target.value
+                setApiKey(next)
+                if (!next) setShowKey(false)
+                setError(null)
+              }}
+              placeholder={
+                editing
+                  ? 'Enter a new key to replace the saved one'
+                  : providerOption?.keyPlaceholder ??
+                    'Paste the provider API key'
+              }
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={
+                [formatWarning ? warningId : null, error ? errorId : null]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
+              className="font-mono"
+            />
+            {apiKey.length > 0 && (
+              <InputGroupAddon align="inline-end" className="py-0 pr-1">
+                <InputGroupButton
+                  type="button"
+                  size="icon-sm"
+                  aria-label={showKey ? 'Hide API key' : 'Show API key'}
+                  aria-pressed={showKey}
+                  title={showKey ? 'Hide API key' : 'Show API key'}
+                  onClick={() => setShowKey((visible) => !visible)}
+                >
+                  {showKey ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                </InputGroupButton>
+              </InputGroupAddon>
+            )}
+          </InputGroup>
+
+          {(trimmedKey.length > 0 || hasKey) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {trimmedKey.length > 0 && (
+                <Button type="submit" size="sm">
+                  {editing ? 'Replace key' : 'Save key'}
+                </Button>
+              )}
+              {hasKey && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={cancelEditing}
+                >
+                  Cancel
+                </Button>
+              )}
+            </div>
+          )}
+        </form>
+      )}
+
+      {pending === 'save' && (
+        <div
+          role="status"
+          className="flex h-8 items-center gap-2 rounded-lg border border-dashed px-2.5 text-sm text-muted-foreground"
+        >
+          <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
+          Saving key…
+        </div>
+      )}
+
+      {status === 'saved' && !editing && (
+        <>
+          <div className="flex h-8 items-center rounded-lg border bg-muted/30 px-2.5">
+            <span
+              className="font-mono text-sm tracking-widest text-foreground"
+              aria-hidden
+            >
+              ••••••••
+            </span>
+            {lastFour && (
+              <span
+                className="ml-2 font-mono text-xs text-foreground/80"
+                aria-hidden
+              >
+                ending in {lastFour}
+              </span>
+            )}
+            <span className="sr-only">
+              {lastFour
+                ? `Saved API key ending in ${lastFour}`
+                : 'Saved API key'}
+            </span>
+          </div>
+
+          {pending === null && !confirmingRemove && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                ref={testRef}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleTest()}
+              >
+                {verification === 'verified' || verification === 'failed'
+                  ? 'Test again'
+                  : 'Test key'}
+              </Button>
+              <Button
+                ref={replaceRef}
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={startEditing}
+              >
+                Replace key
+              </Button>
+              <Button
+                ref={removeRef}
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-destructive hover:bg-destructive/10 hover:text-destructive focus-visible:border-destructive/40 focus-visible:ring-destructive/20"
+                onClick={startRemove}
+              >
+                Remove key
+              </Button>
+            </div>
+          )}
+
+          {pending === 'test' && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+            >
+              <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
+              Testing key with a silent sample…
+            </div>
+          )}
+
+          {confirmingRemove && (
+            <div
+              role="group"
+              aria-label="Confirm key removal"
+              className="grid gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-2.5"
+            >
+              <p role="alert" className="text-xs text-destructive">
+                {shared
+                  ? 'Remove the saved key? Transcription and cleanup will stop working until you add it again.'
+                  : 'Remove the saved key? Transcription will stop working until you add it again.'}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {pending === 'remove' ? (
+                  <span
+                    role="status"
+                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+                  >
+                    <LoaderCircle
+                      className="size-3.5 animate-spin"
+                      aria-hidden
+                    />
+                    Removing…
+                  </span>
+                ) : (
+                  <>
+                    <Button
+                      ref={confirmRemoveRef}
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => void handleRemove()}
+                    >
+                      Yes, remove key
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={cancelRemove}
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {verification === 'verified' && (
+            <p
+              role="status"
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+            >
+              <Check className="size-3.5" aria-hidden />
+              Key verified with a silent audio sample.
+            </p>
+          )}
+        </>
+      )}
+
+      {formatWarning && (
+        <p
+          id={warningId}
+          className="text-xs text-amber-700 dark:text-amber-400"
+        >
+          {formatWarning}
+        </p>
+      )}
+
+      {error && (
+        <p
+          id={errorId}
+          role="alert"
+          className="text-xs break-words text-destructive"
+        >
+          {error}
+        </p>
+      )}
+
+      {docsUrl && (
+        <div className="text-right text-xs">
+          {desktop ? (
+            <>
+              <Button
+                type="button"
+                variant="link"
+                size="xs"
+                className="h-auto min-h-6 whitespace-normal px-0 py-1 text-left text-xs"
+                onClick={() => void handleCopyDocsUrl()}
+              >
+                {copied
+                  ? 'Key page link copied'
+                  : `Copy ${providerLabel} key page link`}
+              </Button>
+              <span className="sr-only" role="status">
+                {copied ? 'Key page link copied' : ''}
+              </span>
+              {copyError && (
+                <p
+                  role="alert"
+                  className="mt-1 break-words text-left text-destructive"
+                >
+                  {copyError}
+                </p>
+              )}
+            </>
+          ) : (
+            <a
+              href={docsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block min-h-6 rounded-sm py-1 font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              Open {providerLabel} key page
+            </a>
+          )}
+        </div>
+      )}
     </div>
   )
 }
-

@@ -8,7 +8,7 @@ import {
   WHISPER_PROVIDER_OPTIONS,
   type WhisperProviderOption,
 } from './options'
-import { InfoTip } from '@/components/model/shared/info-tip'
+import { InfoTip } from '@/components/shared/info-tip'
 import { OptionDropdown } from '@/components/model/shared/option-dropdown'
 
 export function ProviderSection({
