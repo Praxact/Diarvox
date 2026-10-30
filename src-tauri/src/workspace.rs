@@ -135,8 +135,8 @@ mod tests {
     #[ignore]
     fn transcribe_fixture_end_to_end_should_return_transcript() {
         let wav = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src")
-            .join("test")
+            .join("assets")
+            .join("probes")
             .join("speech_test.wav");
         if !wav.exists() {
             eprintln!("SKIP: speech_test.wav missing");

@@ -23,7 +23,7 @@ pub(super) const TIMEOUT_SAFETY_FACTOR: f32 = 2.0;
 
 /// Cost units per wall-clock second, fitted on an AMD Vega 8 (8 logical cores,
 /// 7.6 GB) with whisper-cli 1.9.3-dev in greedy mode, against five models
-/// measured over `test/sample1.wav`. Units are relative to `tiny = 1.0`; the fit
+/// measured over `assets/probes/speech_test.wav`. Units are relative to `tiny = 1.0`; the fit
 /// reproduces every measured model to within 0.4%.
 ///
 /// This is a placeholder until host calibration replaces it. It is only correct
@@ -67,7 +67,7 @@ pub(crate) const CALIBRATION_REV: u32 = 1;
 /// near a second.
 const CALIBRATION_PROBE_WAV: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/src/test/speech_test.wav"
+    "/assets/probes/speech_test.wav"
 ));
 
 /// Records the host's measured speed.

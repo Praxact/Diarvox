@@ -256,8 +256,8 @@ mod tests {
 
     fn fixture(name: &str) -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src")
-            .join("test")
+            .join("assets")
+            .join("probes")
             .join(name)
     }
 
@@ -288,7 +288,7 @@ mod tests {
     #[test]
     fn validate_should_reject_directories() {
         let err = validate_audio_file(&fixture("")).unwrap_err();
-        // src/test exists as a dir → passes the exists check, fails is_file
+        // assets/probes exists as a dir → passes the exists check, fails is_file
         assert!(
             err.to_string().contains("not a file") || err.to_string().contains("not found"),
             "{err:#}"

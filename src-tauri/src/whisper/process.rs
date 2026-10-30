@@ -59,7 +59,7 @@ fn thread_count() -> usize {
 /// Model used for the GPU self-test canary (smallest = fastest + most fragile,
 /// so a pass here generalizes to larger models sharing the same kernels).
 pub(crate) const GPU_PROBE_MODEL: &str = "ggml-tiny.bin";
-/// Ground-truth transcript of the embedded probe clip (`test/speech_test.wav`)
+/// Ground-truth transcript of the embedded probe clip (`assets/probes/speech_test.wav`)
 /// as transcribed on CPU. The GPU candidate must resemble the whole sentence,
 /// not merely contain a phrase — a broken Vulkan backend confabulates fluent,
 /// full-length text that sails past substring checks.
@@ -86,7 +86,7 @@ pub(crate) const GPU_PROBE_REV: u32 = 6;
 /// Probe audio, embedded at compile time so no runtime fixture file is needed.
 const GPU_PROBE_WAV: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/src/test/speech_test.wav"
+    "/assets/probes/speech_test.wav"
 ));
 
 /// Minimum clip length (secs) for the coverage guard — short utterances can
@@ -877,7 +877,7 @@ mod tests {
     #[test]
     #[ignore]
     fn transcribe_via_cli_should_transcribe_sample_wav() {
-        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test");
+        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/probes");
         let speech = test_dir.join("speech_test.wav");
         if !speech.exists() {
             eprintln!("SKIP: speech_test.wav missing");
@@ -908,7 +908,7 @@ mod tests {
     #[test]
     #[ignore]
     fn transcribe_via_cli_should_return_empty_for_noise() {
-        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test");
+        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/probes");
         for name in ["noise_loud.wav", "noise_crackle.wav", "silence.wav"] {
             let p = test_dir.join(name);
             if !p.exists() {

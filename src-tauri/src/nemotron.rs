@@ -398,7 +398,7 @@ mod tests {
         // Live sidecar test (see workspace.rs precedent): needs the vendored
         // binary + GGUF weights. Proves the fixed spawn path end to end,
         // including the never-pre-create `-o` contract.
-        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test");
+        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/probes");
         let wav = test_dir.join("speech_test.wav");
         if !wav.exists() {
             eprintln!("SKIP: speech_test.wav missing");
@@ -422,7 +422,7 @@ mod tests {
         // Multi-speaker meeting clip (mp3 container): proves the full
         // production path — symphonia decode of a non-wav import, temp WAV
         // staging, spawn, `-o` parse. Needs vendored binary + GGUF weights.
-        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/test");
+        let test_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/audio");
         let mp3 = test_dir.join("diarized-test.mp3");
         if !mp3.exists() {
             eprintln!("SKIP: diarized-test.mp3 missing");

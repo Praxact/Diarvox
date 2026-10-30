@@ -51,7 +51,7 @@ fn main() -> Result<()> {
     let files = if args.len() > 1 {
         args[1..].to_vec()
     } else {
-        vec!["src/test/sample2.wav".into(), "src/test/sample3.wav".into()]
+        vec!["assets/probes/speech_test.wav".into()]
     };
     for f in &files {
         let out = f.replace(".wav", "_df.wav");
