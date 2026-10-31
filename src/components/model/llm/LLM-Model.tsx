@@ -23,7 +23,7 @@ import { useLlmModelCatalog } from './use-llm-model-catalog'
 import { buildLlmWarnings } from './build-warnings'
 import { LlmWarnings } from './warnings'
 
-export function LLM({
+function LLM({
   enabled,
   onEnabledChange,
   provider,

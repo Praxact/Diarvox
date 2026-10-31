@@ -92,15 +92,6 @@ export interface DictationSettings {
   speakerLabels: boolean; // workspace imports: diarize + Speaker N: lines
 }
 
-/** GPU self-test verdict. `mode` records which compute path actually produced a
- *  correct transcript, since a driver can advertise fp16 and compute it wrongly. */
-export interface GpuProbe {
-  verifiedOk: boolean;
-  whisperVersion: string;
-  probeRev: number;
-  mode?: 'cpu' | 'gpuF16' | 'gpuF32';
-}
-
 export const DEFAULT_SETTINGS: DictationSettings = {
   hotkey: 'Ctrl+Alt',
   hotkeyMode: 'hold',

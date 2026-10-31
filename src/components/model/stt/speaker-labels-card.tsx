@@ -45,7 +45,7 @@ function modelStatus(
   return "missing"
 }
 
-export function SpeakerLabelsCard({ className }: { className?: string }) {
+function SpeakerLabelsCard({ className }: { className?: string }) {
   const desktop = isTauri()
   const [checking, setChecking] = useState(desktop)
   const [ready, setReady] = useState(false)
