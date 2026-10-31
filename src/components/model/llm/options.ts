@@ -11,13 +11,6 @@ import {
   type LlmProviderId,
 } from '@/lib/tauri'
 
-export type LlmKeyStatus =
-  | 'checking'
-  | 'saved'
-  | 'missing'
-  | 'unavailable'
-  | 'error'
-
 export const DEFAULT_LLM_BASE_URL = 'http://localhost:11434/v1'
 
 type ProviderMeta = {

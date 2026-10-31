@@ -1,8 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { Sparkles, TriangleAlert } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Sparkles } from 'lucide-react'
 import {
   Card,
   CardContent,
@@ -10,33 +8,20 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
-import {
-  isTauri,
-  listLlmModels,
-  type LlmModelOption,
-  type LlmProviderOption,
-} from '@/lib/tauri'
-import { InfoTip } from '@/components/shared/info-tip'
-import { ApiKeySection } from './api-key-section'
+import type { LlmProviderOption } from '@/lib/tauri'
+import { ProviderKeySection } from '../shared/provider-key/provider-key-section'
+import { LlmCleanupToggle } from './cleanup-toggle'
 import { EndpointSection } from './endpoint-section'
 import { GenerationSection } from './generation-section'
 import { ModelSection } from './model-section'
 import { PromptSection } from './prompt-section'
 import { ProviderSection } from './provider-section'
-import {
-  isAzureProvider,
-  isLocalProvider,
-  providerLabel,
-  validateLlmMaxTokens,
-  validateLlmPrompt,
-  validateLlmTemperature,
-  validateModelId,
-  validateProviderBaseUrl,
-  type LlmKeyStatus,
-} from './options'
+import { isAzureProvider, isLocalProvider } from './options'
+import { useLlmKeySection } from './use-llm-key-section'
+import { useLlmModelCatalog } from './use-llm-model-catalog'
+import { buildLlmWarnings } from './build-warnings'
+import { LlmWarnings } from './warnings'
 
 export function LLM({
   enabled,
@@ -71,62 +56,30 @@ export function LLM({
   onTemperatureChange?: (temperature: number) => void
   className?: string
 }) {
-  const [keyStatus, setKeyStatus] = useState<{
-    provider: LlmProviderOption
-    status: LlmKeyStatus
-  }>({ provider: '', status: 'checking' })
-  const [modelCatalog, setModelCatalog] = useState<{
-    provider: LlmProviderOption
-    models: LlmModelOption[]
-  }>({ provider: '', models: [] })
-  const handleKeyStatusChange = useCallback(
-    (status: LlmKeyStatus) => {
-      setKeyStatus({ provider, status })
-    },
-    [provider],
-  )
-
-  useEffect(() => {
-    if (!isTauri()) return
-
-    let cancelled = false
-    void listLlmModels(provider)
-      .then((models) => {
-        if (!cancelled) setModelCatalog({ provider, models })
-      })
-      .catch(() => {
-        if (!cancelled) setModelCatalog({ provider, models: [] })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [provider])
-
-  const modelOptions = modelCatalog.provider === provider ? modelCatalog.models : []
+  const modelOptions = useLlmModelCatalog(provider)
   const local = isLocalProvider(provider)
   const endpoint = local || isAzureProvider(provider)
-  const warnings: string[] = []
-  if (enabled) {
-    const modelError = validateModelId(model)
-    if (modelError) warnings.push(modelError)
-    const promptError = validateLlmPrompt(prompt)
-    if (promptError) warnings.push(promptError)
-    const maxTokensError = validateLlmMaxTokens(maxTokens)
-    if (maxTokensError) warnings.push(maxTokensError)
-    const temperatureError = validateLlmTemperature(temperature)
-    if (temperatureError) warnings.push(temperatureError)
-    if (endpoint) {
-      const urlError = validateProviderBaseUrl(provider, baseUrl)
-      if (urlError) warnings.push(urlError)
-    }
-    if (
-      !local &&
-      keyStatus.provider === provider &&
-      keyStatus.status === 'missing'
-    ) {
-      warnings.push(`Add an API key for ${providerLabel(provider)}.`)
-    }
-  }
+  const keySection = useLlmKeySection({
+    provider,
+    model,
+    baseUrl,
+    prompt,
+    maxTokens,
+    temperature,
+  })
+  const warnings = buildLlmWarnings({
+    enabled,
+    provider,
+    model,
+    baseUrl,
+    prompt,
+    maxTokens,
+    temperature,
+    endpoint,
+    local,
+    keyStatus: keySection.status,
+    keyError: keySection.statusError,
+  })
 
   return (
     <Card className={cn(className)}>
@@ -140,27 +93,10 @@ export function LLM({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
-          <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-2">
-              <Label htmlFor="llmCleanupEnabled">Clean up transcripts</Label>
-              <InfoTip
-                label="Clean up transcripts"
-                description="Removes fillers and fixes punctuation with the selected provider. Off by default."
-              />
-            </div>
-            <p id="llmCleanupEnabled-hint" className="sr-only">
-              Removes fillers and fixes punctuation with the selected provider. Off by default.
-            </p>
-          </div>
-          <Switch
-            id="llmCleanupEnabled"
-            checked={enabled}
-            onCheckedChange={(value) => onEnabledChange?.(Boolean(value))}
-            aria-label="Enable LLM cleanup"
-            aria-describedby="llmCleanupEnabled-hint"
-          />
-        </div>
+        <LlmCleanupToggle
+          enabled={enabled}
+          onEnabledChange={onEnabledChange}
+        />
 
         <ProviderSection provider={provider} onProviderChange={onProviderChange} />
         {endpoint && (
@@ -170,18 +106,7 @@ export function LLM({
             onBaseUrlChange={onBaseUrlChange}
           />
         )}
-        {!local && (
-          <ApiKeySection
-            key={provider}
-            provider={provider}
-            model={model}
-            baseUrl={baseUrl}
-            prompt={prompt}
-            maxTokens={maxTokens}
-            temperature={temperature}
-            onStatusChange={handleKeyStatusChange}
-          />
-        )}
+        {!local && <ProviderKeySection section={keySection} />}
         <ModelSection
           provider={provider}
           model={model}
@@ -196,19 +121,7 @@ export function LLM({
         />
         <PromptSection prompt={prompt} onPromptChange={onPromptChange} />
 
-        {warnings.length > 0 && (
-          <Alert variant="destructive">
-            <TriangleAlert />
-            <AlertTitle>Check the cleanup settings</AlertTitle>
-            <AlertDescription>
-              <ul className="list-disc pl-4">
-                {warnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
+        <LlmWarnings warnings={warnings} />
       </CardContent>
     </Card>
   )

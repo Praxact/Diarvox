@@ -100,6 +100,50 @@ export const PROVIDER_MODEL_OPTIONS: Record<WhisperProviderOption, { value: stri
   ],
 }
 
+/** Local models when available, otherwise the provider's cloud catalog. */
+export function getWhisperModelOptions(
+  provider: string,
+  localModels: WhisperModelOption[],
+): WhisperModelOption[] {
+  if (provider !== 'local') {
+    return PROVIDER_MODEL_OPTIONS[provider as WhisperProviderOption] ?? []
+  }
+  return localModels.length > 0 ? localModels : WHISPER_MODEL_OPTIONS
+}
+
+/** Selected model, falling back to the provider row or a label-only entry. */
+export function getCurrentWhisperModel(
+  models: WhisperModelOption[],
+  modelInfo: WhisperModelOption | undefined,
+  value: string,
+): WhisperModelOption {
+  return (
+    models.find((model) => model.value === value) ??
+    modelInfo ?? { value, label: value }
+  )
+}
+
+/** Whether the selected local model needs a download or memory warning. */
+export function whisperModelNeedsAttention(
+  isLocal: boolean,
+  isDownloaded: boolean,
+  modelInfo: WhisperModelOption | undefined,
+): boolean {
+  if (!isLocal) return false
+  if (!isDownloaded) return true
+  return (
+    modelInfo?.capability === 'tight' ||
+    modelInfo?.capability === 'insufficientMemory'
+  )
+}
+
+/** Helper copy under the model label. */
+export function whisperModelHelpText(isLocal: boolean): string {
+  return isLocal
+    ? 'Pick any model that fits your machine. The next dictation uses it. Large models need a 1.5–3 GB download.'
+    : 'The next dictation uses this cloud model. It runs on the provider, not on this machine.'
+}
+
 const titleCase = (s: string) =>
   s
     .split('-')

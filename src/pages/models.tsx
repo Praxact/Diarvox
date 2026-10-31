@@ -139,6 +139,7 @@ export default function ModelsPage({
         />
         <SpeakerLabelsCard />
         <LLM
+          key={settings.llmProvider}
           enabled={settings.llmCleanupEnabled}
           onEnabledChange={(value) => onUpdate('llmCleanupEnabled', value)}
           provider={settings.llmProvider}
