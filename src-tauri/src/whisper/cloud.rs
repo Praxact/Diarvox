@@ -18,6 +18,7 @@ use super::output::write_temp_wav_16k;
 use super::process::transcribe_timeout;
 use crate::rig_support::{block_on, provider_error};
 use crate::settings::GpuProbeMode;
+use crate::temp_guard::remove_on_drop;
 
 /// The app feeds every backend 16 kHz mono samples.
 const SAMPLE_RATE: f32 = 16_000.0;
@@ -96,9 +97,7 @@ fn build_request(
     prompt: Option<&str>,
 ) -> Result<TranscriptionRequest> {
     let wav_path = write_temp_wav_16k(samples)?;
-    let _guard = scopeguard::guard(wav_path.clone(), |path| {
-        let _ = std::fs::remove_file(path);
-    });
+    let _guard = remove_on_drop(wav_path.clone());
     let wav_bytes = std::fs::read(&wav_path).context("read temp wav for upload")?;
 
     let mut builder = TranscriptionRequestBuilder::new(wav_bytes).filename("audio.wav".to_string());
@@ -139,9 +138,7 @@ fn openrouter_transcribe(
 
     // Write temp WAV for upload (same 16k mono as local)
     let wav_path = write_temp_wav_16k(samples)?;
-    let _guard = scopeguard::guard(wav_path.clone(), |p| {
-        let _ = std::fs::remove_file(&p);
-    });
+    let _guard = remove_on_drop(wav_path.clone());
     let wav_bytes = std::fs::read(&wav_path).context("read temp wav for upload")?;
 
     let client = reqwest::blocking::Client::builder()

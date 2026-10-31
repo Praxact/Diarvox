@@ -157,18 +157,21 @@ struct HookShared {
 /// Global accessible from the Win32 callback (single-instance by design).
 static HOOK_STATE: OnceLock<Arc<HookShared>> = OnceLock::new();
 
+/// Applies `update` to the hook state when the hook is installed; no-op before.
+fn update_hook_state(update: impl FnOnce(&HookShared)) {
+    if let Some(state) = HOOK_STATE.get() {
+        update(state);
+    }
+}
+
 /// Updates the active combo at runtime (settings "press your new combo").
 pub fn set_combo(combo: HotkeyCombo) {
-    if let Some(state) = HOOK_STATE.get() {
-        *state.combo.write().unwrap() = combo;
-    }
+    update_hook_state(|state| *state.combo.write().unwrap() = combo);
 }
 
 /// Updates the press behavior at runtime (hotkey mode toggle).
 pub fn set_mode(mode: HotkeyMode) {
-    if let Some(state) = HOOK_STATE.get() {
-        *state.mode.write().unwrap() = mode;
-    }
+    update_hook_state(|state| *state.mode.write().unwrap() = mode);
 }
 
 /// The low-level keyboard hook. Must return fast; delegate everything heavy.

@@ -27,6 +27,4 @@ pub(crate) use process::{
     hidden_whisper_command, probed_gpu_mode, run_gpu_probe, seed_gpu_mode_from_cache,
     whisper_cli_version, GPU_PROBE_REV,
 };
-pub(crate) use provider::{
-    provider_for, GroqProvider, OpenAIProvider, OpenRouterProvider, WhisperProvider,
-};
+pub(crate) use provider::{cloud_provider_for, provider_for};

@@ -18,7 +18,7 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 use symphonia::core::sample::Sample;
 
-use crate::audio::resample_to_16k_mono;
+use crate::audio::{i16_samples_to_f32, resample_to_16k_mono};
 
 /// Whisper input rate — every decode output is normalized to this.
 pub(crate) const TARGET_SAMPLE_RATE: u32 = 16000;
@@ -106,11 +106,7 @@ fn decode_wav(path: &Path) -> Result<(Vec<f32>, u32, u16)> {
                 .collect::<Result<Vec<_>, _>>()
                 .context("failed to decode WAV samples")?
         }
-        _ => reader
-            .samples::<i16>()
-            .map(|s| s.map(|v| v as f32 / 32768.0))
-            .collect::<Result<Vec<_>, _>>()
-            .context("failed to decode WAV samples")?,
+        _ => i16_samples_to_f32(&mut reader)?,
     };
     Ok((interleaved, spec.sample_rate, spec.channels))
 }

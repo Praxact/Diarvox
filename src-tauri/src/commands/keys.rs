@@ -25,7 +25,7 @@ impl ApiKeyStatus {
 /// Returns whether a key is stored and its last-four hint. Never returns the key.
 #[tauri::command]
 pub(crate) fn get_api_key_status(provider: String) -> ApiKeyStatus {
-    ApiKeyStatus::from_key(provider_keys::get_provider_key(&provider))
+    key_status(&provider, provider_keys::get_provider_key)
 }
 
 /// Stores or deletes the shared provider key. Empty `key` deletes it for both
@@ -33,13 +33,30 @@ pub(crate) fn get_api_key_status(provider: String) -> ApiKeyStatus {
 #[tauri::command]
 pub(crate) fn set_api_key(app: AppHandle, provider: String, key: String) -> Result<(), String> {
     let key = key.trim();
-    let has_key = !key.is_empty();
-    provider_keys::set_provider_key(&provider, key)?;
+    store_key_and_notify(&app, &provider, key, provider_keys::set_provider_key)
+}
+
+/// Builds the IPC status for a provider's stored key via `fetch`.
+pub(crate) fn key_status(
+    provider: &str,
+    fetch: impl FnOnce(&str) -> Option<String>,
+) -> ApiKeyStatus {
+    ApiKeyStatus::from_key(fetch(provider))
+}
+
+/// Stores a provider key via `store` and broadcasts the change to the UI.
+pub(crate) fn store_key_and_notify(
+    app: &AppHandle,
+    provider: &str,
+    key: &str,
+    store: impl FnOnce(&str, &str) -> Result<(), String>,
+) -> Result<(), String> {
+    store(provider, key)?;
     let _ = app.emit(
         "provider-key:changed",
         serde_json::json!({
             "provider": provider,
-            "hasKey": has_key,
+            "hasKey": !key.is_empty(),
             "lastFour": provider_keys::last_four(key),
         }),
     );
@@ -71,21 +88,7 @@ pub(crate) async fn test_whisper_key(
     };
     let provider_for_task = provider.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let p: Box<dyn whisper::WhisperProvider> = match provider_for_task.as_str() {
-            "groq" => Box::new(whisper::GroqProvider {
-                model: model.to_string(),
-                api_key: key,
-            }),
-            "openai" => Box::new(whisper::OpenAIProvider {
-                model: model.to_string(),
-                api_key: key,
-            }),
-            "openrouter" => Box::new(whisper::OpenRouterProvider {
-                model: model.to_string(),
-                api_key: key,
-            }),
-            _ => return Err(anyhow::anyhow!("Unknown provider")),
-        };
+        let p = whisper::cloud_provider_for(&provider_for_task, model, key)?;
         p.transcribe(&samples, None, None)
     })
     .await

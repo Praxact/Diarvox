@@ -1,8 +1,8 @@
-use super::keys::ApiKeyStatus;
-use crate::{llm, provider_keys};
+use super::keys::{key_status, store_key_and_notify, ApiKeyStatus};
+use crate::llm;
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 
 pub(crate) const TEST_SAMPLE: &str = "um so i think we should uh ship the new build tomorrow";
 
@@ -36,7 +36,7 @@ pub(crate) fn list_llm_models(provider: String) -> Result<Vec<llm::LlmModelOptio
 /// Never returns the key.
 #[tauri::command]
 pub(crate) fn get_llm_key_status(provider: String) -> ApiKeyStatus {
-    ApiKeyStatus::from_key(llm::get_llm_api_key(&provider))
+    key_status(&provider, llm::get_llm_api_key)
 }
 
 /// Stores or deletes the shared provider key. Empty `key` deletes it for both
@@ -44,17 +44,7 @@ pub(crate) fn get_llm_key_status(provider: String) -> ApiKeyStatus {
 #[tauri::command]
 pub(crate) fn set_llm_key(app: AppHandle, provider: String, key: String) -> Result<(), String> {
     let key = key.trim();
-    let has_key = !key.is_empty();
-    llm::set_llm_api_key(&provider, key)?;
-    let _ = app.emit(
-        "provider-key:changed",
-        serde_json::json!({
-            "provider": provider,
-            "hasKey": has_key,
-            "lastFour": provider_keys::last_four(key),
-        }),
-    );
-    Ok(())
+    store_key_and_notify(&app, &provider, key, llm::set_llm_api_key)
 }
 
 /// Runs cleanup on the fixed sample. The config is validated before keyring or

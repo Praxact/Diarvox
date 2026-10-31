@@ -262,6 +262,17 @@ pub(crate) fn resample_to_16k_mono(
     Ok(out_mono)
 }
 
+/// Decodes a hound reader's i16 samples into f32 in [-1, 1).
+pub(crate) fn i16_samples_to_f32(
+    reader: &mut WavReader<impl std::io::Read + std::io::Seek>,
+) -> Result<Vec<f32>> {
+    reader
+        .samples::<i16>()
+        .map(|s| s.map(|v| v as f32 / 32768.0))
+        .collect::<Result<Vec<_>, _>>()
+        .context("failed to decode WAV samples")
+}
+
 /// Loads 16kHz mono WAV and converts i16 -> f32 in [-1.0, 1.0].
 /// Kept for tests/debug dumps — live path uses cpal+rubato, not hound (spec).
 #[allow(dead_code)]
@@ -287,11 +298,7 @@ pub(crate) fn load_audio_samples(path: &Path) -> Result<Vec<f32>> {
         );
     }
 
-    let samples: Vec<f32> = reader
-        .samples::<i16>()
-        .map(|s| s.map(|v| v as f32 / 32768.0))
-        .collect::<Result<Vec<_>, _>>()
-        .context("failed to decode WAV samples")?;
+    let samples = i16_samples_to_f32(&mut reader)?;
 
     if samples.is_empty() {
         anyhow::bail!("audio file contains no samples: {}", path.display());

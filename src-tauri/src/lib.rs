@@ -30,6 +30,7 @@ mod audio_decode;
 mod commands;
 mod daemon;
 mod nemotron;
+mod temp_guard;
 mod workspace;
 
 // Tauri shell — spec §3.5 / Step 6

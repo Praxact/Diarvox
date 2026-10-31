@@ -35,18 +35,17 @@ impl LocalProvider {
         max_tokens: u64,
         temperature: f64,
     ) -> Self {
-        Self {
+        Self::with_timeout(
             base_url,
             model,
             api_key,
             prompt,
             max_tokens,
             temperature,
-            timeout: LOCAL_TIMEOUT,
-        }
+            LOCAL_TIMEOUT,
+        )
     }
 
-    #[cfg(test)]
     fn with_timeout(
         base_url: String,
         model: String,

@@ -1,0 +1,39 @@
+[[ignore]]
+fingerprint = "3fb7879f49bf1670"
+reason = "set_combo/set_mode: two 3-line setters on different hook fields; a field-accessor abstraction costs more than the duplication"
+
+[[ignore]]
+fingerprint = "5d3b38fbab842e72"
+reason = "setter closures differ only in the hook field they update"
+
+[[ignore]]
+fingerprint = "515e0e70ccc408bd"
+reason = "is_supported_provider checks the provider allow-list; has_provider_key checks the keyring - same .is_some() shape, different semantics"
+
+[[ignore]]
+fingerprint = "6283b4c6363ef530"
+reason = "sort tiebreaker closures on different types"
+
+[[ignore]]
+fingerprint = "84fe42afc95f243e"
+reason = "get_settings/get_last_error: distinct Tauri commands with different state and return types"
+
+[[ignore]]
+fingerprint = "908a0ed500d6f0ad"
+reason = "Local/CloudProvider::clean: thin adapters; request construction already shared via build_request"
+
+[[ignore]]
+fingerprint = "aa5f7cca35cddffc"
+reason = "set_api_key/set_llm_key: one-line IPC shims; logic shared in store_key_and_notify"
+
+[[ignore]]
+fingerprint = "bfbc1bc2479e0bf1"
+reason = "get_api_key_status/get_llm_key_status: one-line IPC shims; logic shared in key_status"
+
+[[ignore]]
+fingerprint = "fa1fe124d7fc125f"
+reason = "LocalProvider::with_timeout vs CloudProvider::new: distinct constructors for intentionally different provider types"
+
+[[ignore]]
+fingerprint = "a289c56e12194431"
+reason = "sample-mapping closures differ: i16 uses fixed 32768 divisor, i32 divides by a bit-depth scale"

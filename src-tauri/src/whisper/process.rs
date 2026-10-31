@@ -29,6 +29,7 @@ use super::output::{
 };
 use super::WHISPER_MODEL_PATH;
 use crate::settings::GpuProbeMode;
+use crate::temp_guard::remove_on_drop;
 
 /// Env var that stops llama.cpp's Vulkan backend advertising fp16, so it computes
 /// in f32 instead. Set only when the GPU probe cleared *this* path; see
@@ -259,9 +260,7 @@ pub(crate) fn run_gpu_probe() -> bool {
     // Decode through the real preprocessing path so the probe exercises what
     // production transcriptions exercise.
     let tmp = unique_temp_path("probe.wav");
-    let _guard = scopeguard::guard(tmp.clone(), |p| {
-        let _ = std::fs::remove_file(&p);
-    });
+    let _guard = remove_on_drop(tmp.clone());
     if let Err(e) = std::fs::write(&tmp, GPU_PROBE_WAV) {
         eprintln!("gpu probe: cannot stage probe wav ({e:#}) — GPU denied");
         return false;
@@ -406,15 +405,9 @@ pub(super) fn transcribe_via_cli_inner(
     let temp_wav = write_temp_wav_16k(samples)?;
     let temp_out = unique_temp_path("out.txt");
     let temp_err = unique_temp_path("err.txt");
-    let _guard_wav = scopeguard::guard(temp_wav.clone(), |p| {
-        let _ = std::fs::remove_file(&p);
-    });
-    let _guard_out = scopeguard::guard(temp_out.clone(), |p| {
-        let _ = std::fs::remove_file(&p);
-    });
-    let _guard_err = scopeguard::guard(temp_err.clone(), |p| {
-        let _ = std::fs::remove_file(&p);
-    });
+    let _guard_wav = remove_on_drop(temp_wav.clone());
+    let _guard_out = remove_on_drop(temp_out.clone());
+    let _guard_err = remove_on_drop(temp_err.clone());
 
     let clip_secs = samples.len() as f32 / 16000.0;
     let timeout = transcribe_timeout(clip_secs, model_file, mode);

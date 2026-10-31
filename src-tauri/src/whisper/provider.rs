@@ -79,20 +79,15 @@ impl WhisperProvider for LocalProvider {
     }
 }
 
-pub(crate) struct GroqProvider {
-    pub model: String,
-    pub api_key: String,
-}
-pub(crate) struct OpenAIProvider {
-    pub model: String,
-    pub api_key: String,
-}
-pub(crate) struct OpenRouterProvider {
-    pub model: String,
-    pub api_key: String,
+/// Text-only cloud STT adapter. Groq, OpenAI and OpenRouter share the same
+/// shape, so the vendor id is carried as data instead of three copies.
+struct CloudProvider {
+    vendor: String,
+    model: String,
+    api_key: String,
 }
 
-impl WhisperProvider for GroqProvider {
+impl WhisperProvider for CloudProvider {
     fn transcribe(
         &self,
         samples: &[f32],
@@ -100,7 +95,7 @@ impl WhisperProvider for GroqProvider {
         prompt: Option<&str>,
     ) -> Result<String> {
         cloud_transcribe(
-            "groq",
+            &self.vendor,
             &self.model,
             &self.api_key,
             samples,
@@ -109,38 +104,20 @@ impl WhisperProvider for GroqProvider {
         )
     }
 }
-impl WhisperProvider for OpenAIProvider {
-    fn transcribe(
-        &self,
-        samples: &[f32],
-        language: Option<&str>,
-        prompt: Option<&str>,
-    ) -> Result<String> {
-        cloud_transcribe(
-            "openai",
-            &self.model,
-            &self.api_key,
-            samples,
-            language,
-            prompt,
-        )
-    }
-}
-impl WhisperProvider for OpenRouterProvider {
-    fn transcribe(
-        &self,
-        samples: &[f32],
-        language: Option<&str>,
-        prompt: Option<&str>,
-    ) -> Result<String> {
-        cloud_transcribe(
-            "openrouter",
-            &self.model,
-            &self.api_key,
-            samples,
-            language,
-            prompt,
-        )
+
+/// Builds the cloud adapter for one of the supported cloud provider ids.
+pub(crate) fn cloud_provider_for(
+    provider: &str,
+    model: String,
+    api_key: String,
+) -> Result<Box<dyn WhisperProvider>> {
+    match provider {
+        "groq" | "openai" | "openrouter" => Ok(Box::new(CloudProvider {
+            vendor: provider.to_string(),
+            model,
+            api_key,
+        })),
+        _ => anyhow::bail!("Unknown whisper provider: {provider}"),
     }
 }
 
@@ -155,29 +132,10 @@ pub(crate) fn provider_for(
             use_gpu,
             gpu_mode: probed_gpu_mode(),
         })),
-        "groq" => {
-            let key =
-                get_provider_key("groq").context("No API key for groq — set it in Settings")?;
-            Ok(Box::new(GroqProvider {
-                model: model_file.to_string(),
-                api_key: key,
-            }))
-        }
-        "openai" => {
-            let key =
-                get_provider_key("openai").context("No API key for openai — set it in Settings")?;
-            Ok(Box::new(OpenAIProvider {
-                model: model_file.to_string(),
-                api_key: key,
-            }))
-        }
-        "openrouter" => {
-            let key = get_provider_key("openrouter")
-                .context("No API key for openrouter — set it in Settings")?;
-            Ok(Box::new(OpenRouterProvider {
-                model: model_file.to_string(),
-                api_key: key,
-            }))
+        "groq" | "openai" | "openrouter" => {
+            let key = get_provider_key(provider)
+                .with_context(|| format!("No API key for {provider} — set it in Settings"))?;
+            cloud_provider_for(provider, model_file.to_string(), key)
         }
         _ => anyhow::bail!("Unknown whisper provider: {provider}"),
     }

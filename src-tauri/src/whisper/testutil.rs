@@ -5,6 +5,7 @@ use std::path::Path;
 
 use super::catalog::find_whisper_model_path_for_file;
 use super::model_spec::model_requirements;
+use crate::audio::i16_samples_to_f32;
 
 pub(super) fn load_test_wav_16k(path: &Path) -> Result<Vec<f32>> {
     let mut reader = hound::WavReader::open(path)
@@ -17,11 +18,7 @@ pub(super) fn load_test_wav_16k(path: &Path) -> Result<Vec<f32>> {
             spec.channels
         );
     }
-    let samples: Vec<f32> = reader
-        .samples::<i16>()
-        .map(|s| s.map(|v| v as f32 / 32768.0))
-        .collect::<Result<Vec<_>, _>>()
-        .context("failed to decode WAV samples")?;
+    let samples = i16_samples_to_f32(&mut reader)?;
     if samples.is_empty() {
         anyhow::bail!("audio file contains no samples: {}", path.display());
     }

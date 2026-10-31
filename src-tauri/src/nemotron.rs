@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use wait_timeout::ChildExt;
 
+use crate::temp_guard::remove_on_drop;
 use crate::whisper;
 
 /// GGUF weights filename for the vendored diarization model.
@@ -141,18 +142,12 @@ pub(crate) fn diarize_file(path: &Path, audio_secs: f32) -> Result<Vec<SpeakerSe
 
     let (samples, _) = crate::audio_decode::decode_to_16k_mono(path)?;
     let temp_wav = whisper::write_temp_wav_16k(&samples)?;
-    let _guard_wav = scopeguard::guard(temp_wav.clone(), |p| {
-        let _ = std::fs::remove_file(&p);
-    });
+    let _guard_wav = remove_on_drop(temp_wav.clone());
 
     let temp_out = nemo_unique_temp_path("json");
-    let _guard_out = scopeguard::guard(temp_out.clone(), |p| {
-        let _ = std::fs::remove_file(&p);
-    });
+    let _guard_out = remove_on_drop(temp_out.clone());
     let temp_err = temp_out.with_extension("err.txt");
-    let _guard_err = scopeguard::guard(temp_err.clone(), |p| {
-        let _ = std::fs::remove_file(&p);
-    });
+    let _guard_err = remove_on_drop(temp_err.clone());
 
     let timeout = nemo_timeout(audio_secs);
     println!(

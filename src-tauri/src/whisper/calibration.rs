@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 
 use crate::settings::GpuProbeMode;
+use crate::temp_guard::remove_on_drop;
 
 use super::catalog::find_whisper_cli_path;
 use super::output::unique_temp_path;
@@ -85,11 +86,16 @@ pub(crate) fn record_host_cost_rate(cost_rate: f64) {
 }
 
 /// The host's measured speed, or `None` when the host has never been measured.
+/// A cost rate is usable only when finite and strictly positive.
+fn usable_rate(value: &f64) -> bool {
+    value.is_finite() && *value > 0.0
+}
+
 fn host_rate_per_unit() -> Option<f64> {
     HOST_COST_RATE
         .get()
         .map(|slot| f64::from_bits(slot.load(Ordering::Relaxed)))
-        .filter(|value| value.is_finite() && *value > 0.0)
+        .filter(usable_rate)
 }
 
 /// Units per second to size budgets with: the host's measurement when present,
@@ -101,7 +107,7 @@ fn host_rate_per_unit() -> Option<f64> {
 /// machines wait longer, not less.
 fn cost_rate_for(measured: Option<f64>) -> f32 {
     measured
-        .filter(|value| value.is_finite() && *value > 0.0)
+        .filter(usable_rate)
         .map_or(COST_RATE_PER_UNIT, |value| value as f32)
 }
 
@@ -123,9 +129,7 @@ pub(crate) fn calibrate_host() -> Option<crate::settings::HostCalibration> {
         return None;
     }
     let tmp = unique_temp_path("calib.wav");
-    let _guard = scopeguard::guard(tmp.clone(), |p| {
-        let _ = std::fs::remove_file(&p);
-    });
+    let _guard = remove_on_drop(tmp.clone());
     if let Err(e) = std::fs::write(&tmp, CALIBRATION_PROBE_WAV) {
         eprintln!("calibration: cannot stage probe wav ({e:#}) — using the fallback scale");
         return None;
