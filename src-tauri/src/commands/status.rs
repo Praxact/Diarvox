@@ -1,3 +1,4 @@
+use crate::llm;
 use crate::whisper;
 use crate::whisper::find_whisper_cli_path;
 use crate::AppState;
@@ -11,8 +12,22 @@ pub struct HealthSnapshot {
     pub provider: String,
     pub model: String,
     pub model_downloaded: bool,
+    /// Catalog row for the selected local model, including capability. `None`
+    /// for cloud providers or an id outside the local catalog.
+    pub model_info: Option<whisper::WhisperModelInfo>,
     pub mic: Option<String>,
     pub key_present: bool,
+    /// Optional cleanup stage. Its settings are reported even when disabled so
+    /// the dashboard can show what is configured.
+    pub llm_cleanup_enabled: bool,
+    pub llm_provider: String,
+    pub llm_model: String,
+    /// A key is stored for the cleanup provider. False for self-hosted cleanup
+    /// and while cleanup is disabled.
+    pub llm_key_present: bool,
+    /// True when cleanup is disabled, or when it is enabled and both its
+    /// settings and (for cloud providers) its API key are usable.
+    pub llm_ready: bool,
     pub cli_present: bool,
     pub hotkey: String,
     pub hotkey_mode: String,
@@ -51,14 +66,26 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
     let gpu_verified = *state.gpu_verified.lock();
     let active_compute = active_compute_label(&settings, gpu_verified);
     let calibration = calibration_info(&settings);
+    let model_info = if local {
+        whisper::model_info_for(&settings.whisper_model)
+    } else {
+        None
+    };
+    let model_downloaded = if local {
+        model_info.as_ref().map_or_else(
+            || whisper::find_whisper_model_path_for_file(&settings.whisper_model).exists(),
+            |info| info.is_downloaded,
+        )
+    } else {
+        true
+    };
+    let llm_key_present = has_llm_key(&settings);
+    let llm_ready = llm_cleanup_ready(&settings, llm_key_present);
     HealthSnapshot {
         provider: settings.whisper_provider.clone(),
         model: settings.whisper_model.clone(),
-        model_downloaded: if local {
-            whisper::find_whisper_model_path_for_file(&settings.whisper_model).exists()
-        } else {
-            true
-        },
+        model_downloaded,
+        model_info,
         mic: settings.mic_device_id.clone(),
         key_present: if local {
             // Local needs no key; the dashboard shows n/a for it.
@@ -66,6 +93,11 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
         } else {
             crate::provider_keys::has_provider_key(&settings.whisper_provider)
         },
+        llm_cleanup_enabled: settings.llm_cleanup_enabled,
+        llm_provider: settings.llm_provider.clone(),
+        llm_model: settings.llm_model.clone(),
+        llm_key_present,
+        llm_ready,
         cli_present: find_whisper_cli_path().exists(),
         hotkey: settings.hotkey.clone(),
         hotkey_mode: settings.hotkey_mode.clone(),
@@ -73,6 +105,23 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
         active_compute,
         calibration,
     }
+}
+
+/// Cloud cleanup needs a key; self-hosted cleanup does not. When cleanup is
+/// disabled the key is not part of readiness, so skip the keyring lookup.
+fn has_llm_key(settings: &crate::settings::DictationSettings) -> bool {
+    settings.llm_cleanup_enabled
+        && settings.llm_provider != "local"
+        && crate::provider_keys::has_provider_key(&settings.llm_provider)
+}
+
+/// Mirrors the validation `clean_or_raw` does before attempting cleanup. A
+/// disabled stage is ready by definition; an enabled one must have valid
+/// settings and, for cloud providers, a stored key.
+fn llm_cleanup_ready(settings: &crate::settings::DictationSettings, key_present: bool) -> bool {
+    !settings.llm_cleanup_enabled
+        || (llm::config_from_settings(settings).is_ok()
+            && (settings.llm_provider == "local" || key_present))
 }
 
 /// Calibration state for display. A stored measurement is reported even when
@@ -153,6 +202,86 @@ mod tests {
         }
     }
 
+    fn cleanup_settings(provider: &str, model: &str) -> DictationSettings {
+        DictationSettings {
+            llm_cleanup_enabled: true,
+            llm_provider: provider.into(),
+            llm_model: model.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn llm_cleanup_should_be_ready_when_disabled() {
+        assert!(llm_cleanup_ready(&DictationSettings::default(), false));
+    }
+
+    #[test]
+    fn llm_cleanup_should_require_a_model_for_local_cleanup() {
+        let mut settings = cleanup_settings("local", "");
+        assert!(!llm_cleanup_ready(&settings, false));
+
+        settings.llm_model = "qwen2.5:7b".into();
+        assert!(llm_cleanup_ready(&settings, false));
+    }
+
+    #[test]
+    fn llm_cleanup_should_require_a_key_for_cloud_cleanup() {
+        let settings = cleanup_settings("groq", "llama-3.1-8b-instant");
+        assert!(!llm_cleanup_ready(&settings, false));
+        assert!(llm_cleanup_ready(&settings, true));
+    }
+
+    /// The cleanup fields are part of the unchecked `get_health` IPC contract;
+    /// keep them snake_case to match the TypeScript interface.
+    #[test]
+    fn health_snapshot_should_serialize_cleanup_fields_snake_case() {
+        let snapshot = HealthSnapshot {
+            provider: "local".into(),
+            model: "ggml-base.en.bin".into(),
+            model_downloaded: true,
+            model_info: None,
+            mic: None,
+            key_present: false,
+            llm_cleanup_enabled: true,
+            llm_provider: "groq".into(),
+            llm_model: "llama-3.1-8b-instant".into(),
+            llm_key_present: true,
+            llm_ready: true,
+            cli_present: true,
+            hotkey: "Ctrl+Alt".into(),
+            hotkey_mode: "hold".into(),
+            gpu_verified: None,
+            active_compute: None,
+            calibration: None,
+        };
+        let json = serde_json::to_string(&snapshot).expect("serializes");
+        for field in [
+            "llm_cleanup_enabled",
+            "llm_provider",
+            "llm_model",
+            "llm_key_present",
+            "llm_ready",
+        ] {
+            assert!(
+                json.contains(&format!("\"{field}\":")),
+                "expected {field} in {json}"
+            );
+        }
+        for camel in [
+            "llmCleanupEnabled",
+            "llmProvider",
+            "llmModel",
+            "llmKeyPresent",
+            "llmReady",
+        ] {
+            assert!(
+                !json.contains(camel),
+                "unexpected camelCase field {camel} in {json}"
+            );
+        }
+    }
+
     /// A stored measurement must be reported so Settings can show what was
     /// measured, not just that one exists.
     #[test]
@@ -217,6 +346,26 @@ mod tests {
             );
         }
         for camel in ["costRate", "probeAudioSecs", "whisperVersion"] {
+            assert!(
+                !json.contains(camel),
+                "unexpected camelCase field {camel} in {json}"
+            );
+        }
+    }
+
+    /// The selected model row is embedded in the health snapshot; its fields
+    /// must stay snake_case for the TypeScript interface.
+    #[test]
+    fn model_info_should_serialize_snake_case_to_match_the_snapshot() {
+        let info = whisper::model_info_for("ggml-base.en.bin").expect("base.en in catalog");
+        let json = serde_json::to_string(&info).expect("serializes");
+        for field in ["size_mb", "is_downloaded", "capability", "capability_hint"] {
+            assert!(
+                json.contains(&format!("\"{field}\":")),
+                "expected {field} in {json}"
+            );
+        }
+        for camel in ["sizeMb", "isDownloaded", "capabilityHint"] {
             assert!(
                 !json.contains(camel),
                 "unexpected camelCase field {camel} in {json}"

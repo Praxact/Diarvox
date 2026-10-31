@@ -21,6 +21,7 @@ import {
   NO_WHISPER_MODELS,
   PROVIDER_MODEL_OPTIONS,
   WHISPER_MODEL_OPTIONS,
+  modelStatusLabel,
   type WhisperModelOption,
   type WhisperProviderOption,
 } from './options'
@@ -36,18 +37,6 @@ function CapabilityNote({ opt }: { opt: WhisperModelOption }) {
       <span>{opt.capability_hint ?? (insufficient ? 'Not enough free memory.' : 'Low on free memory.')}</span>
     </span>
   )
-}
-
-function modelStatusLabel(
-  downloaded: boolean,
-  downloading: boolean,
-  capability?: WhisperModelOption['capability'],
-) {
-  if (downloading) return 'Downloading…'
-  if (!downloaded) return 'Not downloaded'
-  if (capability === 'insufficientMemory') return 'May not fit'
-  if (capability === 'tight') return 'Low memory'
-  return 'Downloaded'
 }
 
 function ModelRadioRow({
@@ -145,7 +134,9 @@ export function ModelSection({
 }) {
   const isLocal = whisperProvider === 'local'
   const models: WhisperModelOption[] = isLocal
-    ? WHISPER_MODEL_OPTIONS
+    ? whisperModels.length > 0
+      ? whisperModels
+      : WHISPER_MODEL_OPTIONS
     : (PROVIDER_MODEL_OPTIONS[whisperProvider as WhisperProviderOption] ?? [])
   const modelInfo = isLocal ? whisperModels.find((m) => m.value === whisperModel) : undefined
   const current: WhisperModelOption =

@@ -12,15 +12,25 @@ use std::sync::{
 };
 use std::time::{Duration, Instant};
 use tauri::State;
-/// Result of a dashboard test dictation (3s capture, transcribed, never pasted).
+/// Result of a dashboard test dictation: 3s capture, STT, and optional cleanup.
+/// Nothing is pasted.
 #[derive(Debug, Clone, Serialize)]
 pub struct TestDictationResult {
+    /// STT output before cleanup.
+    pub raw_transcript: String,
+    /// Final output: cleaned text when cleanup applied, otherwise the raw text.
     pub transcript: String,
-    pub latency_ms: u64,
+    pub cleanup_enabled: bool,
+    pub cleanup_applied: bool,
+    /// Sanitized reason cleanup fell back to the raw transcript.
+    pub cleanup_warning: Option<String>,
+    pub stt_latency_ms: u64,
+    pub cleanup_latency_ms: u64,
 }
 
-/// Records ~3s on the configured mic and transcribes without pasting,
-/// touching nothing else: no overlay, tray, or clipboard changes.
+/// Records ~3s on the configured mic, transcribes without pasting, then runs
+/// cleanup when enabled. Touches nothing else: no overlay, tray, or clipboard
+/// changes.
 #[tauri::command]
 pub(crate) async fn test_dictation(
     state: State<'_, Arc<AppState>>,
@@ -36,34 +46,51 @@ pub(crate) async fn test_dictation(
     // for the command lifetime, but the blocking closure requires 'static.
     // A plain bool is Copy + 'static, so it crosses freely.
     let use_gpu = state.local_gpu_allowed();
-    let (transcript, latency_ms) =
-        tokio::task::spawn_blocking(move || -> anyhow::Result<(String, u64)> {
-            let stop = Arc::new(AtomicBool::new(false));
-            let stopper = Arc::clone(&stop);
-            std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_secs(3));
-                stopper.store(true, Ordering::Relaxed);
-            });
-            let t0 = Instant::now();
-            let samples = capture_until_stopped(stop, mic, |_| {})?;
-            let p = whisper::provider_for(&provider, &model_file, use_gpu)?;
-            let transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;
-            let cleanup = llm::clean_or_raw(transcript.trim(), &cleanup_settings);
-            if let Some(warning) = &cleanup.warning {
-                eprintln!(
-                    "test dictation: cleanup skipped: {}",
-                    llm::loggable_warning(warning)
-                );
-            }
-            Ok((cleanup.text, t0.elapsed().as_millis() as u64))
+    let result = tokio::task::spawn_blocking(move || -> anyhow::Result<TestDictationResult> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopper = Arc::clone(&stop);
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(3));
+            stopper.store(true, Ordering::Relaxed);
+        });
+        let samples = capture_until_stopped(stop, mic, |_| {})?;
+        let p = whisper::provider_for(&provider, &model_file, use_gpu)?;
+        let stt_started = Instant::now();
+        let raw_transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;
+        let stt_latency_ms = stt_started.elapsed().as_millis() as u64;
+        let cleanup_enabled = cleanup_settings.llm_cleanup_enabled;
+        let cleanup_started = Instant::now();
+        let cleanup = llm::clean_or_raw(raw_transcript.trim(), &cleanup_settings);
+        let cleanup_latency_ms = if cleanup_enabled {
+            cleanup_started.elapsed().as_millis() as u64
+        } else {
+            0
+        };
+        if let Some(warning) = &cleanup.warning {
+            eprintln!(
+                "test dictation: cleanup skipped: {}",
+                llm::loggable_warning(warning)
+            );
+        }
+        let cleanup_warning = cleanup
+            .warning
+            .as_deref()
+            .map(llm::loggable_warning)
+            .map(str::to_string);
+        Ok(TestDictationResult {
+            raw_transcript,
+            transcript: cleanup.text,
+            cleanup_enabled,
+            cleanup_applied: cleanup.applied,
+            cleanup_warning,
+            stt_latency_ms,
+            cleanup_latency_ms,
         })
-        .await
-        .map_err(|e| format!("test task failed: {e}"))?
-        .map_err(|e| e.to_string())?;
-    Ok(TestDictationResult {
-        transcript,
-        latency_ms,
     })
+    .await
+    .map_err(|e| format!("test task failed: {e}"))?
+    .map_err(|e| e.to_string())?;
+    Ok(result)
 }
 
 /// Transcribes browser-captured 16k mono samples (Record tab): the frontend
@@ -128,4 +155,52 @@ pub(crate) async fn transcribe_samples(
         segments: Vec::new(),
         label_error: None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The quick-action result is an unchecked `invoke` contract; keep its
+    /// fields snake_case to match the TypeScript interface.
+    #[test]
+    fn test_dictation_result_should_serialize_snake_case() {
+        let result = TestDictationResult {
+            raw_transcript: "raw text".into(),
+            transcript: "clean text".into(),
+            cleanup_enabled: true,
+            cleanup_applied: true,
+            cleanup_warning: None,
+            stt_latency_ms: 420,
+            cleanup_latency_ms: 130,
+        };
+        let json = serde_json::to_string(&result).expect("serializes");
+        for field in [
+            "raw_transcript",
+            "transcript",
+            "cleanup_enabled",
+            "cleanup_applied",
+            "cleanup_warning",
+            "stt_latency_ms",
+            "cleanup_latency_ms",
+        ] {
+            assert!(
+                json.contains(&format!("\"{field}\":")),
+                "expected {field} in {json}"
+            );
+        }
+        for camel in [
+            "rawTranscript",
+            "cleanupEnabled",
+            "cleanupApplied",
+            "cleanupWarning",
+            "sttLatencyMs",
+            "cleanupLatencyMs",
+        ] {
+            assert!(
+                !json.contains(camel),
+                "unexpected camelCase field {camel} in {json}"
+            );
+        }
+    }
 }

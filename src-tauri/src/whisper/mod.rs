@@ -18,7 +18,7 @@ mod testutil;
 pub(crate) use calibration::{calibrate_host, record_host_cost_rate, CALIBRATION_REV};
 pub(crate) use catalog::{
     find_whisper_cli_path, find_whisper_model_path_for_file, is_allowed_model,
-    list_available_models, resource_candidate, set_resource_dir, WhisperModelInfo,
+    list_available_models, model_info_for, resource_candidate, set_resource_dir, WhisperModelInfo,
 };
 pub(crate) use cloud::cloud_model_allowed;
 pub(crate) use model_spec::model_requirements;

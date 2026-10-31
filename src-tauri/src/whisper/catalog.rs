@@ -53,112 +53,126 @@ pub struct WhisperModelInfo {
     pub available_memory_mb: u64,
 }
 
+type ModelCatalogEntry = (&'static str, &'static str, &'static str, u64, &'static str);
+
+const MODELS: &[ModelCatalogEntry] = &[
+    (
+        "ggml-tiny.bin",
+        "tiny",
+        "39M",
+        75,
+        "fastest, lowest accuracy",
+    ),
+    (
+        "ggml-tiny.en.bin",
+        "tiny.en",
+        "39M",
+        75,
+        "tiny English-only",
+    ),
+    ("ggml-base.bin", "base", "74M", 147, "balanced multilingual"),
+    (
+        "ggml-base.en.bin",
+        "base.en",
+        "74M",
+        142,
+        "balanced English-only",
+    ),
+    (
+        "ggml-small.bin",
+        "small",
+        "244M",
+        488,
+        "better accuracy, ~3× base",
+    ),
+    (
+        "ggml-small.en.bin",
+        "small.en",
+        "244M",
+        466,
+        "small English-only",
+    ),
+    (
+        "ggml-medium.bin",
+        "medium",
+        "769M",
+        1530,
+        "high accuracy, ~3× small",
+    ),
+    (
+        "ggml-medium.en.bin",
+        "medium.en",
+        "769M",
+        1530,
+        "medium English-only",
+    ),
+    (
+        "ggml-distil-small.en.bin",
+        "distil-small.en",
+        "244M",
+        300,
+        "small accuracy at base speed",
+    ),
+    (
+        "ggml-distil-medium.en.bin",
+        "distil-medium.en",
+        "385M",
+        758,
+        "medium accuracy at small speed",
+    ),
+    (
+        "ggml-large-v3.bin",
+        "large-v3",
+        "1550M",
+        2900,
+        "best multilingual, slow",
+    ),
+    (
+        "ggml-large-v3-turbo.bin",
+        "large-v3-turbo",
+        "809M",
+        1600,
+        "large accuracy at medium speed",
+    ),
+];
+
+/// Builds one catalog row against the current free memory.
+fn model_info_from_entry(entry: &ModelCatalogEntry, available: u64) -> WhisperModelInfo {
+    let (file, label, params, size_mb, hint) = *entry;
+    let available_mb = available / (1024 * 1024);
+    let path = find_whisper_model_path_for_file(file);
+    let requirements = model_requirements(&path);
+    let required_mb = requirements.peak_bytes.map(|b| b / (1024 * 1024));
+    let capability = model_capability(file, available);
+    WhisperModelInfo {
+        file: file.to_string(),
+        label: label.to_string(),
+        params: params.to_string(),
+        size_mb,
+        hint: hint.to_string(),
+        is_downloaded: path.exists(),
+        cost_units: model_cost_units(file),
+        required_memory_mb: required_mb,
+        requirements_are_measured: requirements.is_recognised(),
+        capability,
+        capability_hint: capability_hint(capability, required_mb, available_mb, "auto"),
+        available_memory_mb: available_mb,
+    }
+}
+
 /// Returns the allow-listed models with download status and capability.
 pub(crate) fn list_available_models() -> Vec<WhisperModelInfo> {
-    const MODELS: &[(&str, &str, &str, u64, &str)] = &[
-        (
-            "ggml-tiny.bin",
-            "tiny",
-            "39M",
-            75,
-            "fastest, lowest accuracy",
-        ),
-        (
-            "ggml-tiny.en.bin",
-            "tiny.en",
-            "39M",
-            75,
-            "tiny English-only",
-        ),
-        ("ggml-base.bin", "base", "74M", 147, "balanced multilingual"),
-        (
-            "ggml-base.en.bin",
-            "base.en",
-            "74M",
-            142,
-            "balanced English-only",
-        ),
-        (
-            "ggml-small.bin",
-            "small",
-            "244M",
-            488,
-            "better accuracy, ~3× base",
-        ),
-        (
-            "ggml-small.en.bin",
-            "small.en",
-            "244M",
-            466,
-            "small English-only",
-        ),
-        (
-            "ggml-medium.bin",
-            "medium",
-            "769M",
-            1530,
-            "high accuracy, ~3× small",
-        ),
-        (
-            "ggml-medium.en.bin",
-            "medium.en",
-            "769M",
-            1530,
-            "medium English-only",
-        ),
-        (
-            "ggml-distil-small.en.bin",
-            "distil-small.en",
-            "244M",
-            300,
-            "small accuracy at base speed",
-        ),
-        (
-            "ggml-distil-medium.en.bin",
-            "distil-medium.en",
-            "385M",
-            758,
-            "medium accuracy at small speed",
-        ),
-        (
-            "ggml-large-v3.bin",
-            "large-v3",
-            "1550M",
-            2900,
-            "best multilingual, slow",
-        ),
-        (
-            "ggml-large-v3-turbo.bin",
-            "large-v3-turbo",
-            "809M",
-            1600,
-            "large accuracy at medium speed",
-        ),
-    ];
     let available = available_memory_bytes();
-    let available_mb = available / (1024 * 1024);
     MODELS
         .iter()
-        .map(|(file, label, params, size_mb, hint)| {
-            let requirements = model_requirements(&find_whisper_model_path_for_file(file));
-            let required_mb = requirements.peak_bytes.map(|b| b / (1024 * 1024));
-            let capability = model_capability(file, available);
-            WhisperModelInfo {
-                file: file.to_string(),
-                label: label.to_string(),
-                params: params.to_string(),
-                size_mb: *size_mb,
-                hint: hint.to_string(),
-                is_downloaded: find_whisper_model_path_for_file(file).exists(),
-                cost_units: model_cost_units(file),
-                required_memory_mb: required_mb,
-                requirements_are_measured: requirements.is_recognised(),
-                capability,
-                capability_hint: capability_hint(capability, required_mb, available_mb, "auto"),
-                available_memory_mb: available_mb,
-            }
-        })
+        .map(|entry| model_info_from_entry(entry, available))
         .collect()
+}
+
+/// Returns the catalog row for one allow-listed model, or `None` for an unknown id.
+pub(crate) fn model_info_for(file: &str) -> Option<WhisperModelInfo> {
+    let entry = MODELS.iter().find(|entry| entry.0 == file)?;
+    Some(model_info_from_entry(entry, available_memory_bytes()))
 }
 
 pub(crate) fn is_allowed_model(file: &str) -> bool {
@@ -265,5 +279,17 @@ mod tests {
             base_en.is_downloaded,
             "base.en should be downloaded in this repo"
         );
+    }
+
+    #[test]
+    fn model_info_for_should_return_the_selected_catalog_row() {
+        let info = model_info_for("ggml-base.en.bin").expect("base.en in catalog");
+        assert_eq!(info.file, "ggml-base.en.bin");
+        assert_eq!(info.label, "base.en");
+    }
+
+    #[test]
+    fn model_info_for_should_return_none_for_an_unknown_file() {
+        assert!(model_info_for("not-a-model.bin").is_none());
     }
 }

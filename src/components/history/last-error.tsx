@@ -1,6 +1,7 @@
 "use client"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { InfoTip } from '@/components/shared/info-tip'
 import type { LastErrorInfo } from '@/lib/tauri'
 
 function LastError({
@@ -13,7 +14,13 @@ function LastError({
   return (
     <Card className="w-full">
       <CardHeader className="pb-4">
-        <CardTitle className="text-base">Last error</CardTitle>
+        <CardTitle className="flex items-center gap-1.5 text-base">
+          Last error
+          <InfoTip
+            label="last error"
+            description="Shows the most recent failure from the hotkey dictation flow: capture, transcription, or paste. It clears after a successful dictation and resets when the app restarts. File, Record, and Quick Actions errors are tracked separately."
+          />
+        </CardTitle>
         <CardDescription>Latest dictation failure.</CardDescription>
       </CardHeader>
       <CardContent>

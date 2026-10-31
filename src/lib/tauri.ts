@@ -264,12 +264,32 @@ export async function getDevices(): Promise<string[]> {
   return invoke<string[]>('get_devices');
 }
 
+export interface HealthModelInfo {
+  file: string;
+  label: string;
+  params: string;
+  size_mb: number;
+  hint: string;
+  is_downloaded: boolean;
+  capability: 'ok' | 'tight' | 'insufficientMemory' | 'notDownloaded';
+  capability_hint: string | null;
+}
+
 export interface HealthSnapshot {
   provider: string;
   model: string;
   model_downloaded: boolean;
+  /** Catalog row for the selected local model. Null for cloud or an unknown id. */
+  model_info?: HealthModelInfo | null;
   mic: string | null;
   key_present: boolean;
+  /** Optional cleanup stage; reported even when disabled. */
+  llm_cleanup_enabled: boolean;
+  llm_provider: string;
+  llm_model: string;
+  llm_key_present: boolean;
+  /** True when cleanup is disabled, or enabled with usable settings and key. */
+  llm_ready: boolean;
   cli_present: boolean;
   hotkey: string;
   hotkey_mode: string;
@@ -300,8 +320,16 @@ export interface LastErrorInfo {
 }
 
 export interface TestDictationResult {
+  /** STT output before cleanup. */
+  raw_transcript: string;
+  /** Final output: cleaned text when cleanup applied, otherwise raw text. */
   transcript: string;
-  latency_ms: number;
+  cleanup_enabled: boolean;
+  cleanup_applied: boolean;
+  /** Sanitized reason cleanup fell back to the raw transcript. */
+  cleanup_warning: string | null;
+  stt_latency_ms: number;
+  cleanup_latency_ms: number;
 }
 
 export interface LlmModelOption {

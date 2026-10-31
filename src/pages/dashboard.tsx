@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useEffectEvent, useState } from 'react'
+import { listen } from '@tauri-apps/api/event'
 import Readiness from '@/components/dashboard/Readiness'
 import QuickActions from '@/components/dashboard/quick-actions'
 import Stats from '@/components/dashboard/Stats'
@@ -71,6 +72,30 @@ export default function DashboardPage() {
       window.removeEventListener('focus', onFocusEffect)
     }
   }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    let unlisten: (() => void) | undefined
+    ;(async () => {
+      try {
+        const stop = await listen<{ file: string; downloaded: number; total: number }>(
+          'whisper:download-progress',
+          (event) => {
+            const { downloaded, total } = event.payload
+            if (total > 0 && downloaded >= total) void fetchStatus()
+          },
+        )
+        if (cancelled) stop()
+        else unlisten = stop
+      } catch {
+        // Browser dev has no Tauri event bridge.
+      }
+    })()
+    return () => {
+      cancelled = true
+      unlisten?.()
+    }
+  }, [fetchStatus])
 
   const runTest = async () => {
     setTesting(true)

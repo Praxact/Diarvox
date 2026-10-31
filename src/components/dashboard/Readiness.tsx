@@ -5,9 +5,9 @@ import { Activity, RotateCcw } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import type { HealthSnapshot } from '@/lib/tauri'
-import { formatModelName } from '@/components/model/stt/options'
-import { FEATURES } from '@/config/features'
+import type { HealthModelInfo, HealthSnapshot } from '@/lib/tauri'
+import { formatModelName, modelStatusLabel } from '@/components/model/stt/options'
+import { providerLabel } from '@/components/model/llm/options'
 
 function ReadinessRow({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -26,20 +26,84 @@ function verdictBadge(ready: boolean): { tone: BadgeTone; text: string } {
   return ready ? { tone: 'secondary', text: 'Ready' } : { tone: 'destructive', text: 'Attention' }
 }
 
-function modelBadge(health: HealthSnapshot): { tone: BadgeTone; text: string } {
-  if (health.provider !== 'local') return { tone: 'outline', text: 'Cloud model' }
-  if (health.model_downloaded) return { tone: 'secondary', text: '✓ Downloaded' }
-  return { tone: 'outline', text: '↓ Download needed' }
+function modelTone(
+  downloaded: boolean,
+  capability?: HealthModelInfo['capability'],
+): BadgeTone {
+  if (!downloaded || capability === 'insufficientMemory') return 'destructive'
+  if (capability === 'tight') return 'outline'
+  return 'secondary'
 }
 
-function KeyStatus({ health }: { health: HealthSnapshot }) {
-  if (health.provider === 'local') {
-    return <span className="text-xs text-muted-foreground">n/a (offline)</span>
+function ModelReadiness({ health }: { health: HealthSnapshot }) {
+  if (health.provider !== 'local') {
+    return (
+      <>
+        <span className="font-mono text-xs">{formatModelName(health.model)}</span>
+        <Badge variant="outline" className="text-xs">
+          Cloud model
+        </Badge>
+      </>
+    )
   }
+
+  const info = health.model_info
+  const downloaded = info?.is_downloaded ?? health.model_downloaded
   return (
-    <Badge variant={health.key_present ? 'secondary' : 'outline'} className="text-xs">
-      {health.key_present ? '✓ Saved' : 'Not set'}
-    </Badge>
+    <span className="flex flex-col items-end gap-1">
+      <span className="flex flex-wrap items-center justify-end gap-2">
+        <span className="font-mono text-xs">{info?.label ?? formatModelName(health.model)}</span>
+        {info && (
+          <span className="text-[11px] text-muted-foreground">
+            {info.params} · {info.size_mb}MB
+          </span>
+        )}
+        <Badge variant={modelTone(downloaded, info?.capability)} className="text-xs">
+          {modelStatusLabel(downloaded, false, info?.capability)}
+        </Badge>
+      </span>
+      {info?.capability_hint && (
+        <span className="max-w-64 text-right text-[11px] text-muted-foreground">
+          {info.capability_hint}
+        </span>
+      )}
+    </span>
+  )
+}
+
+function llmCleanupTone(health: HealthSnapshot): BadgeTone {
+  if (!health.llm_cleanup_enabled) return 'outline'
+  return health.llm_ready ? 'secondary' : 'destructive'
+}
+
+function llmCleanupStatus(health: HealthSnapshot): string {
+  if (!health.llm_cleanup_enabled) return 'Off'
+  if (health.llm_ready) return 'Ready'
+  if (!health.llm_model.trim()) return 'No model'
+  if (health.llm_provider !== 'local' && !health.llm_key_present) return 'Key missing'
+  return 'Needs setup'
+}
+
+function LlmCleanupReadiness({ health }: { health: HealthSnapshot }) {
+  const provider = providerLabel(health.llm_provider)
+  const model = health.llm_model.trim()
+  return (
+    <span className="flex flex-col items-end gap-1">
+      <span className="flex flex-wrap items-center justify-end gap-2">
+        <span className="max-w-48 truncate font-mono text-xs" title={model || undefined}>
+          {model || '—'}
+        </span>
+        <span className="text-[11px] text-muted-foreground">{provider}</span>
+        <Badge variant={llmCleanupTone(health)} className="text-xs">
+          {llmCleanupStatus(health)}
+        </Badge>
+      </span>
+      {health.llm_cleanup_enabled && health.llm_provider !== 'local' && !health.llm_key_present && (
+        <span className="max-w-64 text-right text-[11px] text-muted-foreground">
+          No API key for {provider}
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -51,7 +115,9 @@ function ReadinessHeader({ badge }: { badge?: ReactNode }) {
         Readiness
         {badge}
       </CardTitle>
-      <CardDescription>Whether the next hold-to-dictate will work.</CardDescription>
+      <CardDescription>
+        Whether transcription and the configured cleanup stage are ready.
+      </CardDescription>
     </CardHeader>
   )
 }
@@ -66,39 +132,41 @@ function RefreshButton({ checking, onRefresh }: { checking: boolean; onRefresh: 
 }
 
 function ReadinessRows({ health }: { health: HealthSnapshot }) {
-  const model = modelBadge(health)
   return (
     <div className="divide-y divide-border">
-      <ReadinessRow label="Provider">
-        <Badge variant={health.provider === 'local' ? 'secondary' : 'default'} className="text-xs">
-          {health.provider === 'local' ? 'Offline' : 'Cloud'} · {health.provider}
-        </Badge>
-      </ReadinessRow>
-      <ReadinessRow label="Model">
-        <span className="font-mono text-xs">{formatModelName(health.model)}</span>
-        <Badge variant={model.tone} className="text-xs">
-          {model.text}
-        </Badge>
-      </ReadinessRow>
-      <ReadinessRow label="Microphone">
-        <span className="truncate">{health.mic ?? 'System default'}</span>
-      </ReadinessRow>
-      {!FEATURES.localOnlyTranscription && (
-        <ReadinessRow label="API key">
-          <KeyStatus health={health} />
-        </ReadinessRow>
-      )}
-      <ReadinessRow label="Stt Engine">
-        <Badge variant={health.cli_present ? 'secondary' : 'destructive'} className="text-xs">
-          {health.cli_present ? '✓ Ready' : '✗ Missing'}
-        </Badge>
-      </ReadinessRow>
       <ReadinessRow label="Hotkey">
         <span className="font-mono text-xs">
           {health.hotkey} ({health.hotkey_mode})
         </span>
       </ReadinessRow>
+      <ReadinessRow label="Microphone">
+        <span className="truncate">{health.mic ?? 'System default'}</span>
+      </ReadinessRow>
+      <ReadinessRow label="STT Model">
+        <ModelReadiness health={health} />
+      </ReadinessRow>
+      <ReadinessRow label="LLM Cleanup">
+        <LlmCleanupReadiness health={health} />
+      </ReadinessRow>
     </div>
+  )
+}
+
+function isReady(health: HealthSnapshot | null): boolean {
+  if (!health) return false
+  const cleanupReady = !health.llm_cleanup_enabled || health.llm_ready
+  if (!cleanupReady) return false
+  if (health.provider !== 'local') {
+    return health.key_present && health.model.trim().length > 0
+  }
+
+  const forcedGpuFailed =
+    health.gpu_verified === false && health.active_compute?.startsWith('GPU') === true
+  return (
+    health.cli_present &&
+    health.model_downloaded &&
+    health.model_info?.capability !== 'insufficientMemory' &&
+    !forcedGpuFailed
   )
 }
 
@@ -111,11 +179,7 @@ function Readiness({
   checking: boolean
   onRefresh: () => void
 }) {
-  const ready =
-    health !== null &&
-    health.cli_present &&
-    health.model_downloaded &&
-    (health.provider === 'local' || health.key_present)
+  const ready = isReady(health)
 
   if (checking) {
     return (

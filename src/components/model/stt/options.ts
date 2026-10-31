@@ -122,3 +122,17 @@ export function formatModelName(file: string): string {
   const withLang = english ? `${pretty} (English)` : pretty
   return raw === short && !english && !catalogued ? withLang : `Whisper ${withLang}`
 }
+
+/** Shared status text for a model row, the selected-model card, and the
+ *  dashboard. Keep the ordering so "downloading" wins over stale capability. */
+export function modelStatusLabel(
+  downloaded: boolean,
+  downloading: boolean,
+  capability?: ModelCapability,
+): string {
+  if (downloading) return 'Downloading…'
+  if (!downloaded) return 'Download needed'
+  if (capability === 'insufficientMemory') return 'May not fit'
+  if (capability === 'tight') return 'Low memory'
+  return 'Downloaded'
+}
