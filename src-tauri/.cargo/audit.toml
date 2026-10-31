@@ -1,0 +1,15 @@
+# cargo-audit configuration for the offrecord backend (run `cargo audit` from src-tauri/).
+#
+# Accepted risk — RUSTSEC-2026-0217: integer overflow in the tract-nnef NNEF
+# parser leading to an out-of-bounds read on model load.
+#   * Unreachable here: the app loads only ONNX/tract-format DeepFilterNet
+#     models, never NNEF files.
+#   * No upgrade path today: every tract 0.21.x release that fixes the advisory
+#     (>= 0.21.16) caps `time < 0.3.42` as a build dependency, while the Tauri
+#     dependency stack requires `time >= 0.3.47`; cargo cannot resolve both in
+#     one graph.
+#   * Revisit when DeepFilterNet adopts tract >= 0.22 (tract 0.23 drops the
+#     `time` dependency entirely). Track upstream PRs Rikorose/DeepFilterNet#685
+#     and #695 — main still pins tract ^0.21.4 as of Oct 2026.
+[advisories]
+ignore = ["RUSTSEC-2026-0217"]
