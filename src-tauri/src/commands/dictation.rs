@@ -142,6 +142,10 @@ pub(crate) async fn transcribe_samples(
         chars: transcript.chars().count(),
         transcript: transcript.clone(),
         ok: !transcript.is_empty(),
+        source: "record".into(),
+        channel_count: 0,
+        speaker_count: 0,
+        consent_ack: false,
     };
     if let Err(error) = history::append(entry) {
         eprintln!("record: history append failed: {error:#}");

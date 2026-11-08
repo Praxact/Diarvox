@@ -247,6 +247,10 @@ async fn transcribe_file_job(
         chars,
         transcript: history_transcript,
         ok: !transcript.is_empty(),
+        source: label_source,
+        channel_count: 0,
+        speaker_count: 0,
+        consent_ack: false,
     };
     if let Err(error) = history::append(entry) {
         eprintln!("workspace: history append failed: {error:#}");

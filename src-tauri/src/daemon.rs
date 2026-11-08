@@ -203,6 +203,10 @@ pub(crate) fn run_daemon(
                             chars: 0,
                             transcript: String::new(),
                             ok: false,
+                            source: "dictation".into(),
+                            channel_count: 0,
+                            speaker_count: 0,
+                            consent_ack: false,
                         });
                         let _ = app.emit(STATUS_EVENT, "idle");
                         let _ = overlay.hide();
@@ -256,6 +260,10 @@ pub(crate) fn run_daemon(
                             chars: cleaned.chars().count(),
                             transcript: cleaned.clone(),
                             ok: true,
+                            source: "dictation".into(),
+                            channel_count: 0,
+                            speaker_count: 0,
+                            consent_ack: false,
                         });
                     }
                     Err(e) => {

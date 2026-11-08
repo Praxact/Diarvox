@@ -23,6 +23,20 @@ pub struct HistoryEntry {
     pub chars: usize,
     pub transcript: String,
     pub ok: bool,
+    /// Origin: `file`, `url`, `record`, `dictation`, or `meeting`. Empty for
+    /// entries written before this field existed.
+    #[serde(default)]
+    pub source: String,
+    /// Number of meeting channels (0 for non-meeting entries).
+    #[serde(default)]
+    pub channel_count: usize,
+    /// Distinct speakers in a meeting (0 for non-meeting entries).
+    #[serde(default)]
+    pub speaker_count: usize,
+    /// Per-meeting consent acknowledgement. False for non-meeting entries and
+    /// for entries written before this field existed.
+    #[serde(default)]
+    pub consent_ack: bool,
 }
 
 fn path() -> Result<PathBuf> {
@@ -92,6 +106,10 @@ mod tests {
             chars: 12,
             transcript: format!("utterance {i}"),
             ok: true,
+            source: "dictation".into(),
+            channel_count: 0,
+            speaker_count: 0,
+            consent_ack: false,
         }
     }
 
@@ -126,5 +144,29 @@ mod tests {
         std::fs::write(&corrupt, "{not json").unwrap();
         assert!(load_from(&corrupt).is_empty());
         let _ = std::fs::remove_file(&corrupt);
+    }
+
+    #[test]
+    fn legacy_json_should_load_with_empty_meeting_fields() {
+        let json = r#"[{"at_unix_ms":1,"provider":"local","model":"ggml-base.en.bin",
+            "audio_secs":2.5,"latency_ms":3200,"chars":12,"transcript":"hi","ok":true}]"#;
+
+        let entries: Vec<HistoryEntry> = serde_json::from_str(json).unwrap();
+
+        assert_eq!(entries[0].source, "");
+        assert_eq!(entries[0].channel_count, 0);
+        assert_eq!(entries[0].speaker_count, 0);
+        assert!(!entries[0].consent_ack);
+    }
+
+    #[test]
+    fn consent_ack_should_round_trip_through_json() {
+        let mut entry = sample(1);
+        entry.consent_ack = true;
+
+        let json = serde_json::to_string(&entry).unwrap();
+        let loaded: HistoryEntry = serde_json::from_str(&json).unwrap();
+
+        assert!(loaded.consent_ack);
     }
 }

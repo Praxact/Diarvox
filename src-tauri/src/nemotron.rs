@@ -217,6 +217,29 @@ fn overlap(a_start: f32, a_end: f32, b_start: f32, b_end: f32) -> f32 {
     (a_end.min(b_end) - a_start.max(b_start)).max(0.0)
 }
 
+/// Speaker with the largest overlap for one transcript segment; ties go to
+/// the lowest arrival-ordered id. `None` when no diarization window overlaps.
+pub(crate) fn best_speaker(
+    segment: &whisper::WhisperSegment,
+    speakers: &[SpeakerSegment],
+) -> Option<u32> {
+    speakers
+        .iter()
+        .map(|sp| {
+            (
+                overlap(segment.start_secs, segment.end_secs, sp.start, sp.end),
+                sp.speaker,
+            )
+        })
+        .filter(|(overlap, _)| *overlap > 0.0)
+        .min_by(|a, b| {
+            b.0.partial_cmp(&a.0)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| a.1.cmp(&b.1))
+        })
+        .map(|(_, speaker)| speaker)
+}
+
 /// Merges speaker labels onto timestamped transcript segments (already
 /// chunk-offset by the caller). Each segment takes the speaker with the
 /// largest overlap; ties go to the lowest speaker index (arrival order).
@@ -240,21 +263,7 @@ pub(crate) fn apply_speaker_labels(
     let mut out = String::new();
     let mut current_speaker: Option<u32> = None;
     for seg in transcript {
-        let best = speakers
-            .iter()
-            .map(|sp| {
-                (
-                    overlap(seg.start_secs, seg.end_secs, sp.start, sp.end),
-                    sp.speaker,
-                )
-            })
-            .filter(|(ov, _)| *ov > 0.0)
-            .min_by(|a, b| {
-                b.0.partial_cmp(&a.0)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-                    .then_with(|| a.1.cmp(&b.1))
-            })
-            .map(|(_, speaker)| speaker);
+        let best = best_speaker(seg, speakers);
         match (best, current_speaker) {
             (Some(speaker), Some(current)) if speaker == current => {
                 out.push(' ');

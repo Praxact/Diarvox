@@ -67,3 +67,9 @@ enigo = "0.6"
 # SHA-256 verification for on-demand diarization weights (Phase 4)
 sha2 = "0.10"
 rig-core = { version = "=0.45.0", default-features = false, features = ["reqwest", "native-tls"] }
+
+# Meeting capture: shared-mode WASAPI loopback on the default render endpoint.
+# `windows` above stays at 0.54 for the hotkey/tray code; wasapi 0.26 pulls its
+# own `windows` 0.62, so two versions coexist (separate COM bindings, no clash).
+[target.'cfg(windows)'.dependencies]
+wasapi = "0.26"

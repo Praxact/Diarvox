@@ -39,6 +39,18 @@ fn default_speaker_labels() -> bool {
     false
 }
 
+fn default_meeting_labels() -> bool {
+    true
+}
+
+fn default_meeting_echo_gate() -> bool {
+    true
+}
+
+fn default_meeting_echo_threshold() -> f32 {
+    0.02
+}
+
 fn default_gradient_colors() -> [String; 4] {
     ["#00ccb1", "#7b61ff", "#ffc414", "#1ca0fb"].map(String::from)
 }
@@ -145,6 +157,18 @@ pub struct DictationSettings {
     /// Speaker labels for workspace imports: diarize + `Speaker N:` lines.
     #[serde(default = "default_speaker_labels")]
     pub speaker_labels: bool,
+    /// Label meeting channels (`You` / `Speaker N`).
+    #[serde(default = "default_meeting_labels")]
+    pub meeting_labels: bool,
+    /// User acknowledged the recording notice; gates `meeting_start`.
+    #[serde(default)]
+    pub meeting_consent_ack: bool,
+    /// Drop mic segments that echo loud system audio.
+    #[serde(default = "default_meeting_echo_gate")]
+    pub meeting_echo_gate: bool,
+    /// System RMS above which an overlapping mic segment is treated as echo.
+    #[serde(default = "default_meeting_echo_threshold")]
+    pub meeting_echo_threshold: f32,
     /// GPU self-test verdict (see `run_gpu_probe`). Absent on legacy installs
     /// → deserializes to fail-closed default via the struct-level `default`.
     pub gpu_probe: GpuProbeVerdict,
@@ -276,6 +300,10 @@ impl Default for DictationSettings {
             whisper_provider: default_provider(),
             compute: default_compute(),
             speaker_labels: default_speaker_labels(),
+            meeting_labels: default_meeting_labels(),
+            meeting_consent_ack: false,
+            meeting_echo_gate: default_meeting_echo_gate(),
+            meeting_echo_threshold: default_meeting_echo_threshold(),
             gpu_probe: GpuProbeVerdict::default(),
             host_calibration: HostCalibration::default(),
         }
@@ -346,6 +374,16 @@ mod tests {
         assert_eq!(settings.llm_prompt, DEFAULT_LLM_PROMPT);
         assert_eq!(settings.llm_max_tokens, 4096);
         assert_eq!(settings.llm_temperature, 0.0);
+    }
+
+    #[test]
+    fn missing_meeting_fields_should_use_the_documented_defaults() {
+        let settings: DictationSettings = serde_json::from_str("{}").unwrap();
+
+        assert!(settings.meeting_labels);
+        assert!(!settings.meeting_consent_ack);
+        assert!(settings.meeting_echo_gate);
+        assert_eq!(settings.meeting_echo_threshold, 0.02);
     }
 
     #[test]

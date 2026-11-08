@@ -90,6 +90,7 @@ export interface DictationSettings {
   whisperProvider: WhisperProviderOption; // local vs cloud
   compute: ComputeOption; // local compute device: auto (self-test) vs forced cpu/gpu
   speakerLabels: boolean; // workspace imports: diarize + Speaker N: lines
+  meetingConsentAck: boolean; // persisted acknowledgement; each meeting still requires the checkbox
 }
 
 export const DEFAULT_SETTINGS: DictationSettings = {
@@ -117,6 +118,7 @@ export const DEFAULT_SETTINGS: DictationSettings = {
   whisperProvider: 'local',
   compute: 'auto',
   speakerLabels: false,
+  meetingConsentAck: false,
 };
 
 /** Matches the Rust `DictationSettings` (serde camelCase over invoke). */
@@ -146,6 +148,7 @@ export type DictationSettingsPayload = {
   whisperProvider: string;
   compute: string;
   speakerLabels: boolean;
+  meetingConsentAck: boolean;
 };
 
 // Derived from DEFAULT_SETTINGS: the wire format differs only in micDeviceId
@@ -449,6 +452,87 @@ export async function clearHistory(): Promise<void> {
 export async function copyText(text: string): Promise<void> {
   if (!isTauri()) return;
   await invoke('copy_text', { text });
+}
+
+/** Meeting capture IPC (Phase 3). */
+export interface MeetingStatus {
+  active: boolean;
+  elapsed_secs: number;
+  system_level: number;
+  mic_level: number;
+}
+
+export interface MeetingStatusEvent {
+  state: string;
+  message: string | null;
+}
+
+export interface MeetingLevelEvent {
+  system: number;
+  mic: number;
+}
+
+export interface MeetingSegment {
+  start_secs: number;
+  end_secs: number;
+  speaker: string;
+  text: string;
+}
+
+export interface MeetingResult {
+  transcript: string;
+  segments: MeetingSegment[];
+  audio_secs: number;
+  latency_ms: number;
+  channel_count: number;
+  speaker_count: number;
+  label_error: string | null;
+}
+
+/** Starts dual-channel meeting capture. Throws in plain browser dev. */
+export async function meetingStart(consentAck: boolean): Promise<MeetingStatus> {
+  if (!isTauri()) throw new Error('Meeting capture runs in the app, not the browser');
+  return invoke<MeetingStatus>('meeting_start', { consentAck });
+}
+
+/** Stops capture and returns the merged transcript. Throws in plain browser dev. */
+export async function meetingStop(): Promise<MeetingResult> {
+  if (!isTauri()) throw new Error('Meeting transcription runs in the app, not the browser');
+  return invoke<MeetingResult>('meeting_stop');
+}
+
+/** Stops capture and deletes the spools without transcribing. No-op in browser dev. */
+export async function meetingCancel(): Promise<void> {
+  if (!isTauri()) return;
+  await invoke('meeting_cancel');
+}
+
+/** Current capture state; inactive in browser dev. */
+export async function meetingStatus(): Promise<MeetingStatus> {
+  if (!isTauri()) {
+    return { active: false, elapsed_secs: 0, system_level: 0, mic_level: 0 };
+  }
+  return invoke<MeetingStatus>('meeting_status');
+}
+
+/** Subscribes to `meeting:status`. No-op unlisten in browser dev. */
+export async function listenMeetingStatus(
+  onStatus: (event: MeetingStatusEvent) => void,
+): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  return listen<MeetingStatusEvent>('meeting:status', (event) => {
+    onStatus(event.payload);
+  });
+}
+
+/** Subscribes to `meeting:level`. No-op unlisten in browser dev. */
+export async function listenMeetingLevel(
+  onLevel: (event: MeetingLevelEvent) => void,
+): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  return listen<MeetingLevelEvent>('meeting:level', (event) => {
+    onLevel(event.payload);
+  });
 }
 
 /** Workspace file transcription (Phase 2 bridge to `transcribe_audio_file`). */

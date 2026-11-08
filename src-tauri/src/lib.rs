@@ -29,6 +29,7 @@ mod history;
 mod audio_decode;
 mod commands;
 mod daemon;
+mod meeting;
 mod nemotron;
 mod temp_guard;
 mod workspace;
@@ -70,8 +71,14 @@ pub(crate) fn refresh_tray_tooltip(app: &AppHandle) {
         let settings = state.settings.lock();
         (settings.hotkey.clone(), settings.hotkey_mode.clone())
     };
+    set_tray_tooltip(app, &tray_tooltip_text(&hotkey, &mode));
+}
+
+/// Sets the tray tooltip verbatim. Meeting capture uses this to show a
+/// recording indicator; `refresh_tray_tooltip` restores the hotkey hint.
+pub(crate) fn set_tray_tooltip(app: &AppHandle, text: &str) {
     if let Some(tray) = app.tray_by_id("main-tray") {
-        if let Err(error) = tray.set_tooltip(Some(tray_tooltip_text(&hotkey, &mode))) {
+        if let Err(error) = tray.set_tooltip(Some(text)) {
             eprintln!("failed to update tray tooltip: {error:#}");
         }
     }
@@ -129,6 +136,8 @@ pub struct AppState {
     /// GPU self-test verdict for this run: None = probe pending (CPU-safe
     /// default applies), Some(ok) = probe completed or cached verdict loaded.
     pub gpu_verified: parking_lot::Mutex<Option<bool>>,
+    /// The one active meeting session, if any (TASK-009).
+    pub(crate) meeting: parking_lot::Mutex<Option<meeting::ActiveMeeting>>,
 }
 
 impl AppState {
@@ -197,6 +206,7 @@ pub fn run() {
         // Fail-closed: stays None (→ CPU) until the background probe thread
         // below records a verdict.
         gpu_verified: parking_lot::Mutex::new(None),
+        meeting: parking_lot::Mutex::new(None),
     });
     let state_for_setup = Arc::clone(&state);
 
@@ -244,6 +254,10 @@ pub fn run() {
             commands::workspace::transcribe_audio_file,
             commands::workspace::transcribe_audio_url,
             commands::workspace::relabel_transcription,
+            commands::meeting::meeting_start,
+            commands::meeting::meeting_stop,
+            commands::meeting::meeting_cancel,
+            commands::meeting::meeting_status,
             commands::history::list_history,
             commands::history::clear_history,
             commands::system::copy_text,

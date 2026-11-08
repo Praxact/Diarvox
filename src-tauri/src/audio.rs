@@ -21,42 +21,84 @@ use std::time::{Duration, Instant};
 /// buffer (and the later Whisper run) without bound.
 const MAX_CAPTURE_SECS: u64 = 300;
 
-/// Builds a cpal input stream for the device's native format, appending
-/// normalized f32 samples to `buffer` while recording. Handles F32/I16/U16.
+/// Resolves the configured cpal input device. `None`, an empty string, and the
+/// legacy `"default"` sentinel all mean the system default device.
+pub(crate) fn resolve_input_device(mic_device_id: Option<&str>) -> Result<cpal::Device> {
+    let host = cpal::default_host();
+    match mic_device_id {
+        Some(name) if !name.is_empty() && name != "default" => host
+            .input_devices()
+            .context("failed to enumerate input devices")?
+            .find(|d| d.name().map(|n| n == name).unwrap_or(false))
+            .with_context(|| format!("mic device not found: {name}")),
+        _ => host.default_input_device().context(
+            "no input device available — check mic permissions and that a mic is connected",
+        ),
+    }
+}
+
+/// Builds a cpal input stream for the device's native format, forwarding
+/// normalized f32 samples to `on_samples` while recording. Handles F32/I16/U16.
+pub(crate) fn build_input_stream_with<F>(
+    device: &cpal::Device,
+    config: &cpal::StreamConfig,
+    sample_format: cpal::SampleFormat,
+    mut on_samples: F,
+) -> Result<cpal::Stream>
+where
+    F: FnMut(&[f32]) + Send + 'static,
+{
+    let err_fn = |err| eprintln!("cpal stream error: {err}");
+    let stream = match sample_format {
+        cpal::SampleFormat::F32 => device.build_input_stream(
+            config,
+            move |data: &[f32], _: &_| on_samples(data),
+            err_fn,
+            None,
+        ),
+        cpal::SampleFormat::I16 => {
+            let mut scratch: Vec<f32> = Vec::new();
+            device.build_input_stream(
+                config,
+                move |data: &[i16], _: &_| {
+                    scratch.clear();
+                    scratch.extend(data.iter().map(|&s| s as f32 / 32768.0));
+                    on_samples(&scratch);
+                },
+                err_fn,
+                None,
+            )
+        }
+        cpal::SampleFormat::U16 => {
+            let mut scratch: Vec<f32> = Vec::new();
+            device.build_input_stream(
+                config,
+                move |data: &[u16], _: &_| {
+                    scratch.clear();
+                    scratch.extend(data.iter().map(|&s| (s as f32 / 32768.0) - 1.0));
+                    on_samples(&scratch);
+                },
+                err_fn,
+                None,
+            )
+        }
+        other => anyhow::bail!("unsupported sample format: {other:?}"),
+    }
+    .context("failed to build input stream")?;
+    Ok(stream)
+}
+
+/// Builds a cpal input stream that appends normalized f32 samples to `buffer`.
 fn build_input_stream(
     device: &cpal::Device,
     config: &cpal::StreamConfig,
     sample_format: cpal::SampleFormat,
     buffer: &Arc<Mutex<Vec<f32>>>,
 ) -> Result<cpal::Stream> {
-    let err_fn = |err| eprintln!("cpal stream error: {err}");
     let buf = Arc::clone(buffer);
-    let stream = match sample_format {
-        cpal::SampleFormat::F32 => device.build_input_stream(
-            config,
-            move |data: &[f32], _: &_| buf.lock().extend_from_slice(data),
-            err_fn,
-            None,
-        ),
-        cpal::SampleFormat::I16 => device.build_input_stream(
-            config,
-            move |data: &[i16], _: &_| buf.lock().extend(data.iter().map(|&s| s as f32 / 32768.0)),
-            err_fn,
-            None,
-        ),
-        cpal::SampleFormat::U16 => device.build_input_stream(
-            config,
-            move |data: &[u16], _: &_| {
-                buf.lock()
-                    .extend(data.iter().map(|&s| (s as f32 / 32768.0) - 1.0))
-            },
-            err_fn,
-            None,
-        ),
-        other => anyhow::bail!("unsupported sample format: {other:?}"),
-    }
-    .context("failed to build input stream")?;
-    Ok(stream)
+    build_input_stream_with(device, config, sample_format, move |data| {
+        buf.lock().extend_from_slice(data)
+    })
 }
 
 /// Records until `stop` flips true (the hotkey hook sets it on Ctrl+Win release),
@@ -69,20 +111,7 @@ pub(crate) fn capture_until_stopped(
     mic_device_id: Option<String>,
     on_level: impl Fn(f32),
 ) -> Result<Vec<f32>> {
-    let host = cpal::default_host();
-    // The settings file may carry the legacy sentinel "default" (or an empty
-    // string) instead of null — both mean the system default device, never a
-    // literal device name to search for.
-    let device = match mic_device_id.as_deref() {
-        Some(name) if !name.is_empty() && name != "default" => host
-            .input_devices()
-            .context("failed to enumerate input devices")?
-            .find(|d| d.name().map(|n| n == name).unwrap_or(false))
-            .with_context(|| format!("mic device not found: {name}")),
-        _ => host.default_input_device().context(
-            "no input device available — check mic permissions and that a mic is connected",
-        ),
-    }?;
+    let device = resolve_input_device(mic_device_id.as_deref())?;
     println!(
         "Using input device: {}",
         device.name().unwrap_or_else(|_| "unknown".into())
@@ -164,7 +193,7 @@ const METER_GAIN: f32 = 16.0;
 
 /// RMS energy of `samples` in [0,1]. Computed on raw pre-normalization audio
 /// so the overlay meter reflects as-heard loudness, not the -3dBFS transcription gain.
-fn rms_level(samples: &[f32]) -> f32 {
+pub(crate) fn rms_level(samples: &[f32]) -> f32 {
     if samples.is_empty() {
         return 0.0;
     }

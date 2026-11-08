@@ -8,6 +8,7 @@ import GeneralPage from '@/pages/general'
 import HistoryPage from '@/pages/history'
 import VisualizerPage from '@/pages/visualizer'
 import ModelsPage from '@/pages/models'
+import MeetingPage from '@/pages/meeting'
 import WorkspacePage from '@/pages/workspace'
 import { DEFAULT_SETTINGS, getSettings, saveSettings, getDevices } from '@/lib/tauri'
 import type { DictationSettings } from '@/lib/tauri'
@@ -210,6 +211,8 @@ export default function Root() {
                   return <ModelsPage settings={settings} onUpdate={update} />
                 case '/workspace':
                   return <WorkspacePage />
+                case '/meeting':
+                  return <MeetingPage />
                 case '/history':
                   return <HistoryPage />
                 default:

@@ -1,3 +1,3 @@
 
-# tem files
- create any tem files needed in .project\tem-file dir 
+# Notes
+ do not use the code skill its not a skill. use the proper skill for the task
