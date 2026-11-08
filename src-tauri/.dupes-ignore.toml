@@ -37,3 +37,83 @@ reason = "LocalProvider::with_timeout vs CloudProvider::new: distinct constructo
 [[ignore]]
 fingerprint = "a289c56e12194431"
 reason = "sample-mapping closures differ: i16 uses fixed 32768 divisor, i32 divides by a bit-depth scale"
+
+[[ignore]]
+fingerprint = "9d3bbbca5b6ae703"
+reason = "config_from_parts rejection tests: one assertion per invalid input; the shared shape is the test harness, not logic"
+
+[[ignore]]
+fingerprint = "16f177bc713a1e23"
+reason = "whisper output parser tests: each asserts a different parsing rule on its own input"
+
+[[ignore]]
+fingerprint = "213f55c9a5b8eaeb"
+reason = "two test functions that share an arrange/assert shape over unrelated code"
+
+[[ignore]]
+fingerprint = "3e731ed2b1a6d478"
+reason = "test-only timeout formula shared by two calibration tests; extract if a third appears"
+
+[[ignore]]
+fingerprint = "3ebb278d90bbfa0e"
+reason = "llm config tests: same shape, different providers and inputs"
+
+[[ignore]]
+fingerprint = "4841462c82379a25"
+reason = "set_system/set_mic: two 3-line setters on different atomics; a field-accessor abstraction costs more than the duplication"
+
+[[ignore]]
+fingerprint = "600da8b672bea6d7"
+reason = "filter_map+join over UserContent in a test helper vs AssistantContent in production; different types"
+
+[[ignore]]
+fingerprint = "63171817384ed4e2"
+reason = "cloud rejection tests: each covers a distinct validation branch"
+
+[[ignore]]
+fingerprint = "7abbea36299fd7f3"
+reason = "Drop impls release different resources: one flushes a writer, the other stops and joins capture"
+
+[[ignore]]
+fingerprint = "97efc6d63f967735"
+reason = "synthetic mp3/ogg fixture tests: same shape, different codec"
+
+[[ignore]]
+fingerprint = "9cc55a4fbd714750"
+reason = "resampler validation tests: one assertion per rejected parameter"
+
+[[ignore]]
+fingerprint = "b0d0870ad3331117"
+reason = "seg/w are per-module test builders for different segment types"
+
+[[ignore]]
+fingerprint = "ca094edf4e16b0dd"
+reason = "boundary-value tests for the same helper at two inputs"
+
+[[ignore]]
+fingerprint = "d89a47053f2cd2bf"
+reason = "provider catalog tests: same shape, different provider"
+
+[[ignore]]
+fingerprint = "f6bdcedcb7b13046"
+reason = "rig rejection tests: each covers a distinct failure reason"
+
+[[ignore]]
+fingerprint = "156aa1e101eff1fc"
+reason = "resample downmix tests: same arrange, different frame shapes"
+
+[[ignore]]
+fingerprint = "288270d94bf952cd"
+reason = "levels() vs is_recognised(): coincidental 100% AST match on unrelated lookups"
+
+[[ignore]]
+fingerprint = "2f3c47b9c70c01ad"
+reason = "test functions in different modules that happen to share a shape"
+
+[[ignore]]
+fingerprint = "d2e81ab85dd16fc7"
+reason = "join_capture error/panic tests: one assertion each on different failure paths"
+
+[[ignore]]
+fingerprint = "86003c2910ecf249"
+reason = "nemotron label tests: same arrange, different transcript input"

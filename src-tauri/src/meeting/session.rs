@@ -210,22 +210,14 @@ fn delete_spools(system_path: &Path, mic_path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::meeting::test_support::temp_dir;
     use crate::meeting::SAMPLE_RATE;
     use std::thread;
     use std::time::Duration;
 
-    fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "offrecord-session-test-{}-{name}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
-    }
-
     #[test]
     fn stop_should_return_both_spool_paths() {
-        let dir = temp_dir("stop-paths");
+        let dir = temp_dir("session", "stop-paths");
         let mut session = MeetingSession::without_capture(&dir).unwrap();
 
         let recording = session.stop().unwrap();
@@ -237,7 +229,7 @@ mod tests {
 
     #[test]
     fn stop_should_mark_the_session_stopped() {
-        let dir = temp_dir("stop-state");
+        let dir = temp_dir("session", "stop-state");
         let mut session = MeetingSession::without_capture(&dir).unwrap();
 
         let recording = session.stop().unwrap();
@@ -248,7 +240,7 @@ mod tests {
 
     #[test]
     fn stop_should_refuse_a_second_call() {
-        let dir = temp_dir("double-stop");
+        let dir = temp_dir("session", "double-stop");
         let mut session = MeetingSession::without_capture(&dir).unwrap();
         let recording = session.stop().unwrap();
 
@@ -260,7 +252,7 @@ mod tests {
 
     #[test]
     fn cancel_should_delete_both_spools() {
-        let dir = temp_dir("cancel");
+        let dir = temp_dir("session", "cancel");
         let mut session = MeetingSession::without_capture(&dir).unwrap();
         let system_path = session.system_path.clone();
         let mic_path = session.mic_path.clone();
@@ -274,7 +266,7 @@ mod tests {
 
     #[test]
     fn cancel_should_mark_the_session_cancelled() {
-        let dir = temp_dir("cancel-state");
+        let dir = temp_dir("session", "cancel-state");
         let mut session = MeetingSession::without_capture(&dir).unwrap();
 
         session.cancel().unwrap();
@@ -284,7 +276,7 @@ mod tests {
 
     #[test]
     fn drop_without_stop_should_delete_both_spools() {
-        let dir = temp_dir("drop");
+        let dir = temp_dir("session", "drop");
         let system_path;
         let mic_path;
         {
@@ -299,7 +291,7 @@ mod tests {
 
     #[test]
     fn drop_after_stop_should_keep_spools_for_transcription() {
-        let dir = temp_dir("keep");
+        let dir = temp_dir("session", "keep");
         let system_path;
         let mic_path;
         {
@@ -340,7 +332,7 @@ mod tests {
     #[test]
     #[ignore = "manual hardware spike: records 60 s of system + mic audio"]
     fn hardware_spike_records_both_channels() {
-        let dir = temp_dir("hardware-spike");
+        let dir = temp_dir("session", "hardware-spike");
         let mut session = MeetingSession::start(None, &dir).unwrap();
 
         for second in 1..=60 {

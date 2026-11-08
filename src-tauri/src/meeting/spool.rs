@@ -150,31 +150,17 @@ fn to_i16(sample: f32) -> i16 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "offrecord-spool-test-{}-{name}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
-    }
+    use crate::meeting::test_support::temp_dir;
 
     #[test]
     fn append_should_round_trip_samples_through_disk() {
-        let dir = temp_dir("round-trip");
+        let dir = temp_dir("spool", "round-trip");
         let mut spool = Spool::create(&dir, "channel").unwrap();
         spool.append(&[0.0, 0.5, -0.5, 0.25]).unwrap();
         spool.flush().unwrap();
         let path = spool.path().to_path_buf();
 
-        let bytes = std::fs::read(&path).unwrap();
-        let decoded: Vec<f32> = bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|b| i16::from_le_bytes(*b) as f32 / 32768.0)
-            .collect();
+        let decoded = read_samples(&path).unwrap();
 
         assert_eq!(decoded.len(), 4);
         for (actual, expected) in decoded.iter().zip([0.0, 0.5, -0.5, 0.25]) {
@@ -185,7 +171,7 @@ mod tests {
 
     #[test]
     fn append_should_stop_at_the_byte_cap() {
-        let dir = temp_dir("cap");
+        let dir = temp_dir("spool", "cap");
         // 3 samples = 6 bytes.
         let mut spool = Spool::create_with_cap(&dir, "channel", 6).unwrap();
         spool.append(&[0.1, 0.2, 0.3, 0.4]).unwrap();
@@ -198,7 +184,7 @@ mod tests {
 
     #[test]
     fn append_silence_should_write_zeros_up_to_the_cap() {
-        let dir = temp_dir("silence");
+        let dir = temp_dir("spool", "silence");
         // 4 samples = 8 bytes, then ask for 10 samples of silence.
         let mut spool = Spool::create_with_cap(&dir, "channel", 8).unwrap();
         spool.append_silence(10).unwrap();
@@ -215,7 +201,7 @@ mod tests {
 
     #[test]
     fn append_should_clamp_out_of_range_samples() {
-        let dir = temp_dir("clamp");
+        let dir = temp_dir("spool", "clamp");
         let mut spool = Spool::create(&dir, "channel").unwrap();
         spool.append(&[2.0, -2.0]).unwrap();
         spool.flush().unwrap();
@@ -235,7 +221,7 @@ mod tests {
 
     #[test]
     fn delete_should_be_idempotent() {
-        let dir = temp_dir("delete");
+        let dir = temp_dir("spool", "delete");
         let spool = Spool::create(&dir, "channel").unwrap();
         let path = spool.path().to_path_buf();
         drop(spool);
@@ -248,7 +234,7 @@ mod tests {
 
     #[test]
     fn create_should_truncate_an_existing_spool() {
-        let dir = temp_dir("truncate");
+        let dir = temp_dir("spool", "truncate");
         let mut first = Spool::create(&dir, "channel").unwrap();
         first.append(&[0.5; 100]).unwrap();
         first.flush().unwrap();

@@ -222,19 +222,11 @@ impl Drop for SpoolCleanup {
 mod tests {
     use super::*;
     use crate::meeting::spool::Spool;
-
-    fn temp_dir(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "offrecord-pipeline-test-{}-{name}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
-    }
+    use crate::meeting::test_support::temp_dir;
 
     #[test]
     fn spool_cleanup_should_delete_both_spools_and_the_directory() {
-        let dir = temp_dir("cleanup");
+        let dir = temp_dir("pipeline", "cleanup");
         let system = Spool::create(&dir, "meeting-system").unwrap();
         let mic = Spool::create(&dir, "meeting-mic").unwrap();
         let recording = MeetingRecording {
@@ -258,7 +250,7 @@ mod tests {
 
     #[test]
     fn pipeline_error_should_still_delete_the_remaining_spool() {
-        let dir = temp_dir("error-cleanup");
+        let dir = temp_dir("pipeline", "error-cleanup");
         let mic = Spool::create(&dir, "meeting-mic").unwrap();
         let mic_path = mic.path().to_path_buf();
         drop(mic);

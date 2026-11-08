@@ -8,10 +8,10 @@
 use anyhow::{Context, Result};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, SyncSender};
+use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
-use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::thread::JoinHandle;
+use std::time::Instant;
 use wasapi::{
     initialize_mta, AudioCaptureClient, AudioClient, DeviceEnumerator, Direction, Handle,
     SampleType, StreamMode, WasapiError, WaveFormat,
@@ -30,7 +30,6 @@ const CAPTURE_CHANNELS: u16 = 2;
 
 /// Longest we block on the WASAPI event before re-checking the stop flag.
 const STOP_POLL_MS: u32 = 50;
-const STARTUP_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// `AUDCLNT_E_DEVICE_INVALIDATED` — the endpoint disappeared (device switch,
 /// unplug, driver restart). The session rebuilds the client and keeps recording.
@@ -48,25 +47,12 @@ pub(crate) fn spawn(
     spool: Spool,
     started: Instant,
 ) -> Result<JoinHandle<Result<()>>> {
-    let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<(), String>>(1);
-    let thread_stop = Arc::clone(&stop);
-    let handle = thread::Builder::new()
-        .name("meeting-system-capture".into())
-        .spawn(move || run(thread_stop, levels, spool, started, ready_tx))
-        .context("failed to spawn system capture thread")?;
-
-    match ready_rx.recv_timeout(STARTUP_TIMEOUT) {
-        Ok(Ok(())) => Ok(handle),
-        Ok(Err(message)) => {
-            let _ = handle.join();
-            anyhow::bail!("system audio capture failed to start: {message}")
-        }
-        Err(_) => {
-            stop.store(true, Ordering::Relaxed);
-            let _ = handle.join();
-            anyhow::bail!("system audio capture did not start within {STARTUP_TIMEOUT:?}")
-        }
-    }
+    super::spawn_capture(
+        "meeting-system-capture",
+        "system audio",
+        stop,
+        move |stop, ready| run(stop, levels, spool, started, ready),
+    )
 }
 
 fn run(
@@ -232,7 +218,7 @@ fn bytes_to_f32(bytes: &[u8]) -> Vec<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn bytes_to_f32_should_decode_little_endian_samples() {

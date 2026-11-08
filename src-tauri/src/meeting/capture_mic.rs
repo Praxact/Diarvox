@@ -4,11 +4,11 @@
 //! RAM without bound. Meetings are expected to run for hours, so the bound is
 //! the spool cap instead (TASK-004).
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use cpal::traits::{DeviceTrait, StreamTrait};
 use parking_lot::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, SyncSender};
+use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -20,7 +20,6 @@ use super::spool::Spool;
 use super::ChannelLevels;
 
 const STOP_POLL: Duration = Duration::from_millis(20);
-const STARTUP_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Starts the mic capture thread and waits for it to open the device, so a
 /// missing or busy mic fails `MeetingSession::start` instead of silently
@@ -31,25 +30,9 @@ pub(crate) fn spawn(
     spool: Spool,
     mic_device_id: Option<String>,
 ) -> Result<JoinHandle<Result<()>>> {
-    let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<(), String>>(1);
-    let thread_stop = Arc::clone(&stop);
-    let handle = thread::Builder::new()
-        .name("meeting-mic-capture".into())
-        .spawn(move || run(thread_stop, levels, spool, mic_device_id, ready_tx))
-        .context("failed to spawn mic capture thread")?;
-
-    match ready_rx.recv_timeout(STARTUP_TIMEOUT) {
-        Ok(Ok(())) => Ok(handle),
-        Ok(Err(message)) => {
-            let _ = handle.join();
-            anyhow::bail!("mic capture failed to start: {message}")
-        }
-        Err(_) => {
-            stop.store(true, Ordering::Relaxed);
-            let _ = handle.join();
-            anyhow::bail!("mic capture did not start within {STARTUP_TIMEOUT:?}")
-        }
-    }
+    super::spawn_capture("meeting-mic-capture", "mic", stop, move |stop, ready| {
+        run(stop, levels, spool, mic_device_id, ready)
+    })
 }
 
 fn run(

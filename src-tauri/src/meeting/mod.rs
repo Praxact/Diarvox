@@ -15,9 +15,12 @@ mod spool;
 
 pub(crate) use session::MeetingSession;
 
-use std::sync::atomic::AtomicBool;
+use anyhow::{Context, Result};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::mpsc::{self, SyncSender};
 use std::sync::Arc;
-use std::thread::JoinHandle;
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 /// A recording session plus its level-monitor thread. `AppState` stores at
 /// most one, which is how the single-session rule is enforced (TASK-009).
@@ -55,8 +58,6 @@ impl Drop for ActiveMeeting {
     }
 }
 
-use std::sync::atomic::{AtomicU32, Ordering};
-
 /// Sample rate every channel is spooled at; matches the Whisper pipeline.
 pub(crate) const SAMPLE_RATE: u32 = 16_000;
 
@@ -82,6 +83,57 @@ impl ChannelLevels {
             f32::from_bits(self.system.load(Ordering::Relaxed)),
             f32::from_bits(self.mic.load(Ordering::Relaxed)),
         )
+    }
+}
+
+/// Longest a capture thread may take to open its device before startup fails.
+const CAPTURE_STARTUP_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Spawns a capture thread and waits for its readiness handshake, so a channel
+/// that cannot open its device fails `MeetingSession::start` instead of
+/// recording the other channel silently. `channel` names the source in errors.
+pub(crate) fn spawn_capture<F>(
+    thread_name: &str,
+    channel: &str,
+    stop: Arc<AtomicBool>,
+    run: F,
+) -> Result<JoinHandle<Result<()>>>
+where
+    F: FnOnce(Arc<AtomicBool>, SyncSender<Result<(), String>>) -> Result<()> + Send + 'static,
+{
+    let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<(), String>>(1);
+    let thread_stop = Arc::clone(&stop);
+    let handle = thread::Builder::new()
+        .name(thread_name.into())
+        .spawn(move || run(thread_stop, ready_tx))
+        .with_context(|| format!("failed to spawn {channel} capture thread"))?;
+
+    match ready_rx.recv_timeout(CAPTURE_STARTUP_TIMEOUT) {
+        Ok(Ok(())) => Ok(handle),
+        Ok(Err(message)) => {
+            let _ = handle.join();
+            anyhow::bail!("{channel} capture failed to start: {message}")
+        }
+        Err(_) => {
+            stop.store(true, Ordering::Relaxed);
+            let _ = handle.join();
+            anyhow::bail!("{channel} capture did not start within {CAPTURE_STARTUP_TIMEOUT:?}")
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod test_support {
+    use std::path::PathBuf;
+
+    /// Empty scratch directory unique to `scope` + `name` for this process.
+    pub(crate) fn temp_dir(scope: &str, name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "offrecord-{scope}-test-{}-{name}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
     }
 }
 
