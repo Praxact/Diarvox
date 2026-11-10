@@ -4,7 +4,7 @@
 //! filenames may ever be fetched. `WhisperModelInfo` joins that catalogue to
 //! the on-disk state, including whether this machine can run the model.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use super::calibration::model_cost_units;
@@ -179,31 +179,54 @@ pub(crate) fn is_allowed_model(file: &str) -> bool {
     ALLOWED_MODELS.contains(&file)
 }
 
-/// Finds the given `file` under `models/` next to the exe or walking up to repo root.
-pub(crate) fn find_whisper_model_path_for_file(file: &str) -> std::path::PathBuf {
-    let rel = format!("models/{file}");
-    if let Some(p) = resource_candidate(&rel) {
-        return p;
+/// The single directory model weights live in.
+///
+/// Anchored to the executable, never to the process CWD: `tauri dev` runs the
+/// app with `src-tauri/` as its working directory, so a CWD-relative
+/// destination quietly created a second `models/` folder inside the crate.
+///
+/// Order: the checkout root found by walking up to `src-tauri/tauri.conf.json`,
+/// `models/` beside the exe (portable folder), the installed resource dir, then
+/// the exe-adjacent path again so the first download has somewhere to be
+/// created.
+///
+/// The checkout root has to precede the resource dir: in dev Tauri mirrors the
+/// bundled resources into `target/<profile>/_up_/models`, and that stale copy
+/// would otherwise shadow the repo's own weights.
+pub(crate) fn models_dir() -> PathBuf {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf));
+
+    if let Some(root) = exe_dir.as_deref().and_then(checkout_root) {
+        return root.join("models");
     }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let p = dir.join(&rel);
-            if p.exists() {
-                return p;
-            }
-            for ancestor in dir.ancestors() {
-                let candidate = ancestor.join(&rel);
-                if candidate.exists() {
-                    return candidate;
-                }
-            }
+    if let Some(adjacent) = exe_dir.as_ref().map(|dir| dir.join("models")) {
+        if adjacent.is_dir() {
+            return adjacent;
         }
     }
-    std::path::PathBuf::from(rel)
+    if let Some(resources) = resource_candidate("models") {
+        return resources;
+    }
+    exe_dir.map_or_else(|| PathBuf::from("models"), |dir| dir.join("models"))
 }
 
-/// Finds `ggml-base.bin` next to the exe (for `target/release/OffRecord.exe` double-click),
-/// or in the project root (repo layout), or at `WHISPER_MODEL_PATH` from cwd.
+/// `src-tauri/`'s parent, identified by the Tauri config only a checkout has.
+fn checkout_root(exe_dir: &Path) -> Option<PathBuf> {
+    exe_dir
+        .ancestors()
+        .find(|dir| dir.join("tauri.conf.json").is_file())
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+}
+
+/// Resolves `file` inside the one [`models_dir`] — never beside the CWD.
+pub(crate) fn find_whisper_model_path_for_file(file: &str) -> PathBuf {
+    models_dir().join(file)
+}
+
+/// Resolves the compile-time default model inside [`models_dir`].
 #[allow(dead_code)]
 pub(crate) fn find_whisper_model_path() -> std::path::PathBuf {
     find_whisper_model_path_for_file(WHISPER_MODEL_PATH)
@@ -291,5 +314,31 @@ mod tests {
     #[test]
     fn model_info_for_should_return_none_for_an_unknown_file() {
         assert!(model_info_for("not-a-model.bin").is_none());
+    }
+
+    #[test]
+    fn models_dir_should_resolve_beside_the_crate_not_inside_it() {
+        // Regression: `tauri dev` runs with CWD `src-tauri/`, so a relative
+        // destination created a second `models/` folder inside the crate. Dev
+        // also mirrors bundled resources into `target/<profile>/_up_/models`,
+        // which must not shadow the checkout either.
+        let dir = models_dir();
+        assert_eq!(dir.file_name().and_then(|n| n.to_str()), Some("models"));
+        let parent = dir.parent().expect("models dir has a parent");
+        assert!(
+            parent.join("src-tauri").is_dir(),
+            "weights must live beside src-tauri/, got {}",
+            dir.display()
+        );
+    }
+
+    #[test]
+    fn find_whisper_model_path_for_file_should_target_models_dir_when_absent() {
+        let file = "ggml-distil-small.en.bin";
+        assert_eq!(
+            find_whisper_model_path_for_file(file).parent(),
+            Some(models_dir().as_path()),
+            "a not-yet-downloaded model must land in the one models/ dir"
+        );
     }
 }

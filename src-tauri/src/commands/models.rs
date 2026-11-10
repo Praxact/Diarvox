@@ -37,7 +37,7 @@ pub(crate) async fn download_whisper_model(
     }
 
     let dest = whisper::find_whisper_model_path_for_file(&file);
-    // Ensure models/ dir exists — walk up from dest to find repo root, or use dest's parent
+    // First-ever download: the resolved `models/` dir may not exist yet.
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -103,7 +103,7 @@ pub(crate) async fn download_diarization_model(window: tauri::Window) -> Result<
     }
 
     let dest = nemotron::find_nemo_model_path();
-    // Ensure models/ dir exists — same root-walk fallback as whisper downloads.
+    // First-ever download: the resolved `models/` dir may not exist yet.
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }

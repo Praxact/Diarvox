@@ -83,31 +83,11 @@ pub(crate) fn find_nemo_cli_path() -> PathBuf {
     PathBuf::from("nemo-speech.exe")
 }
 
-/// Resolves the diarization GGUF weights. Order: installed resource dir,
-/// `models/` next to the exe, then the first ancestor `models/` directory
-/// walking up (repo layout) — so downloads always land in a real `models/`
-/// folder and never in whatever the process CWD happens to be. Last resort
-/// is exe-adjacent `models/` (created on demand by the download command).
+/// Resolves the diarization GGUF inside the one [`whisper::models_dir`], so
+/// downloads and reads agree on a single location regardless of the CWD.
 /// Returns a path even if the file doesn't exist — caller decides how to report.
 pub(crate) fn find_nemo_model_path() -> PathBuf {
-    if let Some(p) = whisper::resource_candidate(&format!("models/{NEMO_MODEL_FILE}")) {
-        return p;
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let adjacent = dir.join("models").join(NEMO_MODEL_FILE);
-            if adjacent.exists() {
-                return adjacent;
-            }
-            for ancestor in dir.ancestors() {
-                if ancestor.join("models").is_dir() {
-                    return ancestor.join("models").join(NEMO_MODEL_FILE);
-                }
-            }
-            return adjacent;
-        }
-    }
-    PathBuf::from(NEMO_MODEL_FILE)
+    whisper::models_dir().join(NEMO_MODEL_FILE)
 }
 
 /// Audio-length-scaled timeout for `nemo-speech diarize`, mirroring the
