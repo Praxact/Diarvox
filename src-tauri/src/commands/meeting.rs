@@ -14,6 +14,7 @@ use tauri::{Emitter, Manager, State};
 
 use crate::meeting::pipeline::{self, PipelineConfig};
 use crate::meeting::{ActiveMeeting, ChannelLevels, MeetingSession};
+use crate::settings::MeetingSpeakerMode;
 use crate::AppState;
 
 pub(crate) const MEETING_STATUS_EVENT: &str = "meeting:status";
@@ -88,11 +89,15 @@ pub(crate) struct MeetingSegment {
 /// Starts both capture channels. Fails when a meeting is already recording,
 /// when consent has not been acknowledged, or when a capture device is
 /// unavailable. The backend enforces consent as well as the UI.
+///
+/// `speakers` is the mode chosen on the meeting page; it is snapshotted onto
+/// the active session so `meeting_stop` is unaffected by later setting edits.
 #[tauri::command]
 pub(crate) fn meeting_start(
     window: tauri::Window,
     state: State<'_, Arc<AppState>>,
     consent_ack: bool,
+    speakers: MeetingSpeakerMode,
 ) -> Result<MeetingStatus, String> {
     if !consent_ack {
         return Err("Acknowledge the recording notice before starting a meeting.".into());
@@ -130,7 +135,7 @@ pub(crate) fn meeting_start(
     let levels = session.levels_handle();
     let monitor_stop = Arc::new(AtomicBool::new(false));
     let monitor = spawn_level_monitor(window.clone(), levels, Arc::clone(&monitor_stop));
-    *slot = Some(ActiveMeeting::new(session, monitor_stop, monitor));
+    *slot = Some(ActiveMeeting::new(session, speakers, monitor_stop, monitor));
     drop(slot);
 
     let _ = window.emit(
@@ -166,7 +171,7 @@ pub(crate) async fn meeting_stop(
         initial_prompt: (!settings.initial_prompt.trim().is_empty())
             .then_some(settings.initial_prompt),
         use_gpu: state.local_gpu_allowed(),
-        labels: settings.meeting_labels,
+        speakers: active.speakers,
         echo_gate: settings.meeting_echo_gate,
         echo_threshold: settings.meeting_echo_threshold,
         consent_ack: settings.meeting_consent_ack,

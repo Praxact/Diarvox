@@ -9,9 +9,11 @@ use std::collections::HashSet;
 
 use crate::nemotron;
 use crate::nemotron::SpeakerSegment;
+use crate::settings::MeetingSpeakerMode;
 use crate::whisper::WhisperSegment;
 
 pub(crate) const MIC_LABEL: &str = "You";
+pub(crate) const PARTICIPANT_LABEL: &str = "Participant";
 pub(crate) const SYSTEM_SECTION_LABEL: &str = "Participants";
 
 /// One transcript line with its channel label and time range.
@@ -19,7 +21,8 @@ pub(crate) const SYSTEM_SECTION_LABEL: &str = "Participants";
 pub(crate) struct LabelledSegment {
     pub start_secs: f32,
     pub end_secs: f32,
-    /// `You`, `Speaker N`, or empty when labels are disabled or unknown.
+    /// `You`, `Speaker N`, `Participant`, or empty when the diarizer could not
+    /// place the segment.
     pub speaker: String,
     pub text: String,
 }
@@ -35,7 +38,7 @@ pub(crate) struct ChannelTranscript {
 
 /// Everything the merge needs beyond the two channels.
 pub(crate) struct MergeOptions<'a> {
-    pub labels: bool,
+    pub speakers: MeetingSpeakerMode,
     pub echo_gate: bool,
     pub echo_threshold: f32,
     pub system_samples: &'a [f32],
@@ -64,19 +67,24 @@ pub(crate) fn label_mic(segments: &[WhisperSegment]) -> Vec<LabelledSegment> {
 }
 
 /// Maps timestamped system segments to `Speaker N` labels using the same
-/// largest-overlap rule as the workspace labeling pass.
+/// largest-overlap rule as the workspace labeling pass. Participant mode skips
+/// that lookup entirely and labels every remote segment identically.
 pub(crate) fn label_system(
     segments: &[WhisperSegment],
     speakers: &[SpeakerSegment],
+    mode: MeetingSpeakerMode,
 ) -> Vec<LabelledSegment> {
     segments
         .iter()
         .map(|seg| LabelledSegment {
             start_secs: seg.start_secs,
             end_secs: seg.end_secs,
-            speaker: nemotron::best_speaker(seg, speakers)
-                .map(|id| format!("Speaker {id}"))
-                .unwrap_or_default(),
+            speaker: match mode {
+                MeetingSpeakerMode::Participant => PARTICIPANT_LABEL.to_string(),
+                MeetingSpeakerMode::Diarized => nemotron::best_speaker(seg, speakers)
+                    .map(|id| format!("Speaker {id}"))
+                    .unwrap_or_default(),
+            },
             text: seg.text.clone(),
         })
         .collect()
@@ -141,10 +149,9 @@ pub(crate) fn rms_in_window(samples: &[f32], start_secs: f32, end_secs: f32) -> 
     (window.iter().map(|sample| sample * sample).sum::<f32>() / window.len() as f32).sqrt()
 }
 
-/// Renders labelled segments one per line. Labels are optional so the
-/// `meeting_labels` setting can turn the prefixes off without changing the
-/// transcript's order or content.
-pub(crate) fn render(segments: &[LabelledSegment], labels: bool) -> String {
+/// Renders labelled segments one per line. Every mode labels the lines, so the
+/// prefix is emitted whenever the segment has a speaker.
+pub(crate) fn render(segments: &[LabelledSegment]) -> String {
     segments
         .iter()
         .filter_map(|segment| {
@@ -152,10 +159,10 @@ pub(crate) fn render(segments: &[LabelledSegment], labels: bool) -> String {
             if text.is_empty() {
                 return None;
             }
-            Some(if labels && !segment.speaker.is_empty() {
-                format!("{}: {text}", segment.speaker)
-            } else {
+            Some(if segment.speaker.is_empty() {
                 text.to_string()
+            } else {
+                format!("{}: {text}", segment.speaker)
             })
         })
         .collect::<Vec<_>>()
@@ -164,23 +171,15 @@ pub(crate) fn render(segments: &[LabelledSegment], labels: bool) -> String {
 
 /// Text-only fallback: two ordered sections instead of a fake chronological
 /// merge. Used whenever either provider returned no segment times.
-pub(crate) fn sections(mic_text: &str, system_text: &str, labels: bool) -> String {
+pub(crate) fn sections(mic_text: &str, system_text: &str) -> String {
     let mic = mic_text.trim();
     let system = system_text.trim();
     let mut blocks = Vec::new();
     if !mic.is_empty() {
-        blocks.push(if labels {
-            format!("{MIC_LABEL}:\n{mic}")
-        } else {
-            mic.to_string()
-        });
+        blocks.push(format!("{MIC_LABEL}:\n{mic}"));
     }
     if !system.is_empty() {
-        blocks.push(if labels {
-            format!("{SYSTEM_SECTION_LABEL}:\n{system}")
-        } else {
-            system.to_string()
-        });
+        blocks.push(format!("{SYSTEM_SECTION_LABEL}:\n{system}"));
     }
     blocks.join("\n\n")
 }
@@ -203,29 +202,26 @@ pub(crate) fn merge(
                 options.echo_threshold,
             );
         }
-        let system_segments = label_system(&system.segments, &system.speakers);
+        let system_segments = label_system(&system.segments, &system.speakers, options.speakers);
         let merged = merge_by_time(mic_segments, system_segments);
-        (render(&merged, options.labels), merged)
+        (render(&merged), merged)
     } else {
-        (
-            sections(&mic.text, &system.text, options.labels),
-            Vec::new(),
-        )
+        (sections(&mic.text, &system.text), Vec::new())
     };
 
     let channel_count =
         usize::from(!mic.text.trim().is_empty()) + usize::from(!system.text.trim().is_empty());
-    let speaker_count = if !options.labels {
-        0
-    } else if segments.is_empty() {
-        channel_count
-    } else {
-        segments
+    // Participant mode never separates voices, so reporting a speaker count
+    // would overstate what the transcript actually knows.
+    let speaker_count = match options.speakers {
+        MeetingSpeakerMode::Participant => 0,
+        MeetingSpeakerMode::Diarized if segments.is_empty() => channel_count,
+        MeetingSpeakerMode::Diarized => segments
             .iter()
             .map(|segment| segment.speaker.as_str())
             .filter(|speaker| !speaker.is_empty())
             .collect::<HashSet<_>>()
-            .len()
+            .len(),
     };
 
     MergedTranscript {
@@ -304,7 +300,7 @@ mod tests {
             mic,
             system,
             MergeOptions {
-                labels: true,
+                speakers: MeetingSpeakerMode::Diarized,
                 echo_gate: false,
                 echo_threshold: 0.02,
                 system_samples: &[],
@@ -322,7 +318,7 @@ mod tests {
             channel("local words", Vec::new()),
             channel("remote words", Vec::new()),
             MergeOptions {
-                labels: true,
+                speakers: MeetingSpeakerMode::Diarized,
                 echo_gate: true,
                 echo_threshold: 0.02,
                 system_samples: &[],
@@ -378,27 +374,48 @@ mod tests {
     }
 
     #[test]
-    fn labels_off_should_render_plain_text() {
+    fn participant_mode_should_label_every_remote_segment_and_report_no_speakers() {
         let merged = merge(
             ChannelTranscript {
                 text: "hello".into(),
-                segments: vec![seg(0.0, 1.0, "hello")],
+                segments: vec![seg(1.0, 2.0, "hello")],
                 speakers: Vec::new(),
             },
             ChannelTranscript {
                 text: "hi".into(),
-                segments: vec![seg(1.0, 2.0, "hi")],
+                segments: vec![seg(0.0, 1.0, "hi")],
                 speakers: Vec::new(),
             },
             MergeOptions {
-                labels: false,
+                speakers: MeetingSpeakerMode::Participant,
                 echo_gate: false,
                 echo_threshold: 0.02,
                 system_samples: &[],
             },
         );
 
-        assert_eq!(merged.text, "hello\nhi");
+        assert_eq!(merged.text, "Participant: hi\nYou: hello");
+        assert_eq!(merged.speaker_count, 0);
+        assert_eq!(merged.channel_count, 2);
+    }
+
+    #[test]
+    fn participant_mode_should_keep_section_headings_for_text_only_providers() {
+        let merged = merge(
+            channel("local words", Vec::new()),
+            channel("remote words", Vec::new()),
+            MergeOptions {
+                speakers: MeetingSpeakerMode::Participant,
+                echo_gate: false,
+                echo_threshold: 0.02,
+                system_samples: &[],
+            },
+        );
+
+        assert_eq!(
+            merged.text,
+            "You:\nlocal words\n\nParticipants:\nremote words"
+        );
         assert_eq!(merged.speaker_count, 0);
     }
 }

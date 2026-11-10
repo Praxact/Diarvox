@@ -39,10 +39,6 @@ fn default_speaker_labels() -> bool {
     false
 }
 
-fn default_meeting_labels() -> bool {
-    true
-}
-
 fn default_meeting_echo_gate() -> bool {
     true
 }
@@ -157,9 +153,9 @@ pub struct DictationSettings {
     /// Speaker labels for workspace imports: diarize + `Speaker N:` lines.
     #[serde(default = "default_speaker_labels")]
     pub speaker_labels: bool,
-    /// Label meeting channels (`You` / `Speaker N`).
-    #[serde(default = "default_meeting_labels")]
-    pub meeting_labels: bool,
+    /// How the remote meeting channel is labelled: diarized speakers, or a
+    /// single `Participant` label with diarization skipped.
+    pub meeting_speakers: MeetingSpeakerMode,
     /// User acknowledged the recording notice; gates `meeting_start`.
     #[serde(default)]
     pub meeting_consent_ack: bool,
@@ -175,6 +171,22 @@ pub struct DictationSettings {
     /// One-off host speed measurement used to size transcription timeouts.
     #[serde(default)]
     pub host_calibration: HostCalibration,
+}
+
+/// How meeting transcripts label the remote channel.
+///
+/// Replaces the old `meeting_labels` boolean so "render labels" and "run
+/// diarization" can never contradict each other. Older settings files that
+/// still carry `meetingLabels` deserialize to the default, because serde
+/// ignores unknown keys.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MeetingSpeakerMode {
+    /// Diarize the system channel: `You` / `Speaker 1..N`.
+    #[default]
+    Diarized,
+    /// Skip diarization: `You` / `Participant`.
+    Participant,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -300,7 +312,7 @@ impl Default for DictationSettings {
             whisper_provider: default_provider(),
             compute: default_compute(),
             speaker_labels: default_speaker_labels(),
-            meeting_labels: default_meeting_labels(),
+            meeting_speakers: MeetingSpeakerMode::default(),
             meeting_consent_ack: false,
             meeting_echo_gate: default_meeting_echo_gate(),
             meeting_echo_threshold: default_meeting_echo_threshold(),
@@ -380,10 +392,32 @@ mod tests {
     fn missing_meeting_fields_should_use_the_documented_defaults() {
         let settings: DictationSettings = serde_json::from_str("{}").unwrap();
 
-        assert!(settings.meeting_labels);
+        assert_eq!(settings.meeting_speakers, MeetingSpeakerMode::Diarized);
         assert!(!settings.meeting_consent_ack);
         assert!(settings.meeting_echo_gate);
         assert_eq!(settings.meeting_echo_threshold, 0.02);
+    }
+
+    #[test]
+    fn legacy_meeting_labels_key_should_be_ignored() {
+        let settings: DictationSettings =
+            serde_json::from_str(r#"{"meetingLabels": false}"#).unwrap();
+
+        assert_eq!(settings.meeting_speakers, MeetingSpeakerMode::Diarized);
+    }
+
+    #[test]
+    fn meeting_speaker_mode_should_round_trip_through_json() {
+        let settings = DictationSettings {
+            meeting_speakers: MeetingSpeakerMode::Participant,
+            ..DictationSettings::default()
+        };
+
+        let json = serde_json::to_string(&settings).unwrap();
+        let restored: DictationSettings = serde_json::from_str(&json).unwrap();
+
+        assert_eq!(restored.meeting_speakers, MeetingSpeakerMode::Participant);
+        assert!(json.contains(r#""meetingSpeakers":"participant""#));
     }
 
     #[test]

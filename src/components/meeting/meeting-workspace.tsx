@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
+  getSettings,
   listenMeetingLevel,
   listenMeetingStatus,
   meetingCancel,
   meetingStart,
   meetingStatus,
   meetingStop,
+  saveSettings,
   type MeetingResult,
+  type MeetingSpeakerMode,
   type MeetingStatusEvent,
 } from "@/lib/tauri"
 import { LevelMeters } from "./level-meters"
@@ -27,6 +30,8 @@ export function MeetingWorkspace() {
   const [phase, setPhase] = useState<MeetingPhase>("idle")
   const [stage, setStage] = useState<MeetingStage | null>(null)
   const [consentAck, setConsentAck] = useState(false)
+  const [speakers, setSpeakers] = useState<MeetingSpeakerMode>("diarized")
+  const [speakersError, setSpeakersError] = useState<string | null>(null)
   const [levels, setLevels] = useState({ system: 0, mic: 0 })
   const [elapsedSecs, setElapsedSecs] = useState(0)
   const [result, setResult] = useState<MeetingResult | null>(null)
@@ -72,6 +77,39 @@ export function MeetingWorkspace() {
       cancelled = true
     }
   }, [syncElapsed])
+
+  // The meeting page owns this preference, so it loads its own copy instead of
+  // relying on the layout's settings snapshot.
+  useEffect(() => {
+    let cancelled = false
+    void getSettings()
+      .then((loaded) => {
+        if (!cancelled) setSpeakers(loaded.meetingSpeakers)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const persistSpeakers = async (mode: MeetingSpeakerMode) => {
+    try {
+      // Re-read first: the backend may have updated consent after a start, and
+      // saving a stale snapshot would overwrite it.
+      const current = await getSettings()
+      await saveSettings({ ...current, meetingSpeakers: mode })
+    } catch (saveError) {
+      setSpeakersError(
+        `Could not save the label choice: ${errorMessage(saveError)}`,
+      )
+    }
+  }
+
+  const handleSpeakersChange = (mode: MeetingSpeakerMode) => {
+    setSpeakers(mode)
+    setSpeakersError(null)
+    void persistSpeakers(mode)
+  }
 
   const handleStatus = useCallback((event: MeetingStatusEvent) => {
     if (isMeetingStage(event.state)) {
@@ -133,7 +171,7 @@ export function MeetingWorkspace() {
     setStage(null)
     setPhase("starting")
     try {
-      const status = await meetingStart(consentAck)
+      const status = await meetingStart(consentAck, speakers)
       syncElapsed(status.elapsed_secs)
       setLevels({ system: status.system_level, mic: status.mic_level })
       setPhase("capturing")
@@ -188,9 +226,12 @@ export function MeetingWorkspace() {
           phase={phase}
           elapsedSecs={elapsedSecs}
           consentAck={consentAck}
+          speakers={speakers}
+          speakersError={speakersError}
           error={error}
           notice={notice}
           onConsentChange={setConsentAck}
+          onSpeakersChange={handleSpeakersChange}
           onStart={() => void handleStart()}
           onStop={() => void handleStop()}
           onCancel={() => void handleCancel()}

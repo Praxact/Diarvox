@@ -65,6 +65,9 @@ export interface OverlayPosition {
   y: number;
 }
 
+/** Matches the Rust `MeetingSpeakerMode` (serde camelCase over invoke). */
+export type MeetingSpeakerMode = 'diarized' | 'participant';
+
 export interface DictationSettings {
   hotkey: string; // e.g. "Ctrl+Alt"
   hotkeyMode: HotkeyModeOption; // 'hold' (press-and-hold) or 'toggle' (press again to stop)
@@ -90,6 +93,7 @@ export interface DictationSettings {
   whisperProvider: WhisperProviderOption; // local vs cloud
   compute: ComputeOption; // local compute device: auto (self-test) vs forced cpu/gpu
   speakerLabels: boolean; // workspace imports: diarize + Speaker N: lines
+  meetingSpeakers: MeetingSpeakerMode; // meeting page: diarized speakers or one Participant label
   meetingConsentAck: boolean; // persisted acknowledgement; each meeting still requires the checkbox
 }
 
@@ -118,6 +122,7 @@ export const DEFAULT_SETTINGS: DictationSettings = {
   whisperProvider: 'local',
   compute: 'auto',
   speakerLabels: false,
+  meetingSpeakers: 'diarized',
   meetingConsentAck: false,
 };
 
@@ -148,6 +153,7 @@ export type DictationSettingsPayload = {
   whisperProvider: string;
   compute: string;
   speakerLabels: boolean;
+  meetingSpeakers: MeetingSpeakerMode;
   meetingConsentAck: boolean;
 };
 
@@ -184,6 +190,8 @@ export async function getSettings(): Promise<DictationSettingsPayload> {
       out = { ...out, compute: 'auto' };
     if (typeof (out as unknown as { speakerLabels: unknown }).speakerLabels !== 'boolean')
       out = { ...out, speakerLabels: false };
+    if (out.meetingSpeakers !== 'diarized' && out.meetingSpeakers !== 'participant')
+      out = { ...out, meetingSpeakers: 'diarized' };
     if (typeof (out as unknown as { llmCleanupEnabled: unknown }).llmCleanupEnabled !== 'boolean')
       out = { ...out, llmCleanupEnabled: false };
     if (typeof out.llmProvider !== 'string' || !isLlmProviderId(out.llmProvider))
@@ -490,9 +498,12 @@ export interface MeetingResult {
 }
 
 /** Starts dual-channel meeting capture. Throws in plain browser dev. */
-export async function meetingStart(consentAck: boolean): Promise<MeetingStatus> {
+export async function meetingStart(
+  consentAck: boolean,
+  speakers: MeetingSpeakerMode,
+): Promise<MeetingStatus> {
   if (!isTauri()) throw new Error('Meeting capture runs in the app, not the browser');
-  return invoke<MeetingStatus>('meeting_start', { consentAck });
+  return invoke<MeetingStatus>('meeting_start', { consentAck, speakers });
 }
 
 /** Stops capture and returns the merged transcript. Throws in plain browser dev. */

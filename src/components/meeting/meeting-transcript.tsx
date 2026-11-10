@@ -181,7 +181,8 @@ export function MeetingTranscript({
               Transcript
             </CardTitle>
             <CardDescription>
-              Speaker labels come from local diarization. Cloud providers return
+              Diarized meetings show You and Speaker 1, 2, 3. Single-label
+              meetings show You and Participant; cloud providers return
               text-only sections.
             </CardDescription>
           </div>

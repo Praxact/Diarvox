@@ -27,6 +27,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import type { MeetingSpeakerMode } from "@/lib/tauri"
+import { MeetingSpeakerModeControl } from "./meeting-speaker-mode"
 import { formatMeetingClock, type MeetingPhase } from "./meeting-types"
 
 /** Plain-language next step for the errors the capture path can raise. */
@@ -51,9 +53,12 @@ type MeetingControlsProps = {
   phase: MeetingPhase
   elapsedSecs: number
   consentAck: boolean
+  speakers: MeetingSpeakerMode
+  speakersError: string | null
   error: string | null
   notice: string | null
   onConsentChange: (checked: boolean) => void
+  onSpeakersChange: (mode: MeetingSpeakerMode) => void
   onStart: () => void
   onStop: () => void
   onCancel: () => void
@@ -64,9 +69,12 @@ export function MeetingControls({
   phase,
   elapsedSecs,
   consentAck,
+  speakers,
+  speakersError,
   error,
   notice,
   onConsentChange,
+  onSpeakersChange,
   onStart,
   onStop,
   onCancel,
@@ -77,7 +85,7 @@ export function MeetingControls({
   const stopping = phase === "stopping"
   const starting = phase === "starting"
   const startable = phase === "idle" || phase === "done"
-  const canEditConsent = startable
+  const canEditOptions = startable
 
   return (
     <Card>
@@ -117,11 +125,18 @@ export function MeetingControls({
           </div>
         )}
 
+        <MeetingSpeakerModeControl
+          value={speakers}
+          disabled={!canEditOptions}
+          error={speakersError}
+          onChange={onSpeakersChange}
+        />
+
         <label className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3 text-sm">
           <Checkbox
             checked={consentAck}
             onCheckedChange={(checked) => onConsentChange(checked === true)}
-            disabled={!canEditConsent}
+            disabled={!canEditOptions}
             className="mt-0.5"
           />
           <span className="flex flex-col gap-1">

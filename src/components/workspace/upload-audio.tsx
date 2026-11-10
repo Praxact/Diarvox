@@ -18,13 +18,13 @@ import {
 } from './queue-parts'
 import { isTauri } from '@/lib/tauri'
 import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
+import { useLabelsReady } from '@/hooks/use-labels-ready'
 import { cn } from '@/lib/utils'
 import {
   AUDIO_EXTENSIONS,
   MAX_FILE_LABEL,
   ensureProgressDispatcher,
   useFileQueue,
-  useLabelsReady,
   type QueueItem,
 } from './queue-store'
 

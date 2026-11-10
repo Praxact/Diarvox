@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { TooltipTip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { useLabelsReady } from '@/hooks/use-labels-ready'
 import {
   QueueCardHeader,
   QueueItemOutcome,
@@ -19,7 +20,6 @@ import {
 import {
   MAX_URLS,
   ensureProgressDispatcher,
-  useLabelsReady,
   useUrlQueue,
 } from './queue-store'
 

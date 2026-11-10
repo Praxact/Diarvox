@@ -14,6 +14,7 @@ use crate::meeting::session::MeetingRecording;
 use crate::meeting::spool;
 use crate::nemotron;
 use crate::now_unix_ms;
+use crate::settings::MeetingSpeakerMode;
 use crate::temp_guard::remove_on_drop;
 use crate::whisper;
 use crate::whisper::WhisperProvider;
@@ -25,7 +26,7 @@ pub(crate) struct PipelineConfig {
     pub model: String,
     pub initial_prompt: Option<String>,
     pub use_gpu: bool,
-    pub labels: bool,
+    pub speakers: MeetingSpeakerMode,
     pub echo_gate: bool,
     pub echo_threshold: f32,
     pub consent_ack: bool,
@@ -74,28 +75,29 @@ pub(crate) fn run(
         config.initial_prompt.as_deref(),
     )?;
 
-    let label_error = if config.labels && !system.segments.is_empty() {
-        on_status("labeling", None);
-        match diarize(&system_samples, audio_secs) {
-            Ok(speakers) => {
-                system.speakers = speakers;
-                None
+    let label_error =
+        if config.speakers == MeetingSpeakerMode::Diarized && !system.segments.is_empty() {
+            on_status("labeling", None);
+            match diarize(&system_samples, audio_secs) {
+                Ok(speakers) => {
+                    system.speakers = speakers;
+                    None
+                }
+                Err(error) => {
+                    eprintln!("meeting: speaker labels unavailable: {error:#}");
+                    Some(error.to_string())
+                }
             }
-            Err(error) => {
-                eprintln!("meeting: speaker labels unavailable: {error:#}");
-                Some(error.to_string())
-            }
-        }
-    } else {
-        None
-    };
+        } else {
+            None
+        };
 
     on_status("merging", None);
     let merged = merge::merge(
         mic,
         system,
         MergeOptions {
-            labels: config.labels,
+            speakers: config.speakers,
             echo_gate: config.echo_gate,
             echo_threshold: config.echo_threshold,
             system_samples: &system_samples,
@@ -264,7 +266,7 @@ mod tests {
             model: "unused".into(),
             initial_prompt: None,
             use_gpu: false,
-            labels: false,
+            speakers: MeetingSpeakerMode::Diarized,
             echo_gate: false,
             echo_threshold: 0.02,
             consent_ack: false,

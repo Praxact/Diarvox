@@ -22,10 +22,17 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use crate::settings::MeetingSpeakerMode;
+
 /// A recording session plus its level-monitor thread. `AppState` stores at
 /// most one, which is how the single-session rule is enforced (TASK-009).
+///
+/// `speakers` is snapshotted at start: `meeting_stop` reads it from here, not
+/// from settings, so changing the default mid-capture cannot alter the
+/// transcript of the meeting already running.
 pub(crate) struct ActiveMeeting {
     pub(crate) session: MeetingSession,
+    pub(crate) speakers: MeetingSpeakerMode,
     monitor_stop: Arc<AtomicBool>,
     monitor: Option<JoinHandle<()>>,
 }
@@ -33,11 +40,13 @@ pub(crate) struct ActiveMeeting {
 impl ActiveMeeting {
     pub(crate) fn new(
         session: MeetingSession,
+        speakers: MeetingSpeakerMode,
         monitor_stop: Arc<AtomicBool>,
         monitor: Option<JoinHandle<()>>,
     ) -> Self {
         Self {
             session,
+            speakers,
             monitor_stop,
             monitor,
         }
