@@ -433,6 +433,19 @@ export async function testDictation(): Promise<TestDictationResult> {
   return invoke<TestDictationResult>('test_dictation');
 }
 
+export interface LocalModelTestResult {
+  /** What the selected model heard in the bundled probe clip. */
+  transcript: string;
+  latency_ms: number;
+}
+
+/** Transcribes the bundled sample with the selected local model. Throws in
+ * plain browser dev. */
+export async function testLocalModel(file: string): Promise<LocalModelTestResult> {
+  if (!isTauri()) throw new Error('Model tests run in the app, not the browser');
+  return invoke<LocalModelTestResult>('test_local_model', { file });
+}
+
 export interface HistoryEntry {
   at_unix_ms: number;
   provider: string;

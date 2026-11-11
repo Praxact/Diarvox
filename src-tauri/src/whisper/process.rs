@@ -90,6 +90,18 @@ const GPU_PROBE_WAV: &[u8] = include_bytes!(concat!(
     "/assets/probes/speech_test.wav"
 ));
 
+/// Decodes the embedded self-test clip to 16 kHz mono samples.
+///
+/// Shared by the GPU probe and the Models-page model test so both exercise the
+/// real preprocessing path rather than a hand-built sample array.
+pub(crate) fn probe_samples() -> Result<Vec<f32>> {
+    let tmp = unique_temp_path("probe.wav");
+    let _guard = remove_on_drop(tmp.clone());
+    std::fs::write(&tmp, GPU_PROBE_WAV)
+        .with_context(|| format!("cannot stage probe wav at {}", tmp.display()))?;
+    crate::audio_decode::decode_to_16k_mono(&tmp).map(|(samples, _)| samples)
+}
+
 /// Minimum clip length (secs) for the coverage guard — short utterances can
 /// legitimately cover a fraction of their window; only long clips with sparse
 /// coverage are suspicious.
@@ -259,14 +271,8 @@ pub(crate) fn run_gpu_probe() -> bool {
     }
     // Decode through the real preprocessing path so the probe exercises what
     // production transcriptions exercise.
-    let tmp = unique_temp_path("probe.wav");
-    let _guard = remove_on_drop(tmp.clone());
-    if let Err(e) = std::fs::write(&tmp, GPU_PROBE_WAV) {
-        eprintln!("gpu probe: cannot stage probe wav ({e:#}) — GPU denied");
-        return false;
-    }
-    let samples = match crate::audio_decode::decode_to_16k_mono(&tmp) {
-        Ok((samples, _)) => samples,
+    let samples = match probe_samples() {
+        Ok(samples) => samples,
         Err(e) => {
             eprintln!("gpu probe: cannot decode probe wav ({e:#}) — GPU denied");
             return false;
@@ -709,6 +715,22 @@ mod tests {
         assert!((segment_coverage(full, 6.5) - 1.0).abs() < 0.001);
         assert_eq!(segment_coverage("", 6.5), 0.0);
         assert_eq!(segment_coverage(full, 0.0), 0.0);
+    }
+
+    #[test]
+    fn probe_samples_should_decode_the_bundled_clip_as_audible_speech() {
+        // Both the GPU probe and the Models-page model test feed this clip to
+        // whisper, so a broken embed or decoder must fail here, not at runtime.
+        let samples = probe_samples().expect("bundled probe clip should decode");
+        assert!(
+            audio_is_audible(&samples),
+            "the probe clip must carry real speech"
+        );
+        let secs = samples.len() as f32 / 16_000.0;
+        assert!(
+            (1.0..20.0).contains(&secs),
+            "unexpected probe length: {secs}s"
+        );
     }
 
     #[test]

@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { InfoTip } from '@/components/shared/info-tip'
+import { LocalModelTest } from './local-model-test'
 import {
   NO_DOWNLOAD_PROGRESS,
   NO_WHISPER_MODELS,
@@ -339,6 +340,14 @@ export function ModelSection({
         downloadProgress={downloadProgress}
         onDownloadModel={onDownloadModel}
       />
+      {isLocal && (
+        <LocalModelTest
+          key={whisperModel}
+          model={whisperModel}
+          downloaded={isDownloaded}
+          downloading={isDownloading === whisperModel}
+        />
+      )}
     </div>
   )
 }

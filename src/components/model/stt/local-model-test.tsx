@@ -1,0 +1,102 @@
+'use client'
+
+import { useState } from 'react'
+import { CircleAlert, FlaskConical, LoaderCircle } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { InfoTip } from '@/components/shared/info-tip'
+import { isTauri, testLocalModel, type LocalModelTestResult } from '@/lib/tauri'
+
+type TestState =
+  | { status: 'idle' | 'testing' }
+  | { status: 'done'; result: LocalModelTestResult }
+  | { status: 'failed'; error: string }
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error)
+
+/**
+ * Local equivalent of the cloud "Test key" button: transcribes the bundled
+ * probe clip on this machine so users can verify the selected weights work
+ * before relying on them. Audio never leaves the device.
+ *
+ * Keyed by model at the call site, so switching models remounts the component
+ * and discards a result (or in-flight run) that belonged to the old weights.
+ */
+export function LocalModelTest({
+  model,
+  downloaded,
+  downloading,
+}: {
+  model: string
+  downloaded: boolean
+  downloading: boolean
+}) {
+  const desktop = isTauri()
+  const [state, setState] = useState<TestState>({ status: 'idle' })
+
+  const run = async () => {
+    setState({ status: 'testing' })
+    try {
+      const result = await testLocalModel(model)
+      setState({ status: 'done', result })
+    } catch (error) {
+      setState({ status: 'failed', error: errorMessage(error) })
+    }
+  }
+
+  const testing = state.status === 'testing'
+  const disabled = !desktop || !downloaded || downloading || testing
+
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={run}
+          disabled={disabled}
+          aria-busy={testing}
+          className="gap-1.5"
+        >
+          {testing ? (
+            <LoaderCircle aria-hidden className="size-3.5 animate-spin" />
+          ) : (
+            <FlaskConical aria-hidden className="size-3.5" />
+          )}
+          {testing ? 'Testing…' : 'Test model'}
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          Transcribes a short built-in sample on this device.
+        </span>
+        <InfoTip
+          label="Test model"
+          description="Runs the selected local model on a bundled speech sample and shows what it heard. Nothing is recorded or uploaded."
+        />
+      </div>
+      {state.status === 'done' && (
+        <div role="status" className="rounded-lg border bg-muted/30 p-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span className="text-sm font-medium">
+              {state.result.transcript ? 'Model works' : 'No speech detected'}
+            </span>
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {(state.result.latency_ms / 1000).toFixed(1)}s
+            </span>
+          </div>
+          {state.result.transcript && (
+            <p className="mt-1 text-xs break-words text-muted-foreground">
+              “{state.result.transcript}”
+            </p>
+          )}
+        </div>
+      )}
+      {state.status === 'failed' && (
+        <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive">
+          <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
+          <span>{state.error}</span>
+        </p>
+      )}
+    </div>
+  )
+}

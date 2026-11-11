@@ -1,6 +1,10 @@
 use crate::nemotron;
 use crate::whisper;
-use tauri::Emitter;
+use crate::AppState;
+use serde::Serialize;
+use std::sync::Arc;
+use std::time::Instant;
+use tauri::{Emitter, State};
 /// Lists allow-listed Whisper models with download status.
 #[tauri::command]
 pub(crate) fn list_whisper_models() -> Vec<whisper::WhisperModelInfo> {
@@ -72,6 +76,44 @@ pub(crate) async fn download_whisper_model(
         serde_json::json!({ "file": file, "downloaded": downloaded, "total": total }),
     );
     Ok(())
+}
+
+/// Outcome of the Models-page local model check.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct LocalModelTestResult {
+    /// What the selected model heard in the bundled probe clip.
+    pub transcript: String,
+    pub latency_ms: u64,
+}
+
+/// Transcribes the bundled probe clip with the selected local model, so users
+/// can confirm the on-device weights work before relying on them. Uses the same
+/// GPU verdict, preprocessing, and provider path as real transcriptions.
+#[tauri::command]
+pub(crate) async fn test_local_model(
+    state: State<'_, Arc<AppState>>,
+    file: String,
+) -> Result<LocalModelTestResult, String> {
+    if !whisper::is_allowed_model(&file) {
+        return Err(format!("Model not in allow-list: {file}"));
+    }
+    // The GPU verdict is behind a lock on borrowed state; copy it before the
+    // blocking closure, which requires 'static values.
+    let use_gpu = state.local_gpu_allowed();
+    tokio::task::spawn_blocking(move || {
+        let samples = whisper::probe_samples().map_err(|e| e.to_string())?;
+        let provider = whisper::provider_for("local", &file, use_gpu).map_err(|e| e.to_string())?;
+        let started = Instant::now();
+        let transcript = provider
+            .transcribe(&samples, None, None)
+            .map_err(|e| e.to_string())?;
+        Ok(LocalModelTestResult {
+            transcript: transcript.trim().to_string(),
+            latency_ms: started.elapsed().as_millis() as u64,
+        })
+    })
+    .await
+    .map_err(|e| format!("model test task failed: {e}"))?
 }
 
 /// Whether the diarization GGUF is already on disk (drives the Models-page
