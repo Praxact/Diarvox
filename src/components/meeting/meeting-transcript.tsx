@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { InfoTip } from "@/components/shared/info-tip"
 import { Progress } from "@/components/ui/progress"
 import { copyText, type MeetingResult } from "@/lib/tauri"
 import { cn } from "@/lib/utils"
@@ -175,17 +175,14 @@ export function MeetingTranscript({
     <Card className={cn(className)}>
       <CardHeader>
         <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-col gap-1">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <FileText className="size-4 text-muted-foreground" />
-              Transcript
-            </CardTitle>
-            <CardDescription>
-              Diarized meetings show You and Speaker 1, 2, 3. Single-label
-              meetings show You and Participant; cloud providers return
-              text-only sections.
-            </CardDescription>
-          </div>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <FileText className="size-4 text-muted-foreground" />
+            Transcript
+            <InfoTip
+              label="Transcript"
+              description="Diarized meetings show You and Speaker 1, 2, 3. Single-label meetings show You and Participant; cloud providers return text-only sections."
+            />
+          </CardTitle>
           {result && result.transcript && (
             <TranscriptActions result={result} />
           )}

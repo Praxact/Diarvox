@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { AudioLines, AudioWaveform, Cpu, FileAudio, History, LayoutDashboard, Mic, Moon, Settings2, Sun, type LucideIcon } from "lucide-react"
+import { AudioLines, AudioWaveform, Cpu, FileAudio, History, LayoutDashboard, Moon, Settings2, Sun, UsersRound, type LucideIcon } from "lucide-react"
 
 import {
   Sidebar,
@@ -32,7 +32,7 @@ const mainItems: NavItem[] = [
   {
     title: "Meeting",
     url: "/meeting",
-    icon: Mic,
+    icon: UsersRound,
   },
   {
     title: "History",

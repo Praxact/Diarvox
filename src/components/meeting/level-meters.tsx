@@ -1,14 +1,14 @@
 "use client"
 
 import type { ReactNode } from "react"
-import { AudioLines, Mic, Volume2 } from "lucide-react"
+import { Mic, MicAudioLines, Volume2 } from "lucide-react"
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { InfoTip } from "@/components/shared/info-tip"
 import { cn } from "@/lib/utils"
 
 const METER_MAX = 100
@@ -52,25 +52,23 @@ function Meter({ label, value, icon }: MeterProps) {
 export function LevelMeters({
   system,
   mic,
-  active,
   className,
 }: {
   system: number
   mic: number
-  active: boolean
   className?: string
 }) {
   return (
     <Card className={cn(className)}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <AudioLines className="size-4 text-muted-foreground" />
+          <MicAudioLines className="size-4 text-muted-foreground" />
           Channel levels
+          <InfoTip
+            label="Channel levels"
+            description="Them and You are captured separately, then merged only at the text level."
+          />
         </CardTitle>
-        <CardDescription>
-          Them and You are captured separately, then merged only at the text
-          level.
-        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         <Meter
@@ -83,11 +81,6 @@ export function LevelMeters({
           value={mic}
           icon={<Mic className="size-3.5 text-muted-foreground" />}
         />
-        {!active && (
-          <p className="text-xs text-muted-foreground">
-            Meters move once capture starts.
-          </p>
-        )}
       </CardContent>
     </Card>
   )

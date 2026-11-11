@@ -6,18 +6,13 @@ import {
   Info,
   Loader2,
   Mic,
+  MicSignal,
   Square,
   TriangleAlert,
 } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -27,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { InfoTip } from "@/components/shared/info-tip"
 import type { MeetingSpeakerMode } from "@/lib/tauri"
 import { MeetingSpeakerModeControl } from "./meeting-speaker-mode"
 import { formatMeetingClock, type MeetingPhase } from "./meeting-types"
@@ -91,13 +87,13 @@ export function MeetingControls({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Mic className="size-4 text-muted-foreground" />
+          <MicSignal className="size-4 text-muted-foreground" />
           Meeting capture
+          <InfoTip
+            label="Meeting capture"
+            description="Record the computer's audio and your microphone, transcribe both on this device, and merge them into one labelled transcript."
+          />
         </CardTitle>
-        <CardDescription>
-          Record the computer&apos;s audio and your microphone, transcribe both
-          on this device, and merge them into one labelled transcript.
-        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {(capturing || stopping) && (
@@ -139,15 +135,12 @@ export function MeetingControls({
             disabled={!canEditOptions}
             className="mt-0.5"
           />
-          <span className="flex flex-col gap-1">
-            <span className="font-medium">
-              Everyone in this meeting knows it is being transcribed
-            </span>
-            <span className="text-muted-foreground">
-              OffRecord records the computer&apos;s audio and your microphone on
-              this device. It does not join the call or send audio anywhere
-              before transcription.
-            </span>
+          <span className="flex items-center gap-1.5 font-medium">
+            Everyone in this meeting knows it is being transcribed
+            <InfoTip
+              label="Recording notice"
+              description="OffRecord records the computer's audio and your microphone on this device. It does not join the call or send audio anywhere before transcription."
+            />
           </span>
         </label>
 
@@ -159,12 +152,6 @@ export function MeetingControls({
             appear twice in the transcript.
           </AlertDescription>
         </Alert>
-
-        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-          <Info className="mt-0.5 size-3.5 shrink-0" />
-          Microsoft Teams can suspend audio while its window is minimized. Keep
-          the call visible if the Them meter stays flat.
-        </p>
 
         {startable || starting ? (
           <Button

@@ -1,10 +1,9 @@
 "use client"
 
-import { Info, Mic } from 'lucide-react'
+import { Mic, Zap } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { TooltipTip } from '@/components/ui/tooltip'
 import type { TestDictationResult } from '@/lib/tauri'
 
 function formatDuration(ms: number): string {
@@ -92,8 +91,16 @@ function QuickActions({
   return (
     <Card className="w-full">
       <CardHeader className="pb-4">
-        <CardTitle className="text-base">Quick actions</CardTitle>
-        <CardDescription>Verify the pipeline without pasting anywhere.</CardDescription>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Zap className="size-4 text-muted-foreground" />
+          Quick actions
+        </CardTitle>
+        <CardDescription>
+          Verify the pipeline without pasting anywhere. Records the default mic
+          for 3 seconds, transcribes with the saved STT model, then runs the
+          saved cleanup model if cleanup is enabled. Save changes first. Don&apos;t
+          hold the hotkey during the test; both can&apos;t use the mic at once.
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -108,17 +115,6 @@ function QuickActions({
             <Mic className="h-3.5 w-3.5" />
             {testing ? 'Testing… speak now' : 'Test dictation (3s)'}
           </Button>
-          <TooltipTip label="Records the default mic for 3 seconds, transcribes with the saved STT model, then runs the saved cleanup model if cleanup is enabled. Nothing is pasted. Save changes first. Don't hold the hotkey during the test; both can't use the mic at once.">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label="About test dictation"
-              className="text-muted-foreground"
-            >
-              <Info aria-hidden />
-            </Button>
-          </TooltipTip>
         </div>
         {testResult && <TestResultCard result={testResult} />}
         {testError && <span className="text-xs text-destructive">{testError}</span>}

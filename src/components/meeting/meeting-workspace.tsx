@@ -237,11 +237,7 @@ export function MeetingWorkspace() {
           onCancel={() => void handleCancel()}
           onDismissError={() => setError(null)}
         />
-        <LevelMeters
-          system={levels.system}
-          mic={levels.mic}
-          active={phase === "capturing"}
-        />
+        <LevelMeters system={levels.system} mic={levels.mic} />
       </div>
       <MeetingTranscript phase={phase} stage={stage} result={result} />
     </div>

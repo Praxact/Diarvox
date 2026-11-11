@@ -1,9 +1,10 @@
 "use client"
 
 import { useId } from "react"
-import { AudioLines, Info, UserRound } from "lucide-react"
+import { Info, UserRound, Users } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { InfoTip } from "@/components/shared/info-tip"
 import { useLabelsReady } from "@/hooks/use-labels-ready"
 import type { MeetingSpeakerMode } from "@/lib/tauri"
 import { cn } from "@/lib/utils"
@@ -11,10 +12,10 @@ import { cn } from "@/lib/utils"
 const OPTIONS = [
   {
     value: "diarized" as const,
-    label: "Diarized speakers",
+    label: "Diarize speaker labels",
     description:
       "You and Speaker 1, 2, 3. Labels each remote voice separately.",
-    icon: AudioLines,
+    icon: Users,
   },
   {
     value: "participant" as const,
@@ -71,9 +72,10 @@ export function MeetingSpeakerModeControl({
                 <span className="flex items-center gap-1.5 font-medium">
                   <Icon className="size-3.5 text-muted-foreground" />
                   {option.label}
-                </span>
-                <span className="text-muted-foreground">
-                  {option.description}
+                  <InfoTip
+                    label={option.label}
+                    description={option.description}
+                  />
                 </span>
                 {option.value === "diarized" && !labelsReady && (
                   <span className="flex items-start gap-1 text-xs text-amber-700 dark:text-amber-300">

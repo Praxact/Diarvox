@@ -106,15 +106,15 @@ function SpeakerLabelsCard({ className }: { className?: string }) {
       <CardHeader className="pb-4">
         <CardTitle className="flex items-center gap-2 text-base">
           <Users className="size-4 text-muted-foreground" />
-          Speaker labels
+          Diarize speaker labels
           <InfoTip
-            label="Speaker labels"
-            description="Labels workspace transcripts with Speaker 1, Speaker 2, and so on (up to 8). Fully on-device; each workspace tab has its own labels switch. Local transcription only."
+            label="Diarize speaker labels"
+            description="Labels workspace and meeting transcripts with Speaker 1, Speaker 2, and so on (up to 8). Fully on-device; each workspace tab and meeting has its own labels switch. Local transcription only."
           />
         </CardTitle>
         <CardDescription>
           Optional on-device speaker labeling for local transcripts. Download
-          the model once, then turn labels on per workspace tab.
+          the model once, then turn labels on per workspace tab or meeting.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-2">
