@@ -236,6 +236,7 @@ pub fn run() {
             commands::settings::save_overlay_position,
             commands::system::get_devices,
             commands::models::list_whisper_models,
+            commands::models::list_cloud_stt_models,
             commands::models::download_whisper_model,
             commands::models::test_local_model,
             commands::models::download_diarization_model,

@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronDown, CircleAlert, Cpu, Download } from 'lucide-react'
+import { ChevronDown, CircleAlert, Cpu, Download, RotateCw } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -22,11 +22,13 @@ import {
   NO_WHISPER_MODELS,
   getCurrentWhisperModel,
   getWhisperModelOptions,
+  mergeCloudModelOptions,
   modelStatusLabel,
   whisperModelHelpText,
   whisperModelNeedsAttention,
   type WhisperModelOption,
 } from './options'
+import { useCloudSttModels } from './use-cloud-models'
 
 /** Shown beside a model that cannot run here, with the reason. Selection stays
  *  allowed — the user may free memory first, or switch to CPU themselves. */
@@ -135,9 +137,13 @@ function ModelMeta({
 function ModelHeader({
   isLocal,
   isDownloaded,
+  refreshing,
+  onRefresh,
 }: {
   isLocal: boolean
   isDownloaded: boolean
+  refreshing: boolean
+  onRefresh: () => void
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -152,6 +158,22 @@ function ModelHeader({
         </Badge>
       </Label>
       <InfoTip label="Model" description={whisperModelHelpText(isLocal)} />
+      {!isLocal && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Refresh available models"
+          disabled={refreshing}
+          onClick={onRefresh}
+          className="text-muted-foreground"
+        >
+          <RotateCw
+            aria-hidden
+            className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined}
+          />
+        </Button>
+      )}
     </div>
   )
 }
@@ -304,7 +326,10 @@ export function ModelSection({
   isDownloading?: string | null
 }) {
   const isLocal = whisperProvider === 'local'
-  const models = getWhisperModelOptions(whisperProvider, whisperModels)
+  const cloud = useCloudSttModels(whisperProvider)
+  const models = isLocal
+    ? getWhisperModelOptions(whisperProvider, whisperModels)
+    : mergeCloudModelOptions(whisperProvider, cloud.models)
   const modelInfo = isLocal
     ? whisperModels.find((model) => model.value === whisperModel)
     : undefined
@@ -318,7 +343,12 @@ export function ModelSection({
 
   return (
     <div className="grid gap-2">
-      <ModelHeader isLocal={isLocal} isDownloaded={isDownloaded} />
+      <ModelHeader
+        isLocal={isLocal}
+        isDownloaded={isDownloaded}
+        refreshing={cloud.loading}
+        onRefresh={() => void cloud.refresh()}
+      />
       <ModelPicker
         current={current}
         models={models}
@@ -329,6 +359,11 @@ export function ModelSection({
         isLocal={isLocal}
         isDownloading={isDownloading}
       />
+      {!isLocal && cloud.error && (
+        <span className="text-xs text-muted-foreground">
+          Could not refresh the model list: {cloud.error}
+        </span>
+      )}
       <ModelAttentionCard
         needsAttention={needsAttention}
         current={current}

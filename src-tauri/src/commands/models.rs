@@ -11,6 +11,41 @@ pub(crate) fn list_whisper_models() -> Vec<whisper::WhisperModelInfo> {
     whisper::list_available_models()
 }
 
+/// What the provider's own catalog says right now.
+#[derive(Debug, Serialize)]
+pub(crate) struct CloudSttModelList {
+    models: Vec<whisper::CloudSttModel>,
+    /// Why discovery failed, when it did. A missing key is not an error.
+    error: Option<String>,
+}
+
+/// Asks the provider which speech-to-text models the saved key can use, and
+/// widens the runtime allow-list so those models transcribe immediately.
+/// Errors come back as data: the page falls back to the curated catalog and
+/// shows a quiet note instead of an error state.
+#[tauri::command]
+pub(crate) async fn list_cloud_stt_models(provider: String) -> CloudSttModelList {
+    let Some(key) = crate::provider_keys::get_provider_key(&provider) else {
+        return CloudSttModelList {
+            models: Vec::new(),
+            error: None,
+        };
+    };
+    match whisper::discover_cloud_stt_models(&provider, &key).await {
+        Ok(models) => {
+            whisper::remember_discovered_models(models.iter().map(|model| model.id.clone()));
+            CloudSttModelList {
+                models,
+                error: None,
+            }
+        }
+        Err(error) => CloudSttModelList {
+            models: Vec::new(),
+            error: Some(error),
+        },
+    }
+}
+
 /// Downloads a Whisper model from HF with progress events.
 /// Emits `whisper:download-progress` with `{file, downloaded, total}`.
 #[tauri::command]

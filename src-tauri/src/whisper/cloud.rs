@@ -7,6 +7,8 @@
 //!
 //! Cloud paths carry neither the GPU probe nor the memory gate.
 
+use std::collections::HashSet;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -14,6 +16,7 @@ use rig_core::providers::{groq, openai};
 use rig_core::transcription::{TranscriptionRequest, TranscriptionRequestBuilder};
 
 use super::catalog::is_allowed_model;
+use super::discovery::is_safe_model_id;
 use super::output::write_temp_wav_16k;
 use super::process::transcribe_timeout;
 use crate::rig_support::{block_on, provider_error};
@@ -23,10 +26,35 @@ use crate::temp_guard::remove_on_drop;
 /// The app feeds every backend 16 kHz mono samples.
 const SAMPLE_RATE: f32 = 16_000.0;
 
+/// Models a provider advertised through its own `/models` endpoint this
+/// session. Discovery is the only writer, so the gate still refuses anything
+/// no vendor listed.
+fn discovered_models() -> &'static Mutex<HashSet<String>> {
+    static DISCOVERED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    DISCOVERED.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+/// Widens the gate with models discovery just returned, so a model the vendor
+/// added after this release works without shipping a new allow-list.
+pub(crate) fn remember_discovered_models(ids: impl IntoIterator<Item = String>) {
+    let Ok(mut set) = discovered_models().lock() else {
+        return;
+    };
+    set.extend(ids.into_iter().filter(|id| is_safe_model_id(id)));
+}
+
+fn is_discovered(model: &str) -> bool {
+    discovered_models()
+        .lock()
+        .map(|set| set.contains(model))
+        .unwrap_or(false)
+}
+
 pub(crate) fn cloud_model_allowed(model: &str) -> bool {
     const CLOUD_ALLOW: &[&str] = &[
         "whisper-large-v3",
         "whisper-large-v3-turbo",
+        "gpt-transcribe",
         "whisper-1",
         "gpt-4o-transcribe",
         "gpt-4o-mini-transcribe",
@@ -34,7 +62,7 @@ pub(crate) fn cloud_model_allowed(model: &str) -> bool {
         "openai/whisper-1",
         "openai/gpt-4o-transcribe",
     ];
-    CLOUD_ALLOW.contains(&model) || is_allowed_model(model)
+    CLOUD_ALLOW.contains(&model) || is_allowed_model(model) || is_discovered(model)
 }
 
 pub(super) fn cloud_transcribe(
@@ -202,6 +230,7 @@ mod tests {
         for m in [
             "whisper-large-v3",
             "whisper-large-v3-turbo",
+            "gpt-transcribe",
             "whisper-1",
             "gpt-4o-transcribe",
             "gpt-4o-mini-transcribe",
@@ -233,6 +262,19 @@ mod tests {
         // A locally downloaded model is a valid cloud model name too.
         assert!(cloud_model_allowed("ggml-base.en.bin"));
         assert!(!cloud_model_allowed("ggml-not-a-model.bin"));
+    }
+
+    #[test]
+    fn discovery_should_widen_the_allow_list_for_reported_models_only() {
+        // Unique IDs so this test cannot borrow state from another one.
+        remember_discovered_models([
+            "vendor-new-transcribe".to_string(),
+            "bad model; drop table".to_string(),
+        ]);
+
+        assert!(cloud_model_allowed("vendor-new-transcribe"));
+        assert!(!cloud_model_allowed("bad model; drop table"));
+        assert!(!cloud_model_allowed("vendor-unreported-transcribe"));
     }
 
     /// `cloud_transcribe` must reject an unlisted model before it opens a socket

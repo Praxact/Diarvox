@@ -433,6 +433,26 @@ export async function testDictation(): Promise<TestDictationResult> {
   return invoke<TestDictationResult>('test_dictation');
 }
 
+export interface CloudSttModel {
+  /** Provider model ID, e.g. `gpt-transcribe`. */
+  id: string;
+  /** ISO date the provider retires it, when announced. */
+  shutdown_date: string | null;
+}
+
+export interface CloudSttModelList {
+  models: CloudSttModel[];
+  /** Why discovery failed, when it did. A missing key is not an error. */
+  error: string | null;
+}
+
+/** Speech-to-text models the saved key can use right now. Discovery also
+ * widens the backend allow-list. Empty in plain browser dev. */
+export async function listCloudSttModels(provider: string): Promise<CloudSttModelList> {
+  if (!isTauri()) return { models: [], error: null };
+  return invoke<CloudSttModelList>('list_cloud_stt_models', { provider });
+}
+
 export interface LocalModelTestResult {
   /** What the selected model heard in the bundled probe clip. */
   transcript: string;

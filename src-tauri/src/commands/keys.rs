@@ -80,7 +80,7 @@ pub(crate) async fn test_whisper_key(
     } else {
         match provider.as_str() {
             "groq" => "whisper-large-v3",
-            "openai" => "whisper-1",
+            "openai" => "gpt-transcribe",
             "openrouter" => "openai/whisper-large-v3",
             _ => return Err(format!("Unknown provider: {provider}")),
         }

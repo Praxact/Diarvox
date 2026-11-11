@@ -117,3 +117,19 @@ reason = "join_capture error/panic tests: one assertion each on different failur
 [[ignore]]
 fingerprint = "86003c2910ecf249"
 reason = "nemotron label tests: same arrange, different transcript input"
+
+[[ignore]]
+fingerprint = "8a6d82e09a7eb1be"
+reason = "is_openai_audio_model matches substrings, is_groq_audio_model matches prefixes; same shape, different provider rule - one function would need a mode flag"
+
+[[ignore]]
+fingerprint = "d5656d3c0cd5e84c"
+reason = "sort_by id tiebreaker closures on different model types (LlmModelOption vs CloudSttModel)"
+
+[[ignore]]
+fingerprint = "f959e421e2514e02"
+reason = "dedup_by id closures on different model types (LlmModelOption vs CloudSttModel)"
+
+[[ignore]]
+fingerprint = "1481e32724d464a4"
+reason = "groq/openrouter parser tests: same arrange shape, each asserts a different provider filter rule"

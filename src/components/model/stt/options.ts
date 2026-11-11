@@ -1,7 +1,7 @@
 // Shared STT option catalogs + types (imported by the model/ sections).
 // Kept data-only: no components, no hooks, no side effects.
 
-import type { WhisperProviderOption } from '@/lib/tauri'
+import type { CloudSttModel, WhisperProviderOption } from '@/lib/tauri'
 
 // Canonically declared in lib/tauri.ts, next to the settings payload that
 // uses it. Re-exported here because the model/ sections import from here.
@@ -93,7 +93,10 @@ export const PROVIDER_MODEL_OPTIONS: Record<WhisperProviderOption, { value: stri
     { value: 'whisper-large-v3', label: 'whisper-large-v3' },
     { value: 'whisper-large-v3-turbo', label: 'whisper-large-v3-turbo' },
   ],
-  openai: [{ value: 'whisper-1', label: 'whisper-1' }],
+  openai: [
+    { value: 'gpt-transcribe', label: 'gpt-transcribe' },
+    { value: 'whisper-1', label: 'whisper-1' },
+  ],
   openrouter: [
     { value: 'openai/whisper-large-v3', label: 'openai/whisper-large-v3' },
     { value: 'openai/whisper-1', label: 'openai/whisper-1' },
@@ -121,6 +124,42 @@ export function getCurrentWhisperModel(
     models.find((model) => model.value === value) ??
     modelInfo ?? { value, label: value }
   )
+}
+
+const retireFormat = new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric' })
+
+/** `whisper-1` + `2027-02-26` → `whisper-1 (retires Feb 2027)`. */
+function withRetireDate(label: string, iso: string | null | undefined): string {
+  if (!iso) return label
+  const date = new Date(`${iso}T00:00:00Z`)
+  if (Number.isNaN(date.getTime())) return label
+  return `${label} (retires ${retireFormat.format(date)})`
+}
+
+/** Curated entries keep their order and labels; models the provider added are
+ *  appended. Curated entries the provider no longer lists stay selectable, so
+ *  a saved setting never breaks. Retirement dates come from the provider. */
+export function mergeCloudModelOptions(
+  provider: string,
+  discovered: CloudSttModel[] | null,
+): { value: string; label: string }[] {
+  const curated = PROVIDER_MODEL_OPTIONS[provider as WhisperProviderOption] ?? []
+  if (!discovered?.length) return curated
+
+  const retireDates = new Map(discovered.map((model) => [model.id, model.shutdown_date]))
+  const known = new Set(curated.map((option) => option.value))
+  return [
+    ...curated.map((option) => ({
+      value: option.value,
+      label: withRetireDate(option.label, retireDates.get(option.value)),
+    })),
+    ...discovered
+      .filter((model) => !known.has(model.id))
+      .map((model) => ({
+        value: model.id,
+        label: withRetireDate(model.id, model.shutdown_date),
+      })),
+  ]
 }
 
 /** Whether the selected local model needs a download or memory warning. */

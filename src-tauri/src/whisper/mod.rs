@@ -9,6 +9,7 @@ mod calibration;
 mod capability;
 mod catalog;
 mod cloud;
+mod discovery;
 mod model_spec;
 mod output;
 mod process;
@@ -22,7 +23,8 @@ pub(crate) use catalog::{
     list_available_models, model_info_for, models_dir, resource_candidate, set_resource_dir,
     WhisperModelInfo,
 };
-pub(crate) use cloud::cloud_model_allowed;
+pub(crate) use cloud::{cloud_model_allowed, remember_discovered_models};
+pub(crate) use discovery::{discover_cloud_stt_models, CloudSttModel};
 pub(crate) use model_spec::model_requirements;
 pub(crate) use output::{write_temp_wav_16k, WhisperSegment};
 pub(crate) use process::{
