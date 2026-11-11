@@ -3,8 +3,6 @@
 use anyhow::{Context, Result};
 use std::path::Path;
 
-use super::catalog::find_whisper_model_path_for_file;
-use super::model_spec::model_requirements;
 use crate::audio::i16_samples_to_f32;
 
 pub(super) fn load_test_wav_16k(path: &Path) -> Result<Vec<f32>> {
@@ -52,10 +50,4 @@ pub(super) fn synthetic_header(
         header.extend_from_slice(&value.to_le_bytes());
     }
     header
-}
-
-pub(super) fn peak_for(model: &str) -> u64 {
-    model_requirements(&find_whisper_model_path_for_file(model))
-        .peak_bytes
-        .unwrap_or_else(|| panic!("{model} should resolve via find_whisper_model_path_for_file"))
 }

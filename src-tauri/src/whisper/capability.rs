@@ -164,12 +164,40 @@ pub(crate) fn is_out_of_memory_failure(stderr: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::testutil::peak_for;
+    use super::super::model_spec::ModelRequirements;
+    use super::super::testutil::synthetic_header;
     use super::*;
+
+    /// Medium-shaped synthetic model (~1.5 GB of weights).
+    fn medium_peak() -> u64 {
+        synthetic_peak(51864, 1024, 24, 1463)
+    }
+
+    /// Small-shaped synthetic model (~466 MB of weights).
+    fn small_peak() -> u64 {
+        synthetic_peak(51865, 768, 12, 466)
+    }
+
+    /// Base-shaped synthetic model (~142 MB of weights).
+    fn base_peak() -> u64 {
+        synthetic_peak(51864, 512, 6, 142)
+    }
+
+    /// Peak bytes for a synthetic whisper model header. The capability tests
+    /// only need a realistic figure; reading real weights made them fail on any
+    /// checkout where `models/` had not been downloaded.
+    fn synthetic_peak(n_vocab: i32, state: i32, layers: i32, file_mb: u64) -> u64 {
+        ModelRequirements::from_header(
+            &synthetic_header(n_vocab, state, layers, state, layers, 80, 1),
+            file_mb * 1_048_576,
+        )
+        .peak_bytes
+        .expect("synthetic header should parse")
+    }
 
     #[test]
     fn capability_should_refuse_a_model_larger_than_free_memory() {
-        let medium = peak_for("ggml-medium.en.bin");
+        let medium = medium_peak();
         assert_eq!(
             capability_from_peak(medium, 2 * 1024 * 1_048_576_u64),
             ModelCapability::InsufficientMemory
@@ -182,7 +210,7 @@ mod tests {
 
     #[test]
     fn capability_should_apply_only_the_reserve_margin() {
-        let medium = peak_for("ggml-medium.en.bin");
+        let medium = medium_peak();
         let exactly_enough = medium + MEMORY_RESERVE_BYTES + TIGHT_SLACK_BYTES;
         assert_eq!(
             capability_from_peak(medium, exactly_enough),
@@ -199,7 +227,7 @@ mod tests {
 
     #[test]
     fn capability_should_flip_at_the_reserve_boundary() {
-        let small = peak_for("ggml-small.en.bin");
+        let small = small_peak();
         let needed = small + MEMORY_RESERVE_BYTES;
         assert_eq!(
             capability_from_peak(small, needed - 1),
@@ -213,7 +241,7 @@ mod tests {
 
     #[test]
     fn capability_should_flag_tight_memory_between_ok_and_refused() {
-        let medium = peak_for("ggml-medium.en.bin");
+        let medium = medium_peak();
         let needed = medium + MEMORY_RESERVE_BYTES;
         // Clears the reserve but leaves under TIGHT_SLACK_BYTES of headroom.
         assert_eq!(
@@ -306,7 +334,7 @@ mod tests {
     #[test]
     fn capability_should_permit_when_memory_is_unknown() {
         assert_eq!(
-            capability_from_peak(peak_for("ggml-base.en.bin"), u64::MAX),
+            capability_from_peak(base_peak(), u64::MAX),
             ModelCapability::Ok
         );
     }
