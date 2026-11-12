@@ -21,7 +21,7 @@ type ProviderMeta = {
 const PROVIDER_META: Record<LlmProviderId, ProviderMeta> = {
   local: {
     label: 'Self-hosted',
-    hint: 'OpenAI-compatible endpoint such as Ollama, LM Studio, or OpenCode',
+    hint: 'OpenAI-compatible endpoint such as Ollama or LM Studio',
   },
   openai: {
     label: 'OpenAI',
