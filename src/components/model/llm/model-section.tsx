@@ -30,9 +30,9 @@ export function ModelSection({
       <div className="flex flex-wrap items-center gap-2">
         <Label htmlFor="llmModel" className="flex items-center gap-2">
           <Cpu className="size-4 text-muted-foreground" />
-          Cleanup model
+          Model
         </Label>
-        <InfoTip label="Cleanup model" description={hint} />
+        <InfoTip label="Model" description={hint} />
       </div>
       <Input
         id="llmModel"

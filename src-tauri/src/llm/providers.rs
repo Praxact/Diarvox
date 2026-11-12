@@ -111,11 +111,49 @@ pub(crate) fn models_for(provider: &str) -> Result<Vec<LlmModelOption>, String> 
     Ok(catalog_models(&[vendor]))
 }
 
+/// Families the catalog lists that cannot answer a chat completion. The id is
+/// checked because many providers leave `ModelSpec::details.kind` unset.
+const NON_CHAT_MODEL_MARKERS: &[&str] = &[
+    "audio",
+    "bert",
+    "bge",
+    "dall-e",
+    "diffusion",
+    "embed",
+    "flux",
+    "guard",
+    "image",
+    "imagen",
+    "moderation",
+    "realtime",
+    "rerank",
+    "sora",
+    "transcrib",
+    "tts",
+    "veo",
+    "whisper",
+];
+
+fn is_chat_model(spec: &ModelSpec) -> bool {
+    if spec
+        .details
+        .kind
+        .as_deref()
+        .is_some_and(|kind| kind != "chat")
+    {
+        return false;
+    }
+    let id = spec.id.to_ascii_lowercase();
+    !NON_CHAT_MODEL_MARKERS
+        .iter()
+        .any(|marker| id.contains(marker))
+}
+
 fn catalog_models(vendors: &[&str]) -> Vec<LlmModelOption> {
     let mut models: Vec<_> = Catalog::builtin()
         .iter()
         .filter(|spec| vendors.contains(&spec.provider.vendor()))
-        .filter(|spec| spec.input.text && !spec.deprecated)
+        .filter(|spec| spec.input.text && !spec.deprecated && is_chat_model(spec))
         .map(|spec| LlmModelOption {
             id: spec.id.clone(),
             label: if spec.display_name.trim().is_empty() {
@@ -143,6 +181,14 @@ fn catalog_models(vendors: &[&str]) -> Vec<LlmModelOption> {
 mod tests {
     use super::*;
     use rig_core::providers::registry::ConnectOptions;
+
+    fn model_ids(provider: &str) -> Vec<String> {
+        models_for(provider)
+            .expect("provider is supported")
+            .into_iter()
+            .map(|model| model.id)
+            .collect()
+    }
 
     #[test]
     fn provider_ids_should_cover_twenty_one_cloud_providers_and_local() {
@@ -175,6 +221,35 @@ mod tests {
         assert!(!models.is_empty());
         assert!(models.iter().all(|model| !model.id.is_empty()));
         assert!(models.iter().all(|model| !model.label.is_empty()));
+    }
+
+    #[test]
+    fn models_for_should_keep_chat_models() {
+        assert!(model_ids("openai").iter().any(|id| id == "gpt-4o"));
+    }
+
+    #[test]
+    fn models_for_should_hide_name_marked_non_chat_models() {
+        let ids = model_ids("openai");
+
+        assert!(!ids.iter().any(|id| id == "text-embedding-3-small"));
+        assert!(!ids.iter().any(|id| id == "tts-1"));
+        assert!(!ids.iter().any(|id| id == "dall-e-3"));
+    }
+
+    #[test]
+    fn models_for_should_hide_typed_non_chat_models() {
+        assert!(!model_ids("xai").iter().any(|id| id == "grok-imagine-video"));
+        assert!(!model_ids("groq")
+            .iter()
+            .any(|id| id == "canopylabs/orpheus-v1-english"));
+    }
+
+    #[test]
+    fn models_for_should_match_markers_case_insensitively() {
+        assert!(!model_ids("together")
+            .iter()
+            .any(|id| id == "hazyresearch/M2-BERT-2k-Retrieval-Encoder-V1"));
     }
 
     #[test]

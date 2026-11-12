@@ -93,12 +93,20 @@ function LLM({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
+        <LlmWarnings warnings={warnings} />
+
         <LlmCleanupToggle
           enabled={enabled}
           onEnabledChange={onEnabledChange}
         />
 
-        <ProviderSection provider={provider} onProviderChange={onProviderChange} />
+        <ProviderSection
+          provider={provider}
+          onProviderChange={(next) => {
+            if (next !== provider) onModelChange?.('')
+            onProviderChange?.(next)
+          }}
+        />
         {endpoint && (
           <EndpointSection
             provider={provider}
@@ -106,13 +114,13 @@ function LLM({
             onBaseUrlChange={onBaseUrlChange}
           />
         )}
-        {!local && <ProviderKeySection section={keySection} />}
         <ModelSection
           provider={provider}
           model={model}
           models={modelOptions}
           onModelChange={onModelChange}
         />
+        {!local && <ProviderKeySection section={keySection} />}
         <GenerationSection
           maxTokens={maxTokens}
           onMaxTokensChange={onMaxTokensChange}
@@ -120,8 +128,6 @@ function LLM({
           onTemperatureChange={onTemperatureChange}
         />
         <PromptSection prompt={prompt} onPromptChange={onPromptChange} />
-
-        <LlmWarnings warnings={warnings} />
       </CardContent>
     </Card>
   )

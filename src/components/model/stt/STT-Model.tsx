@@ -67,9 +67,6 @@ function Model({
             onWhisperModelChange={onWhisperModelChange}
           />
         )}
-        {effectiveProvider !== 'local' && (
-          <ApiKeySection key={effectiveProvider} whisperProvider={effectiveProvider} />
-        )}
         <ModelSection
           whisperProvider={effectiveProvider}
           whisperModel={whisperModel}
@@ -79,6 +76,9 @@ function Model({
           downloadProgress={downloadProgress}
           isDownloading={isDownloading}
         />
+        {effectiveProvider !== 'local' && (
+          <ApiKeySection key={effectiveProvider} whisperProvider={effectiveProvider} />
+        )}
         {effectiveProvider === 'local' && (
           <div className="grid gap-2">
             <div className="flex flex-wrap items-center gap-2">

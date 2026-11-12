@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useRef, type RefObject } from 'react'
 import { Check, Eye, EyeOff, KeyRound, LoaderCircle } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -360,70 +360,6 @@ function ProviderKeySavedState({
   )
 }
 
-function ProviderKeyDocs({
-  desktop,
-  docsUrl,
-  providerLabel,
-}: {
-  desktop: boolean
-  docsUrl: string
-  providerLabel: string
-}) {
-  const [copied, setCopied] = useState(false)
-  const [copyError, setCopyError] = useState<string | null>(null)
-
-  const handleCopyDocsUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(docsUrl)
-      setCopyError(null)
-      setCopied(true)
-    } catch {
-      setCopied(false)
-      setCopyError(`Couldn't copy the link. Open ${docsUrl} in a browser.`)
-    }
-  }
-
-  return (
-    <div className="text-right text-xs">
-      {desktop ? (
-        <>
-          <Button
-            type="button"
-            variant="link"
-            size="xs"
-            className="h-auto min-h-6 whitespace-normal px-0 py-1 text-left text-xs"
-            onClick={() => void handleCopyDocsUrl()}
-          >
-            {copied
-              ? 'Key page link copied'
-              : `Copy ${providerLabel} key page link`}
-          </Button>
-          <span className="sr-only" role="status">
-            {copied ? 'Key page link copied' : ''}
-          </span>
-          {copyError && (
-            <p
-              role="alert"
-              className="mt-1 break-words text-left text-destructive"
-            >
-              {copyError}
-            </p>
-          )}
-        </>
-      ) : (
-        <a
-          href={docsUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-block min-h-6 rounded-sm py-1 font-medium text-foreground underline underline-offset-4 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          Open {providerLabel} key page
-        </a>
-      )}
-    </div>
-  )
-}
-
 function ProviderKeyMessages({
   section,
   formatWarning,
@@ -435,8 +371,6 @@ function ProviderKeyMessages({
   warningId: string
   errorId: string
 }) {
-  const docsUrl = section.providerOption?.keyDocsUrl
-
   return (
     <>
       {formatWarning && (
@@ -456,14 +390,6 @@ function ProviderKeyMessages({
         >
           {section.error}
         </p>
-      )}
-
-      {docsUrl && (
-        <ProviderKeyDocs
-          desktop={section.desktop}
-          docsUrl={docsUrl}
-          providerLabel={section.providerLabel}
-        />
       )}
     </>
   )

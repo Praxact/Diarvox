@@ -16,7 +16,6 @@ type ProviderMeta = {
   hint: string
   keyPlaceholder?: string
   keyPrefix?: string
-  keyDocsUrl?: string
 }
 
 const PROVIDER_META: Record<LlmProviderId, ProviderMeta> = {
@@ -29,7 +28,6 @@ const PROVIDER_META: Record<LlmProviderId, ProviderMeta> = {
     hint: 'Cloud, requires an OpenAI API key',
     keyPlaceholder: 'sk-...',
     keyPrefix: 'sk-',
-    keyDocsUrl: 'https://platform.openai.com/api-keys',
   },
   azure: {
     label: 'Azure OpenAI',
@@ -41,71 +39,60 @@ const PROVIDER_META: Record<LlmProviderId, ProviderMeta> = {
     hint: 'Cloud, requires an Anthropic API key',
     keyPlaceholder: 'sk-ant-...',
     keyPrefix: 'sk-ant-',
-    keyDocsUrl: 'https://console.anthropic.com/settings/keys',
   },
   'gcp.gemini': {
     label: 'Google Gemini',
     hint: 'Cloud, requires a Google AI API key',
     keyPlaceholder: 'AIza...',
     keyPrefix: 'AIza',
-    keyDocsUrl: 'https://aistudio.google.com/app/apikey',
   },
   xai: {
     label: 'xAI',
     hint: 'Cloud, requires an xAI API key',
     keyPlaceholder: 'xai-...',
     keyPrefix: 'xai-',
-    keyDocsUrl: 'https://console.x.ai/',
   },
   deepseek: {
     label: 'DeepSeek',
     hint: 'Cloud, requires a DeepSeek API key',
     keyPlaceholder: 'sk-...',
     keyPrefix: 'sk-',
-    keyDocsUrl: 'https://platform.deepseek.com/api_keys',
   },
   mistral: {
     label: 'Mistral',
     hint: 'Cloud, requires a Mistral API key',
-    keyDocsUrl: 'https://console.mistral.ai/api-keys/',
   },
   groq: {
     label: 'Groq',
     hint: 'Cloud, requires a Groq API key',
     keyPlaceholder: 'gsk_...',
     keyPrefix: 'gsk_',
-    keyDocsUrl: 'https://console.groq.com/keys',
   },
   cohere: {
     label: 'Cohere',
     hint: 'Cloud, requires a Cohere API key',
-    keyDocsUrl: 'https://dashboard.cohere.com/api-keys',
   },
   perplexity: {
     label: 'Perplexity',
     hint: 'Cloud, requires a Perplexity API key',
     keyPlaceholder: 'pplx-...',
     keyPrefix: 'pplx-',
-    keyDocsUrl: 'https://www.perplexity.ai/settings/api',
   },
   together: {
     label: 'Together AI',
     hint: 'Cloud, requires a Together API key',
-    keyDocsUrl: 'https://api.together.xyz/settings/api-keys',
   },
   openrouter: {
     label: 'OpenRouter',
     hint: 'Cloud, requires an OpenRouter API key',
     keyPlaceholder: 'sk-or-...',
     keyPrefix: 'sk-or-',
-    keyDocsUrl: 'https://openrouter.ai/keys',
   },
   huggingface: {
     label: 'Hugging Face',
     hint: 'Cloud, requires a Hugging Face token',
     keyPlaceholder: 'hf_...',
     keyPrefix: 'hf_',
-    keyDocsUrl: 'https://huggingface.co/settings/tokens',
   },
   hyperbolic: { label: 'Hyperbolic', hint: 'Cloud, requires a Hyperbolic API key' },
   mira: { label: 'Mira', hint: 'Cloud, requires a Mira API key' },
@@ -114,20 +101,16 @@ const PROVIDER_META: Record<LlmProviderId, ProviderMeta> = {
   zai: {
     label: 'Z.ai',
     hint: 'Cloud, requires a Z.ai API key',
-    keyDocsUrl: 'https://z.ai/manage-apikey/apikey-list',
   },
   minimax: {
     label: 'MiniMax',
     hint: 'Cloud, requires a MiniMax API key',
-    keyDocsUrl:
-      'https://platform.minimaxi.com/user-center/basic-information/interface-key',
   },
   moonshot: {
     label: 'Moonshot AI',
     hint: 'Cloud, requires a Moonshot API key',
     keyPlaceholder: 'sk-...',
     keyPrefix: 'sk-',
-    keyDocsUrl: 'https://platform.moonshot.ai/console/api-keys',
   },
   xiaomimimo: { label: 'Xiaomi MiMo', hint: 'Cloud, requires a Xiaomi MiMo API key' },
 }

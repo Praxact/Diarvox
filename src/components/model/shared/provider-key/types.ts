@@ -18,7 +18,6 @@ export interface ProviderKeyInfo {
 export interface ProviderKeyOption {
   keyPlaceholder?: string
   keyPrefix?: string
-  keyDocsUrl?: string
 }
 
 export interface ProviderKeyCopy {

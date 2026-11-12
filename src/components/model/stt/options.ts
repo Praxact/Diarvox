@@ -49,7 +49,6 @@ export const WHISPER_PROVIDER_OPTIONS: {
   hint: string
   keyPlaceholder?: string
   keyPrefix?: string
-  keyDocsUrl?: string
 }[] = [
   { value: 'local', label: 'Local', hint: 'offline, no data leaves device' },
   {
@@ -58,7 +57,6 @@ export const WHISPER_PROVIDER_OPTIONS: {
     hint: 'cloud, fast',
     keyPlaceholder: 'gsk_...',
     keyPrefix: 'gsk_',
-    keyDocsUrl: 'https://console.groq.com/keys',
   },
   {
     value: 'openai',
@@ -66,7 +64,6 @@ export const WHISPER_PROVIDER_OPTIONS: {
     hint: 'cloud, standard',
     keyPlaceholder: 'sk-...',
     keyPrefix: 'sk-',
-    keyDocsUrl: 'https://platform.openai.com/api-keys',
   },
   {
     value: 'openrouter',
@@ -74,7 +71,6 @@ export const WHISPER_PROVIDER_OPTIONS: {
     hint: 'cloud, proxy',
     keyPlaceholder: 'sk-or-...',
     keyPrefix: 'sk-or-',
-    keyDocsUrl: 'https://openrouter.ai/keys',
   },
 ]
 
