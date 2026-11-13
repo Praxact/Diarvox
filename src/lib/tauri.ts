@@ -456,6 +456,8 @@ export async function listCloudSttModels(provider: string): Promise<CloudSttMode
 export interface LocalModelTestResult {
   /** What the selected model heard in the bundled probe clip. */
   transcript: string;
+  /** True when the transcript resembles the probe's known-good reference. */
+  matches_reference: boolean;
   latency_ms: number;
 }
 

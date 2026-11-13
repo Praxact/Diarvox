@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -138,6 +139,9 @@ pub struct AppState {
     pub gpu_verified: parking_lot::Mutex<Option<bool>>,
     /// The one active meeting session, if any (TASK-009).
     pub(crate) meeting: parking_lot::Mutex<Option<meeting::ActiveMeeting>>,
+    /// Set while a Models-page local model test is running, so a second
+    /// concurrent run is rejected instead of loading a second copy of the model.
+    pub(crate) model_test_running: AtomicBool,
 }
 
 impl AppState {
@@ -207,6 +211,7 @@ pub fn run() {
         // below records a verdict.
         gpu_verified: parking_lot::Mutex::new(None),
         meeting: parking_lot::Mutex::new(None),
+        model_test_running: AtomicBool::new(false),
     });
     let state_for_setup = Arc::clone(&state);
 

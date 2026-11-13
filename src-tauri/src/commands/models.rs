@@ -2,6 +2,7 @@ use crate::nemotron;
 use crate::whisper;
 use crate::AppState;
 use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 use tauri::{Emitter, State};
@@ -114,16 +115,42 @@ pub(crate) async fn download_whisper_model(
 }
 
 /// Outcome of the Models-page local model check.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Serialize)]
 pub(crate) struct LocalModelTestResult {
     /// What the selected model heard in the bundled probe clip.
     pub transcript: String,
+    /// True when the transcript resembles the probe's known-good reference.
+    /// Advisory: a mismatch still returns the transcript for the user to judge.
+    pub matches_reference: bool,
     pub latency_ms: u64,
+}
+
+/// Holds the in-flight test slot; dropping it clears the flag on success and
+/// on error, including a panic inside the blocking task.
+struct ModelTestSlot<'a>(&'a AtomicBool);
+
+impl Drop for ModelTestSlot<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+/// Claims the single test slot, or explains why the caller must wait.
+fn claim_model_test(running: &AtomicBool) -> Result<ModelTestSlot<'_>, String> {
+    running
+        .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .map(|_| ModelTestSlot(running))
+        .map_err(|_| "A model test is already running — wait for it to finish.".to_string())
 }
 
 /// Transcribes the bundled probe clip with the selected local model, so users
 /// can confirm the on-device weights work before relying on them. Uses the same
 /// GPU verdict, preprocessing, and provider path as real transcriptions.
+///
+/// The probe deliberately passes `None` for language and prompt so the fixed
+/// reference transcript stays a stable comparison; production passes the user's
+/// initial prompt. The reference match is advisory — a mismatch still returns
+/// the transcript for the user to judge.
 #[tauri::command]
 pub(crate) async fn test_local_model(
     state: State<'_, Arc<AppState>>,
@@ -132,6 +159,7 @@ pub(crate) async fn test_local_model(
     if !whisper::is_allowed_model(&file) {
         return Err(format!("Model not in allow-list: {file}"));
     }
+    let _slot = claim_model_test(&state.model_test_running)?;
     // The GPU verdict is behind a lock on borrowed state; copy it before the
     // blocking closure, which requires 'static values.
     let use_gpu = state.local_gpu_allowed();
@@ -142,8 +170,11 @@ pub(crate) async fn test_local_model(
         let transcript = provider
             .transcribe(&samples, None, None)
             .map_err(|e| e.to_string())?;
+        let transcript = transcript.trim().to_string();
+        let matches_reference = whisper::probe_text_matches(&transcript);
         Ok(LocalModelTestResult {
-            transcript: transcript.trim().to_string(),
+            transcript,
+            matches_reference,
             latency_ms: started.elapsed().as_millis() as u64,
         })
     })
@@ -226,4 +257,42 @@ pub(crate) async fn download_diarization_model(window: tauri::Window) -> Result<
         serde_json::json!({ "file": FILE, "downloaded": downloaded, "total": total }),
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn model_test_result_should_serialize_snake_case_to_match_the_frontend() {
+        let result = LocalModelTestResult {
+            transcript: "Hello this is a test of the dictation pipeline.".into(),
+            matches_reference: true,
+            latency_ms: 1234,
+        };
+
+        let json = serde_json::to_string(&result).expect("serializes");
+
+        assert!(json.contains("\"matches_reference\":true"), "got: {json}");
+        assert!(json.contains("\"latency_ms\":1234"), "got: {json}");
+        assert!(!json.contains("matchesReference"), "got: {json}");
+        assert!(!json.contains("latencyMs"), "got: {json}");
+    }
+
+    #[test]
+    fn claim_model_test_should_reject_a_second_concurrent_run() {
+        let running = AtomicBool::new(false);
+        let slot = claim_model_test(&running).expect("first claim succeeds");
+
+        let Err(message) = claim_model_test(&running) else {
+            panic!("second claim must be rejected");
+        };
+        assert!(message.contains("already running"), "got: {message}");
+
+        drop(slot);
+        assert!(
+            claim_model_test(&running).is_ok(),
+            "slot must be reusable after drop"
+        );
+    }
 }

@@ -28,7 +28,7 @@ pub(crate) use discovery::{discover_cloud_stt_models, CloudSttModel};
 pub(crate) use model_spec::model_requirements;
 pub(crate) use output::{write_temp_wav_16k, WhisperSegment};
 pub(crate) use process::{
-    hidden_whisper_command, probe_samples, probed_gpu_mode, run_gpu_probe,
+    hidden_whisper_command, probe_samples, probe_text_matches, probed_gpu_mode, run_gpu_probe,
     seed_gpu_mode_from_cache, whisper_cli_version, GPU_PROBE_REV,
 };
 pub(crate) use provider::{cloud_provider_for, provider_for, WhisperProvider};
