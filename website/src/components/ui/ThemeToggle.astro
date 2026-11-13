@@ -23,8 +23,8 @@
 <script>
   const toggle = document.querySelector<HTMLButtonElement>('.theme-toggle');
   const apply = (
-    window as Window & { __applyOffRecordTheme?: (dark: boolean) => void }
-  ).__applyOffRecordTheme;
+    window as Window & { __applyDiarvoxTheme?: (dark: boolean) => void }
+  ).__applyDiarvoxTheme;
 
   const label = (dark: boolean) =>
     dark ? 'Switch to dark theme' : 'Switch to light theme';

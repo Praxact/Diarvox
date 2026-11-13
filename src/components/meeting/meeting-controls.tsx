@@ -139,7 +139,7 @@ export function MeetingControls({
             Everyone in this meeting knows it is being transcribed
             <InfoTip
               label="Recording notice"
-              description="OffRecord records the computer's audio and your microphone on this device. It does not join the call or send audio anywhere before transcription."
+              description="Diarvox records the computer's audio and your microphone on this device. It does not join the call or send audio anywhere before transcription."
             />
           </span>
         </label>

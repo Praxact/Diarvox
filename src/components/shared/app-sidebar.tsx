@@ -117,7 +117,7 @@ export function AppSidebar({
                 <AudioWaveform className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
-                <span className="truncate font-medium">OffRecord</span>
+                <span className="truncate font-medium">Diarvox</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>

@@ -201,7 +201,7 @@ function Readiness({
         <ReadinessHeader />
         <CardContent>
           <p className="text-sm text-muted-foreground">
-            Live status needs the app. Open this page in OffRecord, not the browser.
+            Live status needs the app. Open this page in Diarvox, not the browser.
           </p>
         </CardContent>
       </Card>

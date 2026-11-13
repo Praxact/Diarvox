@@ -222,7 +222,7 @@ export function History({
         )}
         {actionError && <span className="text-xs text-destructive">{actionError}</span>}
         <p className="text-[11px] text-muted-foreground">
-          Stored only on this machine: %APPDATA%\LocalDictation\history.json
+          Stored only on this machine: %APPDATA%\Diarvox\history.json
         </p>
         <Dialog
           open={openEntry !== null}

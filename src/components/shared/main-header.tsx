@@ -58,7 +58,7 @@ export function MainHeader({
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem className="hidden md:block">
-              <BreadcrumbLink href="#">OffRecord</BreadcrumbLink>
+              <BreadcrumbLink href="#">Diarvox</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator className="hidden md:block" />
             <BreadcrumbItem>

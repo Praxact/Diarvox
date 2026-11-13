@@ -47,7 +47,7 @@ export default function GeneralPage({
     try {
       await recalibrateHost()
       setCalibration(null)
-      setRecalibrateNotice('Restart OffRecord to measure this machine again.')
+      setRecalibrateNotice('Restart Diarvox to measure this machine again.')
     } catch (error) {
       setRecalibrateNotice(`Could not clear the measurement: ${String(error)}`)
       setIsRecalibrating(false)

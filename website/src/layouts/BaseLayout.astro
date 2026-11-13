@@ -25,8 +25,8 @@ const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/icon.ico" sizes="any" />
-    <link rel="icon" href="/OffRecord.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/offrecord.png" />
+    <link rel="icon" href="/Diarvox.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/diarvox.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <meta name="theme-color" content="#0b0e0b" />
@@ -39,7 +39,7 @@ const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', dark ? THEMES.dark : THEMES.light);
         }
-        window.__applyOffRecordTheme = apply;
+        window.__applyDiarvoxTheme = apply;
         try {
           var stored = localStorage.getItem('theme');
           apply(stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -58,11 +58,11 @@ const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
     <header class="site-header">
       <div class="site-shell">
         <nav class="nav-pill" aria-label="Main navigation">
-          <a href="/" class="brand-lockup" aria-label="OffRecord home">
+          <a href="/" class="brand-lockup" aria-label="Diarvox home">
             <span class="brand-mark" aria-hidden="true">
-              <img src="/OffRecord.svg" alt="" width="30" height="30" />
+              <img src="/Diarvox.svg" alt="" width="30" height="30" />
             </span>
-            <span>OffRecord</span>
+            <span>Diarvox</span>
           </a>
           <ul class="site-nav" role="list">
             {nav.map((item) => (
@@ -80,7 +80,7 @@ const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
     </main>
     <footer class="site-footer">
       <div class="site-shell footer-inner">
-        <div><a class="footer-brand" href="/">OffRecord</a><span class="footer-tagline">Your voice, kept close.</span></div>
+        <div><a class="footer-brand" href="/">Diarvox</a><span class="footer-tagline">Your voice, kept close.</span></div>
         <nav class="footer-links" aria-label="Footer navigation">
           <a href="/changelog">Changelog</a>
           <a href={installerUrl} download>Download</a>

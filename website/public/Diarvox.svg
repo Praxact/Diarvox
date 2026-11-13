@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img" aria-label="OffRecord">
-  <rect width="24" height="24" rx="5.5" fill="#0b0e0b" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img" aria-label="Diarvox">
+  <rect width="24" height="24" rx="5.5" fill="#131313" />
   <g transform="translate(12 12) scale(0.6) translate(-12 -12)">
     <path
       d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"

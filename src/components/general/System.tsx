@@ -128,7 +128,7 @@ function System({
             <div className="flex min-w-0 flex-col gap-1">
               <SectionLabel
                 label="Speed calibration"
-                description="OffRecord times a short clip once to size transcription timeouts for this machine. Takes a few seconds on first launch."
+                description="Diarvox times a short clip once to size transcription timeouts for this machine. Takes a few seconds on first launch."
               />
               {calibration ? (
                 <p className="text-xs text-muted-foreground">
