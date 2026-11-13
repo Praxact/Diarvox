@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    offrecord_lib::run();
+    diarvox_lib::run();
 }

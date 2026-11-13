@@ -1,8 +1,8 @@
 {
   "$schema": "./gen/schemas/desktop-schema.json",
-  "productName": "OffRecord",
+  "productName": "Diarvox",
   "version": "0.1.0",
-  "identifier": "com.offrecord.app",
+  "identifier": "com.diarvox.app",
   "build": {
     "devUrl": "http://localhost:5173",
     "frontendDist": "../dist",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "settings",
-        "title": "OffRecord",
+        "title": "Diarvox",
         "width": 900,
         "height": 720,
         "minWidth": 600,
@@ -26,7 +26,7 @@
       },
       {
         "label": "overlay",
-        "title": "OffRecord Overlay",
+        "title": "Diarvox Overlay",
         "width": 140,
         "height": 40,
         "transparent": true,

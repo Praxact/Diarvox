@@ -1,19 +1,19 @@
 [package]
-name = "offrecord"
+name = "diarvox"
 version = "0.1.0"
 edition = "2021"
 description = "Local dictation daemon: whisper transcription with optional rig-backed LLM cleanup, hotkey, tray, and overlay (Tauri shell)"
 # `tauri dev` runs plain `cargo run`: with two binaries in the package
-# (`OffRecord` + auto-discovered `src/bin/df_denoise`), cargo needs to know
+# (`Diarvox` + auto-discovered `src/bin/df_denoise`), cargo needs to know
 # which one launches the app.
-default-run = "OffRecord"
+default-run = "Diarvox"
 
 [lib]
-name = "offrecord_lib"
+name = "diarvox_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "OffRecord"
+name = "Diarvox"
 path = "src/main.rs"
 
 [build-dependencies]
