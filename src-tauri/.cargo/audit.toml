@@ -1,4 +1,4 @@
-# cargo-audit configuration for the offrecord backend (run `cargo audit` from src-tauri/).
+# cargo-audit configuration for the diarvox backend (run `cargo audit` from src-tauri/).
 #
 # Accepted risk — RUSTSEC-2026-0217: integer overflow in the tract-nnef NNEF
 # parser leading to an out-of-bounds read on model load.

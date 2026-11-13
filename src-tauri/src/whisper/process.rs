@@ -390,7 +390,7 @@ pub(super) fn transcribe_via_cli_inner(
     let cli = find_whisper_cli_path();
     if !cli.exists() {
         anyhow::bail!(
-            "whisper-cli not found at {} — build it per BUILD_WHISPER_CLI.md or place whisper-cli.exe next to OffRecord.exe",
+            "whisper-cli not found at {} — build it per BUILD_WHISPER_CLI.md or place whisper-cli.exe next to Diarvox.exe",
             cli.display()
         );
     }

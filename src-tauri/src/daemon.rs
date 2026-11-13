@@ -53,7 +53,7 @@ pub(crate) fn run_daemon(
         let model_path = whisper::find_whisper_model_path_for_file(&initial_model);
         if !cli_path.exists() {
             eprintln!(
-                "whisper-cli not found at {} — build it per BUILD_WHISPER_CLI.md or place whisper-cli.exe next to OffRecord.exe",
+                "whisper-cli not found at {} — build it per BUILD_WHISPER_CLI.md or place whisper-cli.exe next to Diarvox.exe",
                 cli_path.display()
             );
             std::process::exit(1);

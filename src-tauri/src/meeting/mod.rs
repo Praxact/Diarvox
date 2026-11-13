@@ -138,7 +138,7 @@ pub(crate) mod test_support {
     /// Empty scratch directory unique to `scope` + `name` for this process.
     pub(crate) fn temp_dir(scope: &str, name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "offrecord-{scope}-test-{}-{name}",
+            "diarvox-{scope}-test-{}-{name}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&dir);

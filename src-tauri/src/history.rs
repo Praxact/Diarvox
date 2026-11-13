@@ -41,9 +41,7 @@ pub struct HistoryEntry {
 
 fn path() -> Result<PathBuf> {
     let base = std::env::var("APPDATA").context("APPDATA not set")?;
-    Ok(PathBuf::from(base)
-        .join("LocalDictation")
-        .join("history.json"))
+    Ok(PathBuf::from(base).join("Diarvox").join("history.json"))
 }
 
 /// Loads all entries; missing or corrupt files load as empty (never errors).

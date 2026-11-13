@@ -1,6 +1,6 @@
 //! Persisted dictation settings — spec §7.
 //!
-//! Stored as JSON in `%APPDATA%\LocalDictation\settings.json`. Mirrors the
+//! Stored as JSON in `%APPDATA%\Diarvox\settings.json`. Mirrors the
 //! frontend `DictationSettings` shape (`src/ui/src/components/settings/settings.tsx`).
 
 use anyhow::{Context, Result};
@@ -325,8 +325,8 @@ impl Default for DictationSettings {
 impl DictationSettings {
     fn path() -> Result<PathBuf> {
         let base = std::env::var("APPDATA").context("APPDATA not set")?;
-        let dir = PathBuf::from(base).join("LocalDictation");
-        std::fs::create_dir_all(&dir).context("failed to create LocalDictation dir")?;
+        let dir = PathBuf::from(base).join("Diarvox");
+        std::fs::create_dir_all(&dir).context("failed to create Diarvox dir")?;
         Ok(dir.join("settings.json"))
     }
 

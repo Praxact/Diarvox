@@ -233,7 +233,7 @@ pub(crate) fn find_whisper_model_path() -> std::path::PathBuf {
 }
 
 /// Resolves `whisper-cli.exe` at runtime. Order: installed resource dir
-/// (set once from setup via [`set_resource_dir`]), alongside `OffRecord.exe`
+/// (set once from setup via [`set_resource_dir`]), alongside `Diarvox.exe`
 /// (placed there by `bundle-whisper-cli.ps1`); dev fallback walks up from
 /// the exe to find the repo's vendored `vendor/whisper/` copy.
 /// Returns a path even if it doesn't exist — caller decides how to report.

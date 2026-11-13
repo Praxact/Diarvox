@@ -120,8 +120,7 @@ pub(crate) fn meeting_start(
         return Err("A meeting is already recording. Stop or cancel it first.".into());
     }
 
-    let spool_dir =
-        std::env::temp_dir().join(format!("offrecord-meeting-{}", crate::now_unix_ms()));
+    let spool_dir = std::env::temp_dir().join(format!("diarvox-meeting-{}", crate::now_unix_ms()));
     let session = match MeetingSession::start(settings.mic_device_id.clone(), &spool_dir) {
         Ok(session) => session,
         Err(error) => {
@@ -142,7 +141,7 @@ pub(crate) fn meeting_start(
         MEETING_STATUS_EVENT,
         MeetingStatusEvent::new("capturing", None),
     );
-    crate::set_tray_tooltip(window.app_handle(), "OffRecord — recording meeting…");
+    crate::set_tray_tooltip(window.app_handle(), "Diarvox — recording meeting…");
     Ok(MeetingStatus {
         active: true,
         elapsed_secs,

@@ -4,14 +4,16 @@
 //! both catalogs (Groq, OpenAI, OpenRouter) accept the same API key for audio
 //! transcription and chat completions, so asking for it twice is unnecessary.
 //!
-//! The shared service is authoritative. Legacy feature-scoped entries are read
-//! only when the shared entry is absent, then migrated on first use. When both
-//! legacy entries exist, the LLM key wins so cleanup behavior is preserved.
-//! Explicit writes and deletes clear the legacy entries.
+//! The shared service is authoritative. The pre-rename shared service and
+//! legacy feature-scoped entries are read only when the shared entry is
+//! absent, then migrated on first use. When several legacy entries exist, the
+//! pre-rename shared entry wins, then the LLM key, so cleanup behavior is
+//! preserved. Explicit writes and deletes clear every legacy entry.
 
 use keyring::Entry;
 
-pub(crate) const KEYRING_SERVICE: &str = "com.localdictation.providers";
+pub(crate) const KEYRING_SERVICE: &str = "com.diarvox.providers";
+const LEGACY_PROVIDERS_SERVICE: &str = "com.localdictation.providers";
 const LEGACY_LLM_SERVICE: &str = "com.localdictation.llm";
 const LEGACY_WHISPER_SERVICE: &str = "com.localdictation.whisper";
 
@@ -36,12 +38,17 @@ fn delete_key(service: &str, provider: &str) {
     }
 }
 
-fn migration_key(llm: Option<String>, whisper: Option<String>) -> Option<String> {
-    llm.or(whisper)
+fn migration_key(
+    providers: Option<String>,
+    llm: Option<String>,
+    whisper: Option<String>,
+) -> Option<String> {
+    providers.or(llm).or(whisper)
 }
 
 fn legacy_key(provider: &str) -> Option<String> {
     migration_key(
+        read_key(LEGACY_PROVIDERS_SERVICE, provider),
         read_key(LEGACY_LLM_SERVICE, provider),
         read_key(LEGACY_WHISPER_SERVICE, provider),
     )
@@ -86,11 +93,13 @@ pub(crate) fn set_provider_key(provider: &str, key: &str) -> Result<(), String> 
     let key = key.trim();
     if key.is_empty() {
         delete_key(KEYRING_SERVICE, provider);
+        delete_key(LEGACY_PROVIDERS_SERVICE, provider);
         delete_key(LEGACY_LLM_SERVICE, provider);
         delete_key(LEGACY_WHISPER_SERVICE, provider);
         return Ok(());
     }
     write_key(KEYRING_SERVICE, provider, key)?;
+    delete_key(LEGACY_PROVIDERS_SERVICE, provider);
     delete_key(LEGACY_LLM_SERVICE, provider);
     delete_key(LEGACY_WHISPER_SERVICE, provider);
     Ok(())
@@ -101,16 +110,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn migration_prefers_llm_then_whisper() {
+    fn migration_prefers_providers_then_llm_then_whisper() {
         assert_eq!(
-            migration_key(Some("llm".into()), Some("whisper".into())).as_deref(),
+            migration_key(
+                Some("providers".into()),
+                Some("llm".into()),
+                Some("whisper".into())
+            )
+            .as_deref(),
+            Some("providers")
+        );
+        assert_eq!(
+            migration_key(None, Some("llm".into()), Some("whisper".into())).as_deref(),
             Some("llm")
         );
         assert_eq!(
-            migration_key(None, Some("whisper".into())).as_deref(),
+            migration_key(None, None, Some("whisper".into())).as_deref(),
             Some("whisper")
         );
-        assert_eq!(migration_key(None, None), None);
+        assert_eq!(migration_key(None, None, None), None);
     }
 
     #[test]

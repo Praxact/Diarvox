@@ -77,7 +77,7 @@ pub(crate) async fn transcribe_audio_url(
         return Err("Download too large (max 500 MB).".to_string());
     }
 
-    let tmp = std::env::temp_dir().join(format!("offrecord-url-{}.{}", crate::now_unix_ms(), ext));
+    let tmp = std::env::temp_dir().join(format!("diarvox-url-{}.{}", crate::now_unix_ms(), ext));
     let mut file_out =
         std::fs::File::create(&tmp).map_err(|e| format!("Failed to stage download: {e}"))?;
     let mut downloaded: u64 = 0;

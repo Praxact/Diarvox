@@ -26,6 +26,7 @@ mod rig_support;
 mod whisper;
 
 mod history;
+mod migration;
 
 mod audio_decode;
 mod commands;
@@ -38,7 +39,7 @@ mod workspace;
 // Tauri shell — spec §3.5 / Step 6
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// The tray icon: your own OffRecord mark, pre-rendered at tray size.
+/// The tray icon: your own Diarvox mark, pre-rendered at tray size.
 ///
 /// `icons/tray.png` is extracted verbatim from the 32x32 entry of
 /// `icons/icon.ico`, so it is the same artwork as the app/taskbar icon — not a
@@ -58,9 +59,9 @@ fn tray_icon() -> tauri::image::Image<'static> {
 /// Tooltip text reflecting the configured hotkey + press behavior.
 pub(crate) fn tray_tooltip_text(hotkey: &str, hotkey_mode: &str) -> String {
     if hotkey_mode == "toggle" {
-        format!("OffRecord — press {hotkey} to dictate")
+        format!("Diarvox — press {hotkey} to dictate")
     } else {
-        format!("OffRecord — hold {hotkey} to dictate")
+        format!("Diarvox — hold {hotkey} to dictate")
     }
 }
 
@@ -108,7 +109,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
 
     TrayIconBuilder::with_id("main-tray")
         .menu(&menu)
-        .tooltip("OffRecord — hold Ctrl+Alt to dictate")
+        .tooltip("Diarvox — hold Ctrl+Alt to dictate")
         .icon(tray_icon())
         // Without this, a left click pops the context menu instead of emitting a
         // Click event, so the window could never be opened from the tray. The
@@ -178,15 +179,15 @@ pub(crate) fn now_unix_ms() -> i64 {
         .unwrap_or(0)
 }
 
-/// Enforces single-instance via a named OS mutex (spec §7). Returns false when
-/// another copy is already running.
-fn ensure_single_instance() -> bool {
+const MUTEX_NAME: &str = "Local\\DiarvoxDaemonMutex";
+const LEGACY_MUTEX_NAME: &str = "Local\\LocalDictationDaemonMutex";
+
+/// Creates a named OS mutex and reports whether this process owns it. A false
+/// result means another process already holds the same mutex.
+fn create_named_mutex(name: &str) -> bool {
     unsafe {
-        let name: Vec<u16> = "Local\\LocalDictationDaemonMutex"
-            .encode_utf16()
-            .chain(Some(0))
-            .collect();
-        let handle = CreateMutexW(None, false, windows::core::PCWSTR(name.as_ptr()))
+        let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+        let handle = CreateMutexW(None, false, windows::core::PCWSTR(wide.as_ptr()))
             .expect("CreateMutexW failed");
         // HANDLE is Copy; the mutex lives for the process lifetime (no CloseHandle on drop).
         let _ = handle;
@@ -194,16 +195,46 @@ fn ensure_single_instance() -> bool {
     }
 }
 
+/// Enforces single-instance via a named OS mutex (spec §7). Returns false when
+/// another copy is already running, including a pre-rename build that still
+/// owns the legacy mutex.
+fn ensure_single_instance() -> bool {
+    if !create_named_mutex(MUTEX_NAME) {
+        return false;
+    }
+    if !create_named_mutex(LEGACY_MUTEX_NAME) {
+        eprintln!("Close the old app instance before launching Diarvox.");
+        return false;
+    }
+    true
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Single-instance enforcement first (spec §7: one daemon only).
     if !ensure_single_instance() {
-        eprintln!("OffRecord is already running — exiting.");
+        eprintln!("Diarvox is already running — exiting.");
         std::process::exit(0);
     }
 
+    // Copy pre-rename data forward. Best-effort and before settings are loaded.
+    migration::migrate_legacy_data();
+
     // Load persisted settings once; shared with commands + daemon.
     let settings = DictationSettings::load();
+
+    // The pre-rename build registered autostart under the old name. Re-register
+    // it for Diarvox before deleting the old value so the user's preference
+    // survives the rename.
+    if settings.launch_at_startup {
+        if let Err(error) = startup::enable() {
+            eprintln!("failed to restore launch at startup: {error:#}");
+        } else {
+            startup::remove_legacy();
+        }
+    } else {
+        startup::remove_legacy();
+    }
     let state = Arc::new(AppState {
         settings: parking_lot::Mutex::new(settings),
         last_error: parking_lot::Mutex::new(None),

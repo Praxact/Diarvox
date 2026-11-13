@@ -14,7 +14,8 @@ use windows::Win32::System::Registry::{
 };
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-const VALUE_NAME: &str = "LocalDictation";
+const VALUE_NAME: &str = "Diarvox";
+const LEGACY_VALUE_NAME: &str = "LocalDictation";
 
 /// Wide-string helper for the windows crate (null-terminated).
 fn to_wide(s: &str) -> Vec<u16> {
@@ -119,4 +120,15 @@ pub fn disable() -> Result<()> {
         anyhow::bail!("RegDeleteValueW failed with {ret:?}");
     }
     Ok(())
+}
+
+/// Removes the pre-rename startup registration, if it exists. Best-effort:
+/// a missing value or key is not an error, and startup continues.
+pub fn remove_legacy() {
+    let Ok(key) = open_run_key(KEY_SET_VALUE) else {
+        return;
+    };
+    let name = to_wide(LEGACY_VALUE_NAME);
+    unsafe { RegDeleteValueW(key, PCWSTR(name.as_ptr())) };
+    unsafe { RegCloseKey(key) };
 }
