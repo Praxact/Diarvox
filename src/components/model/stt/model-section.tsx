@@ -216,7 +216,7 @@ function ModelPicker({
           </Button>
         }
       />
-      <DropdownMenuContent align="start" className="max-w-md p-0">
+      <DropdownMenuContent align="start" className="p-0">
         <div className="p-1 pb-0">
           <DropdownMenuGroup>
             <DropdownMenuLabel>
