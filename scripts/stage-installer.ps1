@@ -12,7 +12,7 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $conf = Get-Content "$repo/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
 $version = $conf.version
-$expected = "OffRecord_${version}_x64-setup.exe"
+$expected = "Diarvox_${version}_x64-setup.exe"
 $built = "$repo/src-tauri/target/release/bundle/nsis/$expected"
 $staged = "$repo/website/public/downloads"
 $dist = "$repo/website/dist/downloads"
@@ -67,7 +67,7 @@ New-Item -ItemType Directory -Force -Path $staged | Out-Null
 Copy-Item $built "$staged/$expected" -Force
 
 # Drop installers from earlier versions so the folder only ever serves one binary.
-Get-ChildItem $staged -Filter "OffRecord_*_x64-setup.exe" |
+Get-ChildItem $staged -Filter "Diarvox_*_x64-setup.exe" |
     Where-Object { $_.Name -ne $expected } |
     ForEach-Object {
         Write-Host "    removing stale $($_.Name)"

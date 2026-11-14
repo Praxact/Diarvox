@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/header/graph.svg?title=OffRecord&subtitle=Local-first+voice+dictation&mode=dark" />
-    <img alt="OffRecord — local-first voice dictation for Windows" src="https://shieldcn.dev/header/graph.svg?title=OffRecord&subtitle=Local-first+voice+dictation+for+Windows&mode=light" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/header/graph.svg?title=Diarvox&subtitle=Local-first+voice+dictation&mode=dark" />
+    <img alt="Diarvox — local-first voice dictation for Windows" src="https://shieldcn.dev/header/graph.svg?title=Diarvox&subtitle=Local-first+voice+dictation+for+Windows&mode=light" />
   </picture>
 </p>
 
@@ -13,7 +13,7 @@
   <a href="#privacy-local-first"><img alt="privacy on-device" src="https://shieldcn.dev/badge/privacy-on--device-22c55e?variant=secondary.svg" /></a>
 </p>
 
-Hold a hotkey, speak, release — your words land wherever the cursor is. OffRecord runs Whisper **on your own machine**, so dictation works offline and audio never leaves the device.
+Hold a hotkey, speak, release — your words land wherever the cursor is. Diarvox runs Whisper **on your own machine**, so dictation works offline and audio never leaves the device.
 
 ## Features
 
@@ -38,7 +38,7 @@ Dictation audio is captured, transcribed, and pasted locally. Nothing is uploade
 
 ## Installation
 
-Windows 10/11 x64. Download `OffRecord_0.1.0_x64-setup.exe` (from `src-tauri/target/release/bundle/nsis/` after a bundle build), run it — per-user install, no admin rights. Grant microphone access on first run.
+Windows 10/11 x64. Download `Diarvox_0.1.0_x64-setup.exe` (from `src-tauri/target/release/bundle/nsis/` after a bundle build), run it — per-user install, no admin rights. Grant microphone access on first run.
 
 ## Build from source
 
@@ -50,7 +50,7 @@ npm run dev        # frontend dev server (browser preview; Tauri APIs need the s
 npm run typecheck  # tsc --noEmit
 npm run build      # frontend bundle -> dist/
 
-cargo build --release --manifest-path src-tauri/Cargo.toml  # -> src-tauri/target/release/OffRecord.exe
+cargo build --release --manifest-path src-tauri/Cargo.toml  # -> src-tauri/target/release/Diarvox.exe
 ```
 
 Bundle the engine and installer:
@@ -58,7 +58,7 @@ Bundle the engine and installer:
 ```powershell
 .\scripts\bundle-whisper-cli.ps1          # stages whisper-cli + DLLs + models next to the exe
 .\scripts\bundle-nemo-sidecar.ps1         # stages nemo-speech sidecar next to the exe
-npx tauri build                   # -> src-tauri/target/release/bundle/nsis/OffRecord_0.1.0_x64-setup.exe
+npx tauri build                   # -> src-tauri/target/release/bundle/nsis/Diarvox_0.1.0_x64-setup.exe
 ```
 
 Models (`models/`, gitignored) download on demand inside the app; only `ggml-base.bin` ships in the installer. `vendor/` (engine binaries) is committed and required to build.
@@ -79,7 +79,7 @@ Models (`models/`, gitignored) download on demand inside the app; only `ggml-bas
 ```
 src/                        # React frontend (components/workspace holds the three tabs)
 src-tauri/src/              # Rust backend: daemon, hotkey, whisper, nemotron, workspace, settings
-src-tauri/target/release/   # build output (ignored): OffRecord.exe + NSIS bundle
+src-tauri/target/release/   # build output (ignored): Diarvox.exe + NSIS bundle
 vendor/whisper/             # committed whisper engine binaries (Windows)
 vendor/nemo/                # committed diarization sidecar binaries (Windows)
 models/                     # downloaded weights (ignored, on-device)

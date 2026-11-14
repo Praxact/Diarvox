@@ -1,4 +1,4 @@
-# Stages nemo-speech.exe + its required DLLs next to OffRecord.exe
+# Stages nemo-speech.exe + its required DLLs next to Diarvox.exe
 # inside the repo's own src-tauri/target/release (NOT an external C:/ dir).
 # Twin of bundle-whisper-cli.ps1 for the diarization sidecar.
 # Run after `cargo build --release --manifest-path src-tauri/Cargo.toml`.
@@ -27,4 +27,4 @@ foreach ($f in Get-ChildItem "$src/nemo-speech.exe", "$src/*.dll") {
     Write-Host "  staged $($f.Name)"
 }
 
-Write-Host "Done. nemo-speech sidecar staged in $dst next to OffRecord.exe."
+Write-Host "Done. nemo-speech sidecar staged in $dst next to Diarvox.exe."
