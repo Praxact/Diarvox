@@ -6,6 +6,13 @@ import { defineConfig } from "vite"
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  server: {
+    watch: {
+      // Cargo writes and runs build scripts under src-tauri/target; watching them
+      // races the compiler on Windows and fails with EBUSY.
+      ignored: ["**/src-tauri/**"],
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
