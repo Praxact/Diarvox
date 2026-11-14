@@ -1,10 +1,10 @@
 //! One-time copy of pre-rename local data.
 //!
-//! The app was previously named OffRecord and stored its data under
-//! `%APPDATA%\LocalDictation`. Renaming the data directory must not strand
-//! settings or history, so startup copies the legacy files into
-//! `%APPDATA%\Diarvox` when the destination file is absent. The legacy files
-//! are never deleted, so an interrupted migration can be retried safely.
+//! The app's data directory was previously `%APPDATA%\LocalDictation`.
+//! Renaming the data directory must not strand settings or history, so startup
+//! copies the legacy files into `%APPDATA%\Diarvox` when the destination file
+//! is absent. The legacy files are never deleted, so an interrupted migration
+//! can be retried safely.
 
 use std::path::{Path, PathBuf};
 
