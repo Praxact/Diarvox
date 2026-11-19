@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-order: 7
+order: 8
 ---
 
 **The hotkey does nothing.** Make sure Diarvox is running; check the tray icon. Confirm the hotkey in Settings matches the keys you press. Another app may already be using it.

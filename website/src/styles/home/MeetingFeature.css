@@ -1,0 +1,120 @@
+.meeting-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.9fr);
+  gap: clamp(2rem, 6vw, 5rem);
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: linear-gradient(120deg, rgb(var(--tint-rgb) / 4%), transparent 65%), var(--surface);
+  padding: clamp(1.4rem, 4vw, 3rem);
+}
+
+.meeting-feature-copy h2 {
+  max-width: 16ch;
+  margin: 0.65rem 0 0.8rem;
+  color: var(--text-bright);
+  font-size: clamp(1.65rem, 3.2vw, 2.45rem);
+  font-weight: 560;
+  letter-spacing: -0.055em;
+  line-height: 1.08;
+}
+
+.meeting-feature-copy > p:not(.page-kicker) {
+  max-width: 54ch;
+  color: var(--quiet);
+  font-size: 0.9rem;
+  line-height: 1.75;
+}
+
+.meeting-feature-copy ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1rem 0 1.3rem;
+  padding-left: 1.2rem;
+  color: var(--text-soft);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.meeting-feature-link {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  color: var(--highlight);
+  font-size: 0.82rem;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.meeting-feature-link:hover { text-decoration: underline; }
+
+.meeting-feature-preview {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.2rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: var(--background);
+  padding: 1rem;
+}
+
+.meeting-preview-heading,
+.meeting-preview-row {
+  display: flex;
+  align-items: flex-start;
+}
+
+.meeting-preview-heading {
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.75rem;
+  color: var(--quiet);
+  font-size: 0.56rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+
+.meeting-preview-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-soft);
+  font-size: 0.5rem;
+}
+
+.meeting-preview-live i {
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: 50%;
+  background: var(--signal);
+}
+
+.meeting-preview-row {
+  gap: 0.7rem;
+  padding: 0.65rem 0.1rem;
+}
+
+.meeting-preview-row time {
+  flex: 0 0 2.2rem;
+  padding-top: 0.1rem;
+  color: var(--quiet);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.57rem;
+}
+
+.meeting-preview-row strong { color: var(--text-strong); font-size: 0.66rem; }
+.meeting-preview-row p { margin: 0.18rem 0 0; color: var(--text-soft); font-size: 0.68rem; line-height: 1.5; }
+
+.meeting-preview-footer {
+  border-top: 1px solid var(--line);
+  margin-top: 0.2rem;
+  padding-top: 0.7rem;
+  color: var(--quiet);
+  font-size: 0.57rem;
+}
+
+@media (max-width: 720px) {
+  .meeting-feature { grid-template-columns: minmax(0, 1fr); }
+}

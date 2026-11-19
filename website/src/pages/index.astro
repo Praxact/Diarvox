@@ -3,13 +3,14 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Hero from '../components/home/Hero.astro';
 import FeatureGrid from '../components/home/FeatureGrid.astro';
+import MeetingFeature from '../components/home/MeetingFeature.astro';
 import GuideList from '../components/home/GuideList.astro';
 import PrivacyTeaser from '../components/home/PrivacyTeaser.astro';
 import PolicySections from '../components/home/PolicySections.astro';
 
 const guides = await getCollection('docs');
 ---
-<BaseLayout title="Diarvox: voice dictation for Windows" description="Voice dictation and audio transcription for Windows. Diarvox uses local Whisper, so dictation and file transcription work offline after a model is installed.">
+<BaseLayout title="Diarvox: Windows Voice Dictation & Audio Transcription" description="Dictate anywhere and transcribe files, recordings, or direct audio links on Windows. Choose local Whisper for offline processing or a cloud provider with your own API key.">
   <div class="home-flow">
     <Hero />
     <div class="capability-ribbon" aria-label="Audio workflows">
@@ -32,14 +33,15 @@ const guides = await getCollection('docs');
       </span>
     </div>
     <FeatureGrid />
+    <MeetingFeature />
     <PrivacyTeaser />
     <section aria-labelledby="privacy-detail-title">
       <div class="section-heading">
         <div>
           <p class="page-kicker"><span class="kicker-dot" aria-hidden="true"></span> Know where your audio goes</p>
-          <h2 id="privacy-detail-title">Nothing leaves your machine.</h2>
+          <h2 id="privacy-detail-title">Choose where your audio is processed.</h2>
         </div>
-        <p>Here is exactly what runs where.</p>
+        <p>Use local models on your PC or send audio to the cloud provider you select.</p>
       </div>
       <PolicySections />
     </section>
