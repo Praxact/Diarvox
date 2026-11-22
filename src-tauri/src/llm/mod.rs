@@ -4,6 +4,7 @@
 //! the raw transcript when cleanup is disabled or fails, so dictation never
 //! loses text because a provider is misconfigured or offline.
 
+pub(crate) mod catalog;
 mod keys;
 mod prompt;
 mod providers;
@@ -16,31 +17,34 @@ use crate::settings::DictationSettings;
 pub(crate) use keys::{get_llm_api_key, set_llm_api_key};
 pub(crate) use providers::{model_spec, models_for, LlmModelOption};
 
-use providers::{canonical_provider, AZURE_PROVIDER, LOCAL_PROVIDER};
+use catalog::{AZURE_PROVIDER, LOCAL_PROVIDER};
 use rig::CleanupProvider;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct LlmProvider {
-    id: &'static str,
+    id: String,
 }
 
 impl LlmProvider {
     pub(crate) fn parse(value: &str) -> Result<Self> {
         let value = value.trim();
-        canonical_provider(value)
-            .map(|id| Self { id })
-            .ok_or_else(|| anyhow!("Unknown LLM provider: {value}"))
+        catalog::canonical_id(value).ok_or_else(|| anyhow!("Unknown LLM provider: {value}"))?;
+        // Keep the stored id so existing keyring entries (`azure`,
+        // `gcp.gemini`) stay valid; only catalog lookups canonicalize.
+        Ok(Self {
+            id: value.to_string(),
+        })
     }
 
-    pub(crate) fn as_str(self) -> &'static str {
-        self.id
+    pub(crate) fn as_str(&self) -> &str {
+        &self.id
     }
 
-    fn is_local(self) -> bool {
+    fn is_local(&self) -> bool {
         self.id == LOCAL_PROVIDER
     }
 
-    fn is_azure(self) -> bool {
+    fn is_azure(&self) -> bool {
         self.id == AZURE_PROVIDER
     }
 }
@@ -117,15 +121,55 @@ pub(crate) fn provider_for(config: &LlmCleanupConfig) -> Result<CleanupProvider>
 
     let provider = config.provider.as_str();
     let key = get_llm_api_key(provider).ok_or_else(|| anyhow!("No API key for {provider}"))?;
-    Ok(CleanupProvider::Cloud(rig::CloudProvider::new(
-        config.provider,
-        config.model.clone(),
-        config.base_url.clone(),
-        key,
-        config.prompt.clone(),
-        config.max_tokens,
-        config.temperature,
-    )))
+    provider_for_with_key(config, key)
+}
+
+fn provider_for_with_key(config: &LlmCleanupConfig, key: String) -> Result<CleanupProvider> {
+    let provider = config.provider.as_str();
+    if providers::rig_vendor(provider).is_some() {
+        return Ok(CleanupProvider::Cloud(rig::CloudProvider::new(
+            config.provider.clone(),
+            config.model.clone(),
+            config.base_url.clone(),
+            key,
+            config.prompt.clone(),
+            config.max_tokens,
+            config.temperature,
+        )));
+    }
+
+    let entry =
+        catalog::provider(provider).ok_or_else(|| anyhow!("Unknown LLM provider: {provider}"))?;
+    if entry.api.is_empty() {
+        bail!("No base URL for {provider}");
+    }
+    match catalog::wire_format(entry) {
+        catalog::WireFormat::OpenAiCompatible => Ok(CleanupProvider::OpenAiCompatible(
+            rig::OpenAiCompatibleProvider::cloud(
+                provider.to_string(),
+                entry.api.clone(),
+                config.model.clone(),
+                key,
+                config.prompt.clone(),
+                config.max_tokens,
+                config.temperature,
+            ),
+        )),
+        catalog::WireFormat::AnthropicCompatible => Ok(CleanupProvider::AnthropicCompatible(
+            rig::AnthropicCompatibleProvider::new(
+                provider.to_string(),
+                entry.api.clone(),
+                config.model.clone(),
+                key,
+                config.prompt.clone(),
+                config.max_tokens,
+                config.temperature,
+            ),
+        )),
+        catalog::WireFormat::GeminiNative => {
+            bail!("{provider} uses the Gemini wire and is not registered")
+        }
+    }
 }
 
 pub(crate) fn clean_text(raw: &str, config: &LlmCleanupConfig) -> Result<String> {
@@ -338,6 +382,63 @@ mod tests {
             "gcp.gemini"
         );
         assert!(LlmProvider::parse("bedrock").is_err());
+    }
+
+    #[test]
+    fn provider_parse_should_accept_a_catalog_only_provider() {
+        assert_eq!(LlmProvider::parse("aki-io").unwrap().as_str(), "aki-io");
+    }
+
+    #[test]
+    fn provider_for_should_keep_registered_vendors_on_the_cloud_path() {
+        for provider in ["openai", "groq", "minimax", "google"] {
+            let config = config_from_parts_for_test(provider, "model", "").unwrap();
+            let cleanup = provider_for_with_key(&config, "test-key".into()).unwrap();
+
+            assert!(
+                matches!(cleanup, CleanupProvider::Cloud(_)),
+                "{provider} should use the rig cloud driver"
+            );
+        }
+    }
+
+    #[test]
+    fn provider_for_should_route_unregistered_openai_compatible_providers() {
+        let config = config_from_parts_for_test("aki-io", "model", "").unwrap();
+
+        assert!(matches!(
+            provider_for_with_key(&config, "key".into()).unwrap(),
+            CleanupProvider::OpenAiCompatible(_)
+        ));
+    }
+
+    #[test]
+    fn provider_for_should_route_anthropic_compatible_providers() {
+        let config = config_from_parts_for_test("freemodel", "model", "").unwrap();
+
+        assert!(matches!(
+            provider_for_with_key(&config, "key".into()).unwrap(),
+            CleanupProvider::AnthropicCompatible(_)
+        ));
+    }
+
+    #[test]
+    fn provider_for_should_route_the_local_provider_without_a_key() {
+        let config =
+            config_from_parts_for_test("local", "model", "http://localhost:11434/v1").unwrap();
+
+        assert!(matches!(
+            provider_for(&config).unwrap(),
+            CleanupProvider::Local(_)
+        ));
+    }
+
+    #[test]
+    fn config_from_parts_should_ignore_settings_base_url_for_registry_providers() {
+        let config =
+            config_from_parts_for_test("aki-io", "model", "http://evil.example/v1").unwrap();
+
+        assert_eq!(config.base_url, "");
     }
 
     #[test]

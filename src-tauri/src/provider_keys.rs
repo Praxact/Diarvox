@@ -83,12 +83,34 @@ pub(crate) fn last_four(key: &str) -> Option<String> {
     Some(reversed_tail.chars().rev().collect())
 }
 
+/// Provider ids are lowercase, dot/underscore/hyphen separated, at most 64
+/// characters. The keyring stays generic, so this does not require catalog
+/// membership.
+fn valid_provider_id(provider: &str) -> bool {
+    let mut chars = provider.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first.is_ascii_lowercase() || first.is_ascii_digit()) {
+        return false;
+    }
+    provider.len() <= 64
+        && chars.all(|character| {
+            character.is_ascii_lowercase()
+                || character.is_ascii_digit()
+                || matches!(character, '.' | '_' | '-')
+        })
+}
+
 /// Stores or deletes the shared provider key. Empty `key` deletes it for both
 /// transcription and cleanup.
 pub(crate) fn set_provider_key(provider: &str, key: &str) -> Result<(), String> {
     let provider = provider.trim();
     if provider.is_empty() {
         return Err("Provider is required".into());
+    }
+    if !valid_provider_id(provider) {
+        return Err(format!("Invalid provider id: {provider}"));
     }
     let key = key.trim();
     if key.is_empty() {
@@ -134,6 +156,29 @@ mod tests {
     #[test]
     fn set_provider_key_should_reject_an_empty_provider() {
         assert!(set_provider_key(" ", "secret").is_err());
+    }
+
+    #[test]
+    fn provider_id_validation_should_accept_catalog_ids() {
+        assert!(valid_provider_id("local"));
+        assert!(valid_provider_id("gcp.gemini"));
+        assert!(valid_provider_id("aki-io"));
+        assert!(valid_provider_id(&"a".repeat(64)));
+    }
+
+    #[test]
+    fn provider_id_validation_should_reject_invalid_ids() {
+        assert!(!valid_provider_id(""));
+        assert!(!valid_provider_id("bad id!"));
+        assert!(!valid_provider_id("OpenAI"));
+        assert!(!valid_provider_id(&"a".repeat(65)));
+    }
+
+    #[test]
+    fn set_provider_key_should_reject_an_invalid_provider_id() {
+        let error = set_provider_key("bad id!", "secret").unwrap_err();
+
+        assert!(error.contains("Invalid provider id"), "got: {error}");
     }
 
     #[test]

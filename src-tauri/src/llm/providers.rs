@@ -1,21 +1,27 @@
-//! Supported cleanup providers and their Rig catalog model listings.
+//! Supported cleanup providers and their model listings.
 //!
-//! Provider ids are Rig vendor names. The cloud list is explicit so a new Rig
-//! dialect cannot become selectable without a deliberate product decision.
+//! Provider metadata comes from the bundled catalog. This module keeps the
+//! bridge to `rig-core`'s provider registry, which still owns the wire quirks
+//! for the vendors it registers.
 
 use rig_core::catalog::{Catalog, ModelSpec};
 use rig_core::providers::registry::ProviderId;
 use serde::Serialize;
 
-pub(crate) const LOCAL_PROVIDER: &str = "local";
-pub(crate) const AZURE_PROVIDER: &str = "azure";
+use super::catalog::{self, ModelEntry};
 
 /// Rig names the Azure OpenAI dialect `azure.openai`; settings and the keyring
 /// use the shorter product name.
-const AZURE_RIG_VENDOR: &str = "azure.openai";
+pub(crate) const AZURE_RIG_VENDOR: &str = "azure.openai";
+const GOOGLE_RIG_VENDOR: &str = "gcp.gemini";
 
-/// Cloud providers exposed by cleanup. Keep in sync with `LLM_PROVIDER_IDS`
-/// in `src/lib/tauri.ts`.
+/// The self-hosted option speaks the OpenAI wire. These Rig vendors provide
+/// useful model suggestions without requiring users to type every id.
+const LOCAL_MODEL_VENDORS: &[&str] = &["ollama", "llamacpp"];
+
+/// The cloud providers exposed before the catalog existed. Kept for the tests
+/// that prove every legacy id still connects through the registry.
+#[cfg(test)]
 const CLOUD_PROVIDERS: &[&str] = &[
     "openai",
     "azure",
@@ -40,10 +46,6 @@ const CLOUD_PROVIDERS: &[&str] = &[
     "gcp.gemini",
 ];
 
-/// The self-hosted option speaks the OpenAI wire. These Rig vendors provide
-/// useful model suggestions without requiring users to type every id.
-const LOCAL_MODEL_VENDORS: &[&str] = &["ollama", "llamacpp"];
-
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct LlmModelOption {
@@ -60,30 +62,22 @@ pub(crate) fn cloud_provider_ids() -> impl Iterator<Item = &'static str> {
 
 #[cfg(test)]
 pub(crate) fn provider_ids() -> impl Iterator<Item = &'static str> {
-    std::iter::once(LOCAL_PROVIDER).chain(cloud_provider_ids())
+    std::iter::once(catalog::LOCAL_PROVIDER).chain(cloud_provider_ids())
 }
 
-pub(crate) fn canonical_provider(value: &str) -> Option<&'static str> {
-    if value == LOCAL_PROVIDER {
-        Some(LOCAL_PROVIDER)
-    } else {
-        CLOUD_PROVIDERS
-            .iter()
-            .copied()
-            .find(|provider| *provider == value)
-    }
-}
-
-pub(crate) fn is_supported_provider(value: &str) -> bool {
-    canonical_provider(value).is_some()
-}
-
-fn rig_vendor(provider: &str) -> Option<&'static str> {
-    if provider == AZURE_PROVIDER {
-        Some(AZURE_RIG_VENDOR)
-    } else {
-        canonical_provider(provider).filter(|id| *id != LOCAL_PROVIDER)
-    }
+/// The rig vendor registered for a catalog id, if any.
+///
+/// `google` is the catalog id for the vendor rig calls `gcp.gemini`; `azure`
+/// keeps its short id because that is what the keyring uses.
+pub(crate) fn rig_vendor(provider: &str) -> Option<&'static str> {
+    let vendor = match provider {
+        catalog::AZURE_PROVIDER => AZURE_RIG_VENDOR,
+        catalog::GOOGLE_PROVIDER | catalog::LEGACY_GEMINI_PROVIDER => GOOGLE_RIG_VENDOR,
+        other => other,
+    };
+    ProviderId::catalog(vendor)
+        .filter(|id| id.format().is_some())
+        .map(|id| id.vendor())
 }
 
 /// Builds the facts used to connect one model. Catalog rows supply limits,
@@ -91,9 +85,10 @@ fn rig_vendor(provider: &str) -> Option<&'static str> {
 /// still connects on its provider with default facts. The id is always the
 /// exact id the user entered so dated snapshots are sent verbatim.
 pub(crate) fn model_spec(provider: &str, model: &str) -> Result<ModelSpec, String> {
-    let vendor = rig_vendor(provider).ok_or_else(|| format!("Unknown LLM provider: {provider}"))?;
-    let provider_id =
-        ProviderId::catalog(vendor).ok_or_else(|| format!("Unknown LLM provider: {provider}"))?;
+    let vendor =
+        rig_vendor(provider).ok_or_else(|| format!("{provider} is not a rig-registry vendor"))?;
+    let provider_id = ProviderId::catalog(vendor)
+        .ok_or_else(|| format!("{provider} is not a rig-registry vendor"))?;
     let catalog = Catalog::builtin();
     let mut spec = catalog
         .get(provider_id, model)
@@ -104,16 +99,36 @@ pub(crate) fn model_spec(provider: &str, model: &str) -> Result<ModelSpec, Strin
 }
 
 pub(crate) fn models_for(provider: &str) -> Result<Vec<LlmModelOption>, String> {
-    if provider == LOCAL_PROVIDER {
-        return Ok(catalog_models(LOCAL_MODEL_VENDORS));
+    let canonical = catalog::canonical_id(provider)
+        .ok_or_else(|| format!("Unknown LLM provider: {provider}"))?;
+    if canonical == catalog::LOCAL_PROVIDER {
+        return Ok(rig_models(LOCAL_MODEL_VENDORS));
     }
-    let vendor = rig_vendor(provider).ok_or_else(|| format!("Unknown LLM provider: {provider}"))?;
-    Ok(catalog_models(&[vendor]))
+    let entries = catalog::models(canonical);
+    if !entries.is_empty() {
+        return Ok(sort_models(entries.iter().map(option_from_entry).collect()));
+    }
+    let vendor =
+        rig_vendor(canonical).ok_or_else(|| format!("Unknown LLM provider: {provider}"))?;
+    Ok(rig_models(&[vendor]))
+}
+
+fn option_from_entry(entry: &ModelEntry) -> LlmModelOption {
+    LlmModelOption {
+        id: entry.id.clone(),
+        label: if entry.name.trim().is_empty() {
+            entry.id.clone()
+        } else {
+            entry.name.clone()
+        },
+        context_window: entry.context_window,
+        max_output_tokens: entry.max_output_tokens,
+    }
 }
 
 /// Families the catalog lists that cannot answer a chat completion. The id is
 /// checked because many providers leave `ModelSpec::details.kind` unset.
-const NON_CHAT_MODEL_MARKERS: &[&str] = &[
+pub(crate) const NON_CHAT_MODEL_MARKERS: &[&str] = &[
     "audio",
     "bert",
     "bge",
@@ -149,7 +164,7 @@ fn is_chat_model(spec: &ModelSpec) -> bool {
         .any(|marker| id.contains(marker))
 }
 
-fn catalog_models(vendors: &[&str]) -> Vec<LlmModelOption> {
+fn rig_models(vendors: &[&str]) -> Vec<LlmModelOption> {
     let mut models: Vec<_> = Catalog::builtin()
         .iter()
         .filter(|spec| vendors.contains(&spec.provider.vendor()))
@@ -168,6 +183,10 @@ fn catalog_models(vendors: &[&str]) -> Vec<LlmModelOption> {
 
     models.sort_by(|left, right| left.id.cmp(&right.id));
     models.dedup_by(|left, right| left.id == right.id);
+    sort_models(models)
+}
+
+fn sort_models(mut models: Vec<LlmModelOption>) -> Vec<LlmModelOption> {
     models.sort_by(|left, right| {
         left.label
             .to_lowercase()
@@ -254,16 +273,30 @@ mod tests {
 
     #[test]
     fn models_for_should_return_local_model_suggestions() {
-        let models = models_for(LOCAL_PROVIDER).expect("local is supported");
+        let models = models_for(catalog::LOCAL_PROVIDER).expect("local is supported");
 
         assert!(!models.is_empty());
     }
 
     #[test]
     fn models_for_should_map_azure_to_its_rig_vendor() {
-        let models = models_for(AZURE_PROVIDER).expect("azure is supported");
+        let models = models_for(catalog::AZURE_PROVIDER).expect("azure is supported");
 
         assert!(!models.is_empty());
+    }
+
+    #[test]
+    fn models_for_should_accept_a_catalog_only_provider() {
+        let models = models_for("aki-io").expect("aki-io is cataloged");
+
+        assert!(!models.is_empty());
+    }
+
+    #[test]
+    fn models_for_should_resolve_the_google_alias() {
+        let models = models_for(catalog::LEGACY_GEMINI_PROVIDER).expect("gcp.gemini is supported");
+
+        assert!(models.iter().any(|model| model.id.starts_with("gemini")));
     }
 
     #[test]
@@ -277,9 +310,24 @@ mod tests {
 
     #[test]
     fn model_spec_should_use_the_azure_rig_vendor() {
-        let spec = model_spec(AZURE_PROVIDER, "deployment").expect("azure is supported");
+        let spec = model_spec(catalog::AZURE_PROVIDER, "deployment").expect("azure is supported");
 
         assert_eq!(spec.provider.vendor(), AZURE_RIG_VENDOR);
+    }
+
+    #[test]
+    fn model_spec_should_use_the_gemini_rig_vendor_for_google() {
+        let spec =
+            model_spec(catalog::GOOGLE_PROVIDER, "gemini-2.0-flash").expect("google is supported");
+
+        assert_eq!(spec.provider.vendor(), GOOGLE_RIG_VENDOR);
+    }
+
+    #[test]
+    fn model_spec_should_reject_a_catalog_only_provider() {
+        let error = model_spec("aki-io", "model").unwrap_err();
+
+        assert!(error.contains("not a rig-registry vendor"), "got: {error}");
     }
 
     #[test]

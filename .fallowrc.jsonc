@@ -1,6 +1,9 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
 
+  // Standalone codegen script, run manually when the provider catalog changes.
+  "entry": ["scripts/generate-llm-providers.mjs"],
+
   // shadcn/ui exports every part of a component's composition API from one
   // file, and each cva variant object (buttonVariants, badgeVariants,
   // WaveVisualizerVariants) is referenced only inside its declaring file.

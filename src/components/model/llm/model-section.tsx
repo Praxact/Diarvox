@@ -15,10 +15,12 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import type { LlmModelOption, LlmProviderOption } from '@/lib/tauri'
 import { isAzureProvider, providerLabel } from './options'
 
+const EMPTY_MODELS: LlmModelOption[] = []
+
 export function ModelSection({
   provider,
   model,
-  models = [],
+  models = EMPTY_MODELS,
   onModelChange,
 }: {
   provider: LlmProviderOption
@@ -96,7 +98,7 @@ export function ModelSection({
               sideOffset={4}
               className="isolate z-50 outline-none"
             >
-              <Autocomplete.Popup className="max-h-(--available-height) w-(--anchor-width) origin-(--transform-origin) overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95">
+              <Autocomplete.Popup className="max-h-(--available-height) w-(--anchor-width) origin-(--transform-origin) overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 animation-duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95">
                 <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
                   Models for {providerLabel(provider)}
                 </div>
@@ -137,6 +139,11 @@ export function ModelSection({
       <p id="llmModel-hint" className="sr-only">
         {hint}
       </p>
+      {models.length === 0 && !azure && (
+        <p className="text-xs text-muted-foreground">
+          No models listed — enter an id.
+        </p>
+      )}
     </div>
   )
 }

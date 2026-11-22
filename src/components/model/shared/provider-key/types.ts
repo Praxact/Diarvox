@@ -24,6 +24,8 @@ export interface ProviderKeyCopy {
   providerLabel: string
   providerOption?: ProviderKeyOption
   hint: string
+  envHint?: string | null
+  docUrl?: string | null
   testLabel: string
   testPendingLabel: string
   testSuccessMessage: string

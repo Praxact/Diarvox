@@ -3,11 +3,11 @@
 //! The shared store is intentionally keyed by provider, not by feature, so a
 //! provider used for both STT and cleanup only needs one key.
 
-use super::providers::is_supported_provider;
+use super::catalog;
 use crate::provider_keys;
 
 pub(crate) fn allowed_provider(provider: &str) -> bool {
-    is_supported_provider(provider)
+    catalog::is_supported(provider)
 }
 
 pub(crate) fn get_llm_api_key(provider: &str) -> Option<String> {

@@ -61,6 +61,205 @@ type MeetingControlsProps = {
   onDismissError: () => void
 }
 
+function RecordingStatus({
+  stopping,
+  elapsedSecs,
+}: {
+  stopping: boolean
+  elapsedSecs: number
+}) {
+  return (
+    <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+      <span role="status" className="flex items-center gap-2 font-medium">
+        {stopping ? (
+          <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
+        ) : (
+          <span className="relative flex size-2" aria-hidden="true">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive opacity-75 motion-reduce:animate-none" />
+            <span className="relative inline-flex size-2 rounded-full bg-destructive" />
+          </span>
+        )}
+        {stopping ? "Stopping capture…" : "Recording"}
+      </span>
+      {!stopping && (
+        <span className="text-destructive/80">Them and You</span>
+      )}
+      <span
+        className="ml-auto tabular-nums"
+        aria-label="Elapsed recording time"
+      >
+        {formatMeetingClock(elapsedSecs)}
+      </span>
+    </div>
+  )
+}
+
+function ConsentNotice({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3 text-sm">
+      <Checkbox
+        checked={checked}
+        onCheckedChange={(value) => onChange(value === true)}
+        disabled={disabled}
+        className="mt-0.5"
+      />
+      <span className="flex items-center gap-1.5 font-medium">
+        Everyone in this meeting knows it is being transcribed
+        <InfoTip
+          label="Recording notice"
+          description="Diarvox records the computer's audio and your microphone on this device. It does not join the call or send audio anywhere before transcription."
+        />
+      </span>
+    </label>
+  )
+}
+
+function HeadphonesNotice() {
+  return (
+    <Alert>
+      <Headphones />
+      <AlertTitle>Wear headphones</AlertTitle>
+      <AlertDescription>
+        Without headphones, remote audio leaks into your microphone and can
+        appear twice in the transcript.
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function CaptureActions({
+  phase,
+  consentAck,
+  onStart,
+  onStop,
+  onCancelRequest,
+}: {
+  phase: MeetingPhase
+  consentAck: boolean
+  onStart: () => void
+  onStop: () => void
+  onCancelRequest: () => void
+}) {
+  const capturing = phase === "capturing"
+  const stopping = phase === "stopping"
+  const starting = phase === "starting"
+  const startable = phase === "idle" || phase === "done"
+
+  if (startable || starting) {
+    return (
+      <Button
+        size="lg"
+        className="w-full gap-1.5"
+        disabled={!consentAck || starting}
+        onClick={onStart}
+      >
+        <Mic className="size-3.5" />
+        {starting ? "Starting…" : "Start meeting capture"}
+      </Button>
+    )
+  }
+
+  return (
+    <div className="flex gap-2">
+      <Button
+        size="lg"
+        variant="destructive"
+        className="flex-1 gap-1.5"
+        disabled={stopping}
+        onClick={onStop}
+      >
+        <Square className="size-3.5" />
+        {stopping ? "Transcribing…" : "Stop and transcribe"}
+      </Button>
+      {capturing && (
+        <Button size="lg" variant="outline" onClick={onCancelRequest}>
+          Cancel
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function CaptureErrorAlert({
+  error,
+  onDismiss,
+}: {
+  error: string | null
+  onDismiss: () => void
+}) {
+  if (!error) return null
+  return (
+    <Alert variant="destructive">
+      <TriangleAlert />
+      <AlertTitle>Meeting capture stopped</AlertTitle>
+      <AlertDescription className="flex flex-col items-start gap-2">
+        <span>{error}</span>
+        <span className="text-xs">{recoveryHint(error)}</span>
+        <Button variant="outline" size="sm" onClick={onDismiss}>
+          Dismiss
+        </Button>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function DiscardedNotice({ notice }: { notice: string | null }) {
+  if (!notice) return null
+  return (
+    <Alert>
+      <Info />
+      <AlertTitle>Recording discarded</AlertTitle>
+      <AlertDescription>{notice}</AlertDescription>
+    </Alert>
+  )
+}
+
+function DiscardDialog({
+  open,
+  onOpenChange,
+  onConfirm,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onConfirm: () => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Discard this recording?</DialogTitle>
+          <DialogDescription>
+            Both audio channels are deleted without transcription. This cannot
+            be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Keep recording
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              onOpenChange(false)
+              onConfirm()
+            }}
+          >
+            Discard recording
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function MeetingControls({
   phase,
   elapsedSecs,
@@ -79,9 +278,7 @@ export function MeetingControls({
   const [confirmOpen, setConfirmOpen] = useState(false)
   const capturing = phase === "capturing"
   const stopping = phase === "stopping"
-  const starting = phase === "starting"
-  const startable = phase === "idle" || phase === "done"
-  const canEditOptions = startable
+  const canEditOptions = phase === "idle" || phase === "done"
 
   return (
     <Card>
@@ -97,28 +294,7 @@ export function MeetingControls({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {(capturing || stopping) && (
-          <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-            <span role="status" className="flex items-center gap-2 font-medium">
-              {stopping ? (
-                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
-              ) : (
-                <span className="relative flex size-2" aria-hidden="true">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-destructive opacity-75 motion-reduce:animate-none" />
-                  <span className="relative inline-flex size-2 rounded-full bg-destructive" />
-                </span>
-              )}
-              {stopping ? "Stopping capture…" : "Recording"}
-            </span>
-            {!stopping && (
-              <span className="text-destructive/80">Them and You</span>
-            )}
-            <span
-              className="ml-auto tabular-nums"
-              aria-label="Elapsed recording time"
-            >
-              {formatMeetingClock(elapsedSecs)}
-            </span>
-          </div>
+          <RecordingStatus stopping={stopping} elapsedSecs={elapsedSecs} />
         )}
 
         <MeetingSpeakerModeControl
@@ -128,113 +304,32 @@ export function MeetingControls({
           onChange={onSpeakersChange}
         />
 
-        <label className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3 text-sm">
-          <Checkbox
-            checked={consentAck}
-            onCheckedChange={(checked) => onConsentChange(checked === true)}
-            disabled={!canEditOptions}
-            className="mt-0.5"
-          />
-          <span className="flex items-center gap-1.5 font-medium">
-            Everyone in this meeting knows it is being transcribed
-            <InfoTip
-              label="Recording notice"
-              description="Diarvox records the computer's audio and your microphone on this device. It does not join the call or send audio anywhere before transcription."
-            />
-          </span>
-        </label>
+        <ConsentNotice
+          checked={consentAck}
+          disabled={!canEditOptions}
+          onChange={onConsentChange}
+        />
 
-        <Alert>
-          <Headphones />
-          <AlertTitle>Wear headphones</AlertTitle>
-          <AlertDescription>
-            Without headphones, remote audio leaks into your microphone and can
-            appear twice in the transcript.
-          </AlertDescription>
-        </Alert>
+        <HeadphonesNotice />
 
-        {startable || starting ? (
-          <Button
-            size="lg"
-            className="w-full gap-1.5"
-            disabled={!consentAck || starting}
-            onClick={onStart}
-          >
-            <Mic className="size-3.5" />
-            {starting ? "Starting…" : "Start meeting capture"}
-          </Button>
-        ) : (
-          <div className="flex gap-2">
-            <Button
-              size="lg"
-              variant="destructive"
-              className="flex-1 gap-1.5"
-              disabled={stopping}
-              onClick={onStop}
-            >
-              <Square className="size-3.5" />
-              {stopping ? "Transcribing…" : "Stop and transcribe"}
-            </Button>
-            {capturing && (
-              <Button
-                size="lg"
-                variant="outline"
-                onClick={() => setConfirmOpen(true)}
-              >
-                Cancel
-              </Button>
-            )}
-          </div>
-        )}
+        <CaptureActions
+          phase={phase}
+          consentAck={consentAck}
+          onStart={onStart}
+          onStop={onStop}
+          onCancelRequest={() => setConfirmOpen(true)}
+        />
 
-        {error && (
-          <Alert variant="destructive">
-            <TriangleAlert />
-            <AlertTitle>Meeting capture stopped</AlertTitle>
-            <AlertDescription className="flex flex-col items-start gap-2">
-              <span>{error}</span>
-              <span className="text-xs">{recoveryHint(error)}</span>
-              <Button variant="outline" size="sm" onClick={onDismissError}>
-                Dismiss
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
+        <CaptureErrorAlert error={error} onDismiss={onDismissError} />
 
-        {notice && (
-          <Alert>
-            <Info />
-            <AlertTitle>Recording discarded</AlertTitle>
-            <AlertDescription>{notice}</AlertDescription>
-          </Alert>
-        )}
+        <DiscardedNotice notice={notice} />
       </CardContent>
 
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Discard this recording?</DialogTitle>
-            <DialogDescription>
-              Both audio channels are deleted without transcription. This cannot
-              be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmOpen(false)}>
-              Keep recording
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setConfirmOpen(false)
-                onCancel()
-              }}
-            >
-              Discard recording
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DiscardDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        onConfirm={onCancel}
+      />
     </Card>
   )
 }

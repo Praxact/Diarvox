@@ -9,6 +9,7 @@ import { useProviderKeySection } from '../shared/provider-key/use-provider-key-s
 import type { ProviderKeySectionModel } from '../shared/provider-key/types'
 import { isSharedKeyProvider } from '../shared/provider-keys'
 import { isLocalProvider, LLM_PROVIDER_OPTIONS } from './options'
+import { useLlmProviders } from './use-llm-providers'
 
 export function useLlmKeySection({
   provider,
@@ -26,11 +27,13 @@ export function useLlmKeySection({
   temperature: number
 }): ProviderKeySectionModel {
   const desktop = isTauri()
+  const { labelFor, optionFor } = useLlmProviders()
   const providerOption = LLM_PROVIDER_OPTIONS.find(
     (option) => option.value === provider,
   )
-  const providerLabel = providerOption?.label ?? provider
-  const shared = isSharedKeyProvider(provider)
+  const providerInfo = optionFor(provider)
+  const providerLabel = labelFor(provider)
+  const shared = providerInfo?.sharesKeyWithStt ?? isSharedKeyProvider(provider)
   const hint = !desktop
     ? 'Key storage is available in the desktop app. The browser preview cannot read or save API keys.'
     : shared
@@ -51,6 +54,8 @@ export function useLlmKeySection({
     providerLabel,
     providerOption,
     hint,
+    envHint: providerInfo?.envHint ?? null,
+    docUrl: providerInfo?.docUrl ?? null,
     testLabel: 'Test cleanup',
     testPendingLabel: 'Testing cleanup with the saved key…',
     testSuccessMessage: 'Cleanup test passed with the current settings.',

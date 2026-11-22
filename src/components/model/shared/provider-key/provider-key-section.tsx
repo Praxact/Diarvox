@@ -504,6 +504,22 @@ export function ProviderKeySection({
         showForm={showForm}
       />
 
+      {(section.envHint || section.docUrl) && (
+        <div className="grid gap-0.5 text-xs text-muted-foreground">
+          {section.envHint && (
+            <p>
+              Key variable:{' '}
+              <code className="font-mono">{section.envHint}</code>
+            </p>
+          )}
+          {section.docUrl && (
+            <p className="break-all">
+              Docs: <span className="font-mono">{section.docUrl}</span>
+            </p>
+          )}
+        </div>
+      )}
+
       <ProviderKeyCheckingStatus status={section.status} />
 
       {section.statusError && (

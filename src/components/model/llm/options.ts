@@ -1,11 +1,11 @@
 // LLM cleanup catalogs and validation shared by the model/ sections.
-// Kept data-only: no components, no hooks, no side effects.
+// Kept data-only: no components, no hooks.
 
 import {
+  FALLBACK_LLM_PROVIDER_IDS,
   LLM_MAX_TOKENS_MAX,
   LLM_MAX_TOKENS_MIN,
   LLM_PROMPT_MAX_CHARS,
-  LLM_PROVIDER_IDS,
   LLM_TEMPERATURE_MAX,
   LLM_TEMPERATURE_MIN,
   type LlmProviderId,
@@ -115,7 +115,7 @@ const PROVIDER_META: Record<LlmProviderId, ProviderMeta> = {
   xiaomimimo: { label: 'Xiaomi MiMo', hint: 'Cloud, requires a Xiaomi MiMo API key' },
 }
 
-export const LLM_PROVIDER_OPTIONS = LLM_PROVIDER_IDS.map((value) => ({
+export const LLM_PROVIDER_OPTIONS = FALLBACK_LLM_PROVIDER_IDS.map((value) => ({
   value,
   ...PROVIDER_META[value],
 }))
@@ -128,8 +128,20 @@ export function isAzureProvider(provider: string): boolean {
   return provider === 'azure'
 }
 
+const catalogProviderNames = new Map<string, string>()
+
+/** Registers catalog names so `providerLabel` can resolve ids outside the
+ *  browser-dev fallback list. Called by `useLlmProviders`. */
+export function registerProviderNames(providers: { id: string; name: string }[]): void {
+  for (const provider of providers) catalogProviderNames.set(provider.id, provider.name)
+}
+
 export function providerLabel(provider: string): string {
-  return LLM_PROVIDER_OPTIONS.find((option) => option.value === provider)?.label ?? provider
+  return (
+    catalogProviderNames.get(provider) ??
+    LLM_PROVIDER_OPTIONS.find((option) => option.value === provider)?.label ??
+    provider
+  )
 }
 
 export function validateModelId(value: string): string | null {

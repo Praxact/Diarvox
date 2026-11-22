@@ -6,6 +6,7 @@ use std::time::Duration;
 use anyhow::{anyhow, bail, Result};
 use rig_core::catalog::{Catalog, Sampling};
 use rig_core::completion::{AssistantContent, CompletionRequest, CompletionResponse, FinishReason};
+use rig_core::providers::anthropic::wire::AnthropicConfig;
 use rig_core::providers::openai::{self, wire::Auth};
 use rig_core::providers::registry::ConnectOptions;
 
@@ -16,17 +17,24 @@ use crate::rig_support::{block_on, provider_error};
 const CLOUD_TIMEOUT: Duration = Duration::from_secs(20);
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(60);
 
-pub(crate) struct LocalProvider {
+/// Any endpoint that speaks the OpenAI chat-completions wire. The local
+/// endpoint uses an optional bearer token and a longer timeout; catalog
+/// providers use a required bearer token and the cloud timeout.
+pub(crate) struct OpenAiCompatibleProvider {
+    provider_label: String,
     base_url: String,
     model: String,
     api_key: Option<String>,
+    auth: Auth,
     prompt: String,
     max_tokens: u64,
     temperature: f64,
     timeout: Duration,
 }
 
-impl LocalProvider {
+pub(crate) type LocalProvider = OpenAiCompatibleProvider;
+
+impl OpenAiCompatibleProvider {
     pub(crate) fn new(
         base_url: String,
         model: String,
@@ -56,13 +64,37 @@ impl LocalProvider {
         timeout: Duration,
     ) -> Self {
         Self {
+            provider_label: "local".into(),
             base_url,
             model,
             api_key,
+            auth: Auth::OptionalBearer,
             prompt,
             max_tokens,
             temperature,
             timeout,
+        }
+    }
+
+    pub(crate) fn cloud(
+        provider_label: String,
+        base_url: String,
+        model: String,
+        api_key: String,
+        prompt: String,
+        max_tokens: u64,
+        temperature: f64,
+    ) -> Self {
+        Self {
+            provider_label,
+            base_url,
+            model,
+            api_key: Some(api_key),
+            auth: Auth::Bearer,
+            prompt,
+            max_tokens,
+            temperature,
+            timeout: CLOUD_TIMEOUT,
         }
     }
 
@@ -78,16 +110,78 @@ impl LocalProvider {
     fn clean_request(&self, request: CompletionRequest) -> Result<String> {
         let client = openai::OpenAIConfig::new(self.api_key.as_deref().unwrap_or_default())
             .with_base_url(self.base_url.as_str())
-            .with_auth(Auth::OptionalBearer)
+            .with_auth(self.auth)
             .client();
         let model = client.chat(self.model.as_str());
         let timeout = self.timeout;
+        let label = self.provider_label.as_str();
         let result =
             block_on(async move { tokio::time::timeout(timeout, model.call(request)).await })?;
         match result {
-            Ok(Ok(response)) => response_text("local", response),
-            Ok(Err(error)) => Err(provider_error("local", &error)),
-            Err(_elapsed) => bail!("local cleanup timed out after {}s", timeout.as_secs()),
+            Ok(Ok(response)) => response_text(label, response),
+            Ok(Err(error)) => Err(provider_error(label, &error)),
+            Err(_elapsed) => bail!("{label} cleanup timed out after {}s", timeout.as_secs()),
+        }
+    }
+}
+
+/// A catalog provider that speaks the Anthropic Messages wire without being
+/// registered in `rig`'s provider registry.
+pub(crate) struct AnthropicCompatibleProvider {
+    provider_label: String,
+    base_url: String,
+    model: String,
+    api_key: String,
+    prompt: String,
+    max_tokens: u64,
+    temperature: f64,
+    timeout: Duration,
+}
+
+impl AnthropicCompatibleProvider {
+    pub(crate) fn new(
+        provider_label: String,
+        base_url: String,
+        model: String,
+        api_key: String,
+        prompt: String,
+        max_tokens: u64,
+        temperature: f64,
+    ) -> Self {
+        Self {
+            provider_label,
+            base_url,
+            model,
+            api_key,
+            prompt,
+            max_tokens,
+            temperature,
+            timeout: CLOUD_TIMEOUT,
+        }
+    }
+
+    pub(crate) fn clean(&self, raw: &str) -> Result<String> {
+        self.clean_request(build_request(
+            raw,
+            &self.prompt,
+            self.max_tokens,
+            self.temperature,
+        ))
+    }
+
+    fn clean_request(&self, request: CompletionRequest) -> Result<String> {
+        let client = AnthropicConfig::new(self.api_key.as_str())
+            .with_base_url(self.base_url.as_str())
+            .client();
+        let model = client.completion(self.model.as_str());
+        let timeout = self.timeout;
+        let label = self.provider_label.as_str();
+        let result =
+            block_on(async move { tokio::time::timeout(timeout, model.call(request)).await })?;
+        match result {
+            Ok(Ok(response)) => response_text(label, response),
+            Ok(Err(error)) => Err(provider_error(label, &error)),
+            Err(_elapsed) => bail!("{label} cleanup timed out after {}s", timeout.as_secs()),
         }
     }
 }
@@ -174,6 +268,8 @@ impl CloudProvider {
 pub(crate) enum CleanupProvider {
     Local(LocalProvider),
     Cloud(CloudProvider),
+    OpenAiCompatible(OpenAiCompatibleProvider),
+    AnthropicCompatible(AnthropicCompatibleProvider),
 }
 
 impl CleanupProvider {
@@ -181,6 +277,8 @@ impl CleanupProvider {
         match self {
             Self::Local(provider) => provider.clean(raw),
             Self::Cloud(provider) => provider.clean(raw),
+            Self::OpenAiCompatible(provider) => provider.clean(raw),
+            Self::AnthropicCompatible(provider) => provider.clean(raw),
         }
     }
 }

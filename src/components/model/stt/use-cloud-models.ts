@@ -44,10 +44,11 @@ export function useCloudSttModels(provider: string) {
   const refresh = useCallback(async () => {
     const id = ++requestId.current
     setLoading(true)
-    const result = await fetchCloudModels(provider)
-    if (id === requestId.current) {
-      setLoaded({ provider, ...result })
-      setLoading(false)
+    try {
+      const result = await fetchCloudModels(provider)
+      if (id === requestId.current) setLoaded({ provider, ...result })
+    } finally {
+      if (id === requestId.current) setLoading(false)
     }
   }, [provider])
 

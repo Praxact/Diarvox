@@ -1,10 +1,64 @@
 use super::keys::{key_status, store_key_and_notify, ApiKeyStatus};
-use crate::llm;
+use crate::llm::{self, catalog};
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
-use std::time::Instant;
-use tauri::AppHandle;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter};
 
 pub(crate) const TEST_SAMPLE: &str = "um so i think we should uh ship the new build tomorrow";
+
+const REFRESH_URL: &str = "https://models.dev/api.json";
+const MAX_RESPONSE_BYTES: usize = 20 * 1024 * 1024;
+const REFRESH_TIMEOUT: Duration = Duration::from_secs(15);
+const MAX_REDIRECTS: usize = 3;
+
+/// Providers whose API key is shared between cloud STT and cleanup.
+const SHARED_KEY_PROVIDERS: &[&str] = &["groq", "openai", "openrouter"];
+
+/// The wire a provider speaks, so the picker can explain what it needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum LlmProviderFormat {
+    Local,
+    OpenAiCompatible,
+    AnthropicCompatible,
+    GeminiNative,
+    Azure,
+}
+
+/// Where the provider appears in the picker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum LlmProviderCategory {
+    Local,
+    Popular,
+    Cloud,
+}
+
+/// One row of the cleanup provider picker.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct LlmProviderOption {
+    pub id: String,
+    pub name: String,
+    pub format: LlmProviderFormat,
+    pub requires_key: bool,
+    pub env_hint: Option<String>,
+    pub doc_url: Option<String>,
+    pub base_url: String,
+    pub model_count: usize,
+    pub category: LlmProviderCategory,
+    pub shares_key_with_stt: bool,
+}
+
+/// Metadata for a successful catalog refresh.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CatalogRefresh {
+    pub provider_count: usize,
+    pub generated_at: String,
+    pub source: String,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -26,10 +80,155 @@ pub struct LlmTestResult {
     pub model: String,
 }
 
-/// Returns the active text models Rig's catalog lists for a provider.
+/// Returns every cleanup provider that Diarvox can authenticate to, local
+/// first, then popular, then the rest.
+#[tauri::command]
+pub(crate) fn list_llm_providers() -> Vec<LlmProviderOption> {
+    let mut options = vec![local_option()];
+    options.extend(
+        catalog::providers()
+            .iter()
+            .filter(|entry| entry.id != catalog::LEGACY_GEMINI_PROVIDER)
+            .map(catalog_option),
+    );
+    options.sort_by_key(provider_sort_key);
+    options
+}
+
+fn local_option() -> LlmProviderOption {
+    LlmProviderOption {
+        id: catalog::LOCAL_PROVIDER.to_string(),
+        name: "Self-hosted".to_string(),
+        format: LlmProviderFormat::Local,
+        requires_key: false,
+        env_hint: None,
+        doc_url: None,
+        base_url: String::new(),
+        model_count: llm::models_for(catalog::LOCAL_PROVIDER).map_or(0, |models| models.len()),
+        category: LlmProviderCategory::Local,
+        shares_key_with_stt: false,
+    }
+}
+
+fn catalog_option(entry: &catalog::ProviderEntry) -> LlmProviderOption {
+    LlmProviderOption {
+        id: entry.id.clone(),
+        name: entry.name.clone(),
+        format: format_for(entry),
+        requires_key: true,
+        env_hint: entry.env.first().cloned(),
+        doc_url: (!entry.doc.is_empty()).then(|| entry.doc.clone()),
+        base_url: entry.api.clone(),
+        model_count: entry.models.len(),
+        category: category_for(&entry.id),
+        shares_key_with_stt: SHARED_KEY_PROVIDERS.contains(&entry.id.as_str()),
+    }
+}
+
+fn format_for(entry: &catalog::ProviderEntry) -> LlmProviderFormat {
+    if entry.id == catalog::AZURE_PROVIDER {
+        return LlmProviderFormat::Azure;
+    }
+    match catalog::wire_format(entry) {
+        catalog::WireFormat::OpenAiCompatible => LlmProviderFormat::OpenAiCompatible,
+        catalog::WireFormat::AnthropicCompatible => LlmProviderFormat::AnthropicCompatible,
+        catalog::WireFormat::GeminiNative => LlmProviderFormat::GeminiNative,
+    }
+}
+
+fn category_for(id: &str) -> LlmProviderCategory {
+    if catalog::POPULAR_PROVIDERS.contains(&id) {
+        LlmProviderCategory::Popular
+    } else {
+        LlmProviderCategory::Cloud
+    }
+}
+
+fn provider_sort_key(option: &LlmProviderOption) -> (u8, usize, String) {
+    let group = match option.category {
+        LlmProviderCategory::Local => 0,
+        LlmProviderCategory::Popular => 1,
+        LlmProviderCategory::Cloud => 2,
+    };
+    let rank = catalog::POPULAR_PROVIDERS
+        .iter()
+        .position(|id| *id == option.id)
+        .unwrap_or(usize::MAX);
+    (group, rank, option.name.to_lowercase())
+}
+
+/// Returns the active text models the bundled catalog lists for a provider.
 #[tauri::command]
 pub(crate) fn list_llm_models(provider: String) -> Result<Vec<llm::LlmModelOption>, String> {
     llm::models_for(&provider)
+}
+
+/// Downloads the Models.dev snapshot, validates it, and writes it to the
+/// per-user cache. The bundled catalog stays active until the next restart.
+#[tauri::command]
+pub(crate) async fn refresh_llm_provider_catalog(app: AppHandle) -> Result<CatalogRefresh, String> {
+    let snapshot = fetch_snapshot().await?;
+    let refreshed = catalog::refresh_from_snapshot(&snapshot)?;
+    let path = catalog::cache_path()
+        .ok_or_else(|| "APPDATA is not set; cannot store the refreshed catalog.".to_string())?;
+    catalog::write_cache(&path, &refreshed)?;
+    let _ = app.emit("llm:providers-refreshed", ());
+    Ok(CatalogRefresh {
+        provider_count: refreshed.providers.len(),
+        generated_at: refreshed.generated_at,
+        source: refreshed.source,
+    })
+}
+
+async fn fetch_snapshot() -> Result<String, String> {
+    fetch_snapshot_from(REFRESH_URL).await
+}
+
+async fn fetch_snapshot_from(url: &str) -> Result<String, String> {
+    let client = reqwest::Client::builder()
+        .timeout(REFRESH_TIMEOUT)
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= MAX_REDIRECTS {
+                attempt.error(std::io::Error::other("too many redirects"))
+            } else if attempt.url().scheme() != "https" {
+                attempt.error(std::io::Error::other("redirect must use https"))
+            } else {
+                attempt.follow()
+            }
+        }))
+        .build()
+        .map_err(|error| format!("Could not create the catalog client: {error}"))?;
+
+    let response = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|error| format!("Could not reach models.dev: {error}"))?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "models.dev returned HTTP {}.",
+            response.status().as_u16()
+        ));
+    }
+    if let Some(length) = response.content_length() {
+        if length > MAX_RESPONSE_BYTES as u64 {
+            return Err(format!(
+                "The models.dev response is {length} bytes; the limit is 20 MiB."
+            ));
+        }
+    }
+
+    let mut body = Vec::new();
+    let mut stream = response.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        let chunk =
+            chunk.map_err(|error| format!("Could not read the models.dev response: {error}"))?;
+        if body.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
+            return Err("The models.dev response exceeds 20 MiB.".to_string());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    String::from_utf8(body).map_err(|_| "The models.dev response is not valid UTF-8.".to_string())
 }
 
 /// Returns whether a key is stored for the LLM provider and its last-four hint.
@@ -121,6 +320,80 @@ mod tests {
     #[test]
     fn fixed_sample_should_be_non_empty() {
         assert!(!TEST_SAMPLE.trim().is_empty());
+    }
+
+    #[test]
+    fn llm_provider_option_should_serialize_with_camel_case_fields() {
+        let option = LlmProviderOption {
+            id: "aki-io".into(),
+            name: "Aki".into(),
+            format: LlmProviderFormat::OpenAiCompatible,
+            requires_key: true,
+            env_hint: Some("AKI_API_KEY".into()),
+            doc_url: Some("https://aki.io/docs".into()),
+            base_url: "https://api.aki.io/v1".into(),
+            model_count: 3,
+            category: LlmProviderCategory::Cloud,
+            shares_key_with_stt: false,
+        };
+
+        let value = serde_json::to_value(option).unwrap();
+
+        assert_eq!(value["format"], "openAiCompatible");
+        assert_eq!(value["category"], "cloud");
+        assert_eq!(value["requiresKey"], true);
+        assert_eq!(value["envHint"], "AKI_API_KEY");
+        assert_eq!(value["docUrl"], "https://aki.io/docs");
+        assert_eq!(value["modelCount"], 3);
+        assert!(value.get("requires_key").is_none());
+    }
+
+    #[test]
+    fn list_llm_providers_should_return_at_least_seventy_five_entries() {
+        assert!(list_llm_providers().len() >= 75);
+    }
+
+    #[test]
+    fn list_llm_providers_should_put_local_first_and_popular_in_order() {
+        let providers = list_llm_providers();
+
+        assert_eq!(providers[0].id, catalog::LOCAL_PROVIDER);
+        let popular: Vec<_> = providers
+            .iter()
+            .filter(|provider| provider.category == LlmProviderCategory::Popular)
+            .map(|provider| provider.id.as_str())
+            .collect();
+        assert_eq!(popular, catalog::POPULAR_PROVIDERS);
+        assert_eq!(
+            providers
+                .iter()
+                .filter(|provider| provider.id == catalog::GOOGLE_PROVIDER)
+                .count(),
+            1
+        );
+        assert!(!providers
+            .iter()
+            .any(|provider| provider.id == catalog::LEGACY_GEMINI_PROVIDER));
+    }
+
+    #[tokio::test]
+    async fn refresh_should_report_an_unreachable_models_dev() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind an ephemeral port");
+        let port = listener.local_addr().expect("read the bound port").port();
+        drop(listener);
+
+        let error = fetch_snapshot_from(&format!("http://127.0.0.1:{port}/api.json"))
+            .await
+            .unwrap_err();
+
+        assert!(error.contains("Could not reach models.dev"), "got: {error}");
+    }
+
+    #[test]
+    fn list_llm_models_should_accept_a_catalog_only_provider() {
+        let models = list_llm_models("aki-io".into()).expect("aki-io is supported");
+
+        assert!(!models.is_empty());
     }
 
     #[test]

@@ -476,6 +476,8 @@ export function useProviderKeySection(
     providerLabel: adapter.providerLabel,
     providerOption: adapter.providerOption,
     hint: adapter.hint,
+    envHint: adapter.envHint,
+    docUrl: adapter.docUrl,
     testLabel: adapter.testLabel,
     testPendingLabel: adapter.testPendingLabel,
     testSuccessMessage: adapter.testSuccessMessage,

@@ -14,9 +14,9 @@ import { FEATURES } from '@/config/features';
 export type DtypeOption = 'f32' | 'f16' | 'bf16';
 export type WhisperProviderOption = 'local' | 'groq' | 'openai' | 'openrouter';
 
-/** Keep in sync with `CLOUD_PROVIDERS` and `LOCAL_PROVIDER` in
- *  `src-tauri/src/llm/providers.rs`. */
-export const LLM_PROVIDER_IDS = [
+/** Browser-dev fallback list; the Tauri build loads the full bundled catalog
+ *  from the backend. */
+export const FALLBACK_LLM_PROVIDER_IDS = [
   'local',
   'openai',
   'azure',
@@ -41,11 +41,18 @@ export const LLM_PROVIDER_IDS = [
   'xiaomimimo',
 ] as const;
 
-export type LlmProviderId = (typeof LLM_PROVIDER_IDS)[number];
+export type LlmProviderId = (typeof FALLBACK_LLM_PROVIDER_IDS)[number];
+/** Provider id saved in settings; any catalog id is valid, not only the fallback. */
 export type LlmProviderOption = string;
 
-export function isLlmProviderId(value: string): value is LlmProviderId {
-  return (LLM_PROVIDER_IDS as readonly string[]).includes(value);
+const LLM_PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+
+/** Keeps a saved catalog id instead of resetting it to `local`. */
+export function isLlmProviderId(value: string): boolean {
+  return (
+    (FALLBACK_LLM_PROVIDER_IDS as readonly string[]).includes(value) ||
+    LLM_PROVIDER_ID_PATTERN.test(value)
+  );
 }
 
 export type HotkeyModeOption = 'hold' | 'toggle';
@@ -339,6 +346,60 @@ export interface LlmModelOption {
   label: string;
   contextWindow: number | null;
   maxOutputTokens: number | null;
+}
+
+/** Wire a cleanup provider speaks, as reported by the backend catalog. */
+export type LlmProviderFormat =
+  | 'local'
+  | 'openAiCompatible'
+  | 'anthropicCompatible'
+  | 'geminiNative'
+  | 'azure';
+
+export type LlmProviderCategory = 'local' | 'popular' | 'cloud';
+
+/** One row of the backend cleanup provider catalog. */
+export interface LlmProviderInfo {
+  id: string;
+  name: string;
+  format: LlmProviderFormat;
+  requiresKey: boolean;
+  envHint: string | null;
+  docUrl: string | null;
+  baseUrl: string;
+  modelCount: number;
+  category: LlmProviderCategory;
+  sharesKeyWithStt: boolean;
+}
+
+export interface CatalogRefresh {
+  providerCount: number;
+  generatedAt: string;
+  source: string;
+}
+
+let llmProvidersPromise: Promise<LlmProviderInfo[]> | null = null;
+
+/** Every cleanup provider in display order; empty in browser dev. The promise
+ * is cached so simultaneous mounts trigger one invoke. */
+export async function listLlmProviders(): Promise<LlmProviderInfo[]> {
+  if (!isTauri()) return [];
+  llmProvidersPromise ??= invoke<LlmProviderInfo[]>('list_llm_providers').catch(
+    (error) => {
+      llmProvidersPromise = null;
+      throw error;
+    },
+  );
+  return llmProvidersPromise;
+}
+
+/** Downloads and validates the Models.dev catalog. The refreshed catalog is
+ * used after the next app restart. Desktop only. */
+export async function refreshLlmProviderCatalog(): Promise<CatalogRefresh> {
+  if (!isTauri()) {
+    throw new Error('Provider refresh is available in the desktop app.');
+  }
+  return invoke<CatalogRefresh>('refresh_llm_provider_catalog');
 }
 
 export interface LlmTestConfig {
