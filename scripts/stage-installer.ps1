@@ -1,17 +1,27 @@
-# Stages the freshly-built NSIS installer into the website's downloads folder and
-# rebuilds the site, so the published download can never drift from the binary
-# Tauri actually produced. `npx tauri build` only writes to
-# src-tauri/target/release/bundle/nsis - nothing copies it onward, which has
-# already served a stale installer once (the icon fix looked applied but the
-# website was still handing out the old globe-icon build).
+# Syncs the app version from shared/app-version.json, then stages the freshly-built
+# NSIS installer into the website's downloads folder and rebuilds the site, so the
+# published download can never drift from the binary Tauri actually produced.
+# `npx tauri build` only writes to src-tauri/target/release/bundle/nsis - nothing
+# copies it onward, which has already served a stale installer once (the icon fix
+# looked applied but the website was still handing out the old globe-icon build).
 #
-# Usage:  npx tauri build   (or `npm run release:installer` to do both)
-#         powershell -File scripts/stage-installer.ps1
+# Running this before a build only syncs the version files and tells you to build.
+# `npm run release:installer` syncs, builds, then runs this script with -RequireBuild.
+#
+# Usage:  powershell -File scripts/stage-installer.ps1
+#         powershell -File scripts/stage-installer.ps1 -RequireBuild
+param(
+    [switch]$RequireBuild
+)
 $ErrorActionPreference = "Stop"
 
 $repo = Split-Path -Parent $PSScriptRoot
+
+& "$PSScriptRoot/sync-version.ps1" -Quiet
+
+$versionInfo = Get-Content "$repo/shared/app-version.json" -Raw | ConvertFrom-Json
+$version = $versionInfo.version
 $conf = Get-Content "$repo/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json
-$version = $conf.version
 $expected = "Diarvox_${version}_x64-setup.exe"
 $built = "$repo/src-tauri/target/release/bundle/nsis/$expected"
 $staged = "$repo/website/public/downloads"
@@ -37,10 +47,16 @@ if (-not (Test-Path $iconPath)) {
 Write-Host "    installerIcon: $installerIcon"
 
 if (-not (Test-Path $built)) {
-    Write-Error @"
+    if ($RequireBuild) {
+        Write-Error @"
 $expected not found in src-tauri/target/release/bundle/nsis.
-Build it first:  npx tauri build
+Run: npm run release:installer
 "@
+    }
+    Write-Host ""
+    Write-Host "Version files are synced to $version, but $expected has not been built yet."
+    Write-Host "Run: npm run release:installer"
+    exit 0
 }
 Write-Host "    built: $expected ($([math]::Round((Get-Item $built).Length / 1MB, 1)) MB)"
 
@@ -53,8 +69,8 @@ if ($siteTs -match "const INSTALLER\s*=\s*['`"]([^'`"]+)['`"]") {
     $linked = $Matches[1]
     if ($linked -ne $expected) {
         Write-Error @"
-website/src/site.ts links '$linked' but tauri.conf.json builds '$expected'.
-Update the INSTALLER constant in website/src/site.ts to match, then re-run.
+website/src/site.ts links '$linked' but shared/app-version.json builds '$expected'.
+Run: powershell -File scripts/sync-version.ps1
 "@
     }
     Write-Host "    site.ts links: $linked"

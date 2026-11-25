@@ -10,7 +10,8 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "release:installer": "tauri build && powershell -File scripts/stage-installer.ps1",
+    "sync-version": "powershell -File scripts/sync-version.ps1",
+    "release:installer": "npm run sync-version && tauri build && powershell -File scripts/stage-installer.ps1 -RequireBuild",
     "stage:installer": "powershell -File scripts/stage-installer.ps1"
   },
   "dependencies": {
