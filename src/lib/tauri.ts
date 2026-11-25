@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import defaultLlmPrompt from '../../shared/cleanup-llm-prompt.txt?raw';
+import defaultLlmPrompt from '../../shared/prompts/cleanup-llm-prompt.txt?raw';
 import {
   DEFAULT_GRADIENT_COLORS,
   DEFAULT_GRADIENT_MODE,
@@ -58,7 +58,7 @@ export function isLlmProviderId(value: string): boolean {
 export type HotkeyModeOption = 'hold' | 'toggle';
 export type ComputeOption = 'auto' | 'cpu' | 'gpu';
 
-/** Default cleanup prompt. Shared with Rust at `shared/cleanup-llm-prompt.txt`. */
+/** Default cleanup prompt. Shared with Rust at `shared/prompts/cleanup-llm-prompt.txt`. */
 export const DEFAULT_LLM_PROMPT = defaultLlmPrompt;
 
 export const LLM_PROMPT_MAX_CHARS = 8000;

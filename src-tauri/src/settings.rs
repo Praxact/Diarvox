@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
 /// Default system prompt for the post-transcription LLM cleanup stage.
-/// Shared with the frontend at `shared/cleanup-llm-prompt.txt`.
-pub(crate) const DEFAULT_LLM_PROMPT: &str = include_str!("../../shared/cleanup-llm-prompt.txt");
+/// Shared with the frontend at `shared/prompts/cleanup-llm-prompt.txt`.
+pub(crate) const DEFAULT_LLM_PROMPT: &str =
+    include_str!("../../shared/prompts/cleanup-llm-prompt.txt");
 
 fn default_initial_prompt() -> String {
     // Empty = no prompt. A prompt that looks like instructions ("Transcribe clearly...")
