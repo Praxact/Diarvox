@@ -182,13 +182,7 @@
     width: 68%;
   }
 
-  .feature-queue-pulse {
-    animation: none !important;
-    opacity: 1;
-  }
-
   .feature-speaker-row {
-    animation: none !important;
     border-color: transparent;
     background: transparent;
   }

@@ -84,13 +84,6 @@
   font-size: 0.5rem;
 }
 
-.meeting-preview-live i {
-  width: 0.35rem;
-  height: 0.35rem;
-  border-radius: 50%;
-  background: var(--signal);
-}
-
 .meeting-preview-row {
   gap: 0.7rem;
   padding: 0.65rem 0.1rem;

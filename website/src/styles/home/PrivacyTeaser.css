@@ -95,13 +95,6 @@
   font-size: 0.58rem;
 }
 
-.privacy-ready i {
-  width: 0.38rem;
-  height: 0.38rem;
-  border-radius: 50%;
-  background: var(--highlight);
-}
-
 .privacy-route {
   display: grid;
   align-items: center;
@@ -183,19 +176,13 @@
 .privacy-connector i {
   position: absolute;
   top: -0.14rem;
-  left: 0;
   width: 0.28rem;
   height: 0.28rem;
   border-radius: 50%;
   background: var(--highlight);
   box-shadow: 0 0 0.7rem rgb(var(--tint-rgb) / 35%);
-  animation: privacy-signal-travel 2.8s ease-in-out infinite;
+  left: calc(50% - 0.14rem);
 }
-
-.privacy-connector.is-second i {
-  animation-delay: 1.4s;
-}
-
 .privacy-device-line {
   display: flex;
   min-width: 0;
@@ -225,11 +212,4 @@
   margin-left: auto;
   color: var(--quiet);
   font-size: 0.59rem;
-}
-
-@keyframes privacy-signal-travel {
-  0%, 12% { transform: translateX(0); opacity: 0; }
-  24% { opacity: 1; }
-  82% { transform: translateX(calc(1.25rem - 0.28rem)); opacity: 1; }
-  94%, 100% { transform: translateX(calc(1.25rem - 0.28rem)); opacity: 0; }
 }

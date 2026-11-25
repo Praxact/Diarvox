@@ -142,9 +142,8 @@
 .feature-typing-text {
   display: inline-block;
   overflow: hidden;
-  width: 0;
   white-space: nowrap;
-  animation: feature-type-line 7.2s steps(18, end) infinite;
+  width: 18ch;
 }
 
 .feature-caret {
@@ -152,7 +151,7 @@
   height: 0.85em;
   flex: 0 0 1px;
   background: var(--signal);
-  animation: feature-caret-blink 850ms steps(2, end) infinite;
+  opacity: 1;
 }
 
 .feature-demo-footer {
@@ -289,7 +288,7 @@
 }
 
 .feature-queue-track .feature-progress {
-  animation: feature-queue-progress 5.4s ease-in-out infinite;
+  width: 62%;
 }
 
 .feature-queue-footer {
@@ -299,19 +298,6 @@
   border-top: 1px solid var(--line);
   color: var(--quiet);
   font-size: 0.52rem;
-}
-
-.feature-queue-pulse,
-.feature-local-mark i {
-  width: 0.32rem;
-  height: 0.32rem;
-  flex: 0 0 0.32rem;
-  border-radius: 50%;
-  background: var(--signal);
-}
-
-.feature-queue-pulse {
-  animation: feature-queue-pulse 1.8s ease-in-out infinite;
 }
 
 .feature-speaker-heading {
@@ -353,15 +339,6 @@
   border: 1px solid transparent;
   border-radius: 0.38rem;
   padding: 0.25rem 0.3rem;
-  animation: feature-speaker-focus 8.4s ease-in-out infinite;
-}
-
-.feature-speaker-row:nth-child(2) {
-  animation-delay: 2.8s;
-}
-
-.feature-speaker-row:nth-child(3) {
-  animation-delay: 5.6s;
 }
 
 .feature-speaker-tag {
@@ -398,38 +375,4 @@
 .feature-speaker-footer > span:last-child {
   color: var(--text-soft);
   font-size: 0.62rem;
-}
-
-@keyframes feature-type-line {
-  0%, 12% { width: 0; }
-  46%, 72% { width: 18ch; }
-  88%, 100% { width: 0; }
-}
-
-@keyframes feature-caret-blink {
-  0%, 48% { opacity: 1; }
-  49%, 100% { opacity: 0; }
-}
-
-@keyframes feature-queue-progress {
-  0%, 12% { width: 14%; }
-  70%, 84% { width: 91%; }
-  100% { width: 14%; }
-}
-
-@keyframes feature-queue-pulse {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 1; }
-}
-
-@keyframes feature-speaker-focus {
-  0%, 32% {
-    border-color: rgb(var(--tint-rgb) / 13%);
-    background: rgb(var(--tint-rgb) / 5%);
-  }
-
-  43%, 100% {
-    border-color: transparent;
-    background: transparent;
-  }
 }
