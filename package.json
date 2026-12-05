@@ -10,7 +10,10 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "sync-version": "powershell -File scripts/sync-version.ps1",
+    "sync-version": "node scripts/sync-version.mjs",
+    "stage:installer:linux": "node scripts/stage-linux-installer.mjs",
+    "build:linux-key-listener": "node scripts/build-linux-key-listener.mjs",
+    "build:linux-system-audio": "node scripts/build-linux-system-audio.mjs",
     "release:installer": "npm run sync-version && tauri build && powershell -File scripts/stage-installer.ps1 -RequireBuild",
     "stage:installer": "powershell -File scripts/stage-installer.ps1"
   },

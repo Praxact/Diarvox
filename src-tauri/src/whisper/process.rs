@@ -11,6 +11,7 @@
 //! this subprocess's budget from the model's cost and the host's measured rate.
 
 use anyhow::{Context, Result};
+#[cfg(windows)]
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
@@ -21,7 +22,9 @@ use wait_timeout::ChildExt;
 
 use super::calibration::{effective_cost_rate, model_cost_units, TIMEOUT_SAFETY_FACTOR};
 use super::capability::is_out_of_memory_failure;
-use super::catalog::{find_whisper_cli_path, find_whisper_model_path_for_file};
+use super::catalog::{
+    find_whisper_cli_path, find_whisper_gpu_cli_path, find_whisper_model_path_for_file,
+};
 use super::model_spec::model_requirements;
 use super::output::{
     parse_whisper_output, parse_whisper_segments, stderr_has_vulkan_backend, unique_temp_path,
@@ -198,14 +201,20 @@ fn audio_is_audible(samples: &[f32]) -> bool {
     mean_sq.sqrt() > SILENCE_RMS_THRESHOLD
 }
 
-/// whisper-cli.exe is a console-subsystem binary: spawned plainly, every run
-/// pops a visible console window — and users close it, killing transcription
-/// mid-flight. Hide it (stdout/stderr are redirected to files everywhere).
+/// whisper-cli is a console-subsystem binary on Windows: spawned plainly, every
+/// run pops a visible console window — and users close it, killing transcription
+/// mid-flight. Hide it there; stdout/stderr are redirected on every platform.
+#[cfg(windows)]
 pub(crate) fn hidden_whisper_command(cli: &PathBuf) -> Command {
     const CREATE_NO_WINDOW: u32 = 0x08000000;
     let mut cmd = Command::new(cli);
     cmd.creation_flags(CREATE_NO_WINDOW);
     cmd
+}
+
+#[cfg(not(windows))]
+pub(crate) fn hidden_whisper_command(cli: &PathBuf) -> Command {
+    Command::new(cli)
 }
 
 /// `whisper-cli --version` → e.g. `"1.9.4-dev"`, or `"unknown"` when the
@@ -260,9 +269,12 @@ pub(crate) fn whisper_cli_version() -> String {
 /// today's permissive behavior); false only on a definitive mismatch or GPU
 /// execution error. Runs once per binary version from a background thread.
 pub(crate) fn run_gpu_probe() -> bool {
-    let cli = find_whisper_cli_path();
+    let cli = find_whisper_gpu_cli_path();
     if !cli.exists() {
-        eprintln!("gpu probe: whisper-cli missing — GPU denied (nothing to verify against)");
+        eprintln!(
+            "gpu probe: GPU whisper-cli missing at {} — GPU denied (nothing to verify against)",
+            cli.display()
+        );
         return false;
     }
     if !find_whisper_model_path_for_file(GPU_PROBE_MODEL).exists() {
@@ -387,10 +399,26 @@ pub(super) fn transcribe_via_cli_inner(
     use_gpu: bool,
     mode: GpuProbeMode,
 ) -> Result<(String, f32, Vec<WhisperSegment>)> {
-    let cli = find_whisper_cli_path();
+    // Linux has separate CPU and Vulkan binaries; a forced GPU setting on a
+    // machine without the Vulkan sidecar (or without libvulkan.so.1) must fall
+    // back to CPU instead of failing the job.
+    let (cli, use_gpu, mode) = if use_gpu {
+        let gpu_cli = find_whisper_gpu_cli_path();
+        if gpu_cli.exists() {
+            (gpu_cli, true, mode)
+        } else {
+            eprintln!(
+                "whisper-cli: GPU binary missing at {} — falling back to CPU",
+                gpu_cli.display()
+            );
+            (find_whisper_cli_path(), false, GpuProbeMode::Cpu)
+        }
+    } else {
+        (find_whisper_cli_path(), false, mode)
+    };
     if !cli.exists() {
         anyhow::bail!(
-            "whisper-cli not found at {} — build it per BUILD_WHISPER_CLI.md or place whisper-cli.exe next to Diarvox.exe",
+            "whisper-cli not found at {} - build it per BUILD_WHISPER_CLI.md or place it next to the app executable",
             cli.display()
         );
     }

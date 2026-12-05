@@ -1,0 +1,161 @@
+name: Linux build
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CFLAGS: "-march=x86-64 -mtune=generic"
+  APPIMAGE_EXTRACT_AND_RUN: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            file \
+            libasound2-dev \
+            libayatana-appindicator3-dev \
+            libfuse2 \
+            libglib2.0-dev \
+            libpipewire-0.3-dev \
+            librsvg2-dev \
+            libsecret-1-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev \
+            libxdo-dev \
+            ninja-build \
+            patchelf \
+            pkg-config \
+            rpm
+          pkg-config --modversion webkit2gtk-4.1
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Sync app version
+        run: npm run sync-version
+
+      - name: Frontend checks
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run build
+
+      - name: Build Linux helpers
+        run: |
+          node scripts/build-linux-key-listener.mjs
+          node scripts/build-linux-system-audio.mjs
+
+      - name: Fetch the bundled base model
+        run: |
+          mkdir -p models
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --output models/ggml-base.bin \
+            https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
+          echo "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe  models/ggml-base.bin" \
+            | sha256sum --check --strict -
+
+      - name: Verify helpers before packaging
+        run: |
+          for helper in vendor/linux/linux-key-listener vendor/linux/linux-system-audio-helper; do
+            test -x "$helper"
+            if ldd "$helper" | grep -q "not found"; then
+              ldd "$helper"
+              exit 1
+            fi
+          done
+
+          key_output=$(vendor/linux/linux-key-listener 2>&1 || true)
+          grep -q "Usage:" <<< "$key_output"
+
+          audio_output=$(vendor/linux/linux-system-audio-helper probe 2>&1)
+          grep -q '"ok"' <<< "$audio_output"
+
+      - name: Rust checks
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Linux bundles
+        run: |
+          chmod +x vendor/whisper-linux/whisper-cli vendor/whisper-linux/whisper-cli-vulkan
+          npm run tauri build -- --bundles appimage,deb
+
+      - name: Stage website downloads and checksums
+        run: node scripts/stage-linux-installer.mjs
+
+      - name: Verify packaged helpers
+        run: |
+          appimage=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' | head -n 1)
+          test -n "$appimage"
+          chmod +x "$appimage"
+          rm -rf squashfs-root
+          "$appimage" --appimage-extract > /dev/null
+
+          for name in linux-key-listener linux-system-audio-helper; do
+            helper=$(find squashfs-root -type f -name "$name" | head -n 1)
+            test -n "$helper"
+            test -x "$helper"
+            if ldd "$helper" | grep -q "not found"; then
+              ldd "$helper"
+              exit 1
+            fi
+          done
+
+          key_helper=$(find squashfs-root -type f -name linux-key-listener | head -n 1)
+          key_output=$("$key_helper" 2>&1 || true)
+          grep -q "Usage:" <<< "$key_output"
+
+          deb=$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' | head -n 1)
+          test -n "$deb"
+          extracted=$(mktemp -d)
+          dpkg-deb --extract "$deb" "$extracted"
+          for name in linux-key-listener linux-system-audio-helper; do
+            helper=$(find "$extracted" -type f -name "$name" | head -n 1)
+            test -n "$helper"
+            test -x "$helper"
+          done
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: diarvox-linux-x64
+          path: website/public/downloads/linux
+          if-no-files-found: error
+          retention-days: 14

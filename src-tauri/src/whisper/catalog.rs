@@ -232,11 +232,8 @@ pub(crate) fn find_whisper_model_path() -> std::path::PathBuf {
     find_whisper_model_path_for_file(WHISPER_MODEL_PATH)
 }
 
-/// Resolves `whisper-cli.exe` at runtime. Order: installed resource dir
-/// (set once from setup via [`set_resource_dir`]), alongside `Diarvox.exe`
-/// (placed there by `bundle-whisper-cli.ps1`); dev fallback walks up from
-/// the exe to find the repo's vendored `vendor/whisper/` copy.
-/// Returns a path even if it doesn't exist — caller decides how to report.
+/// Installed resource directory, recorded once from setup via
+/// [`set_resource_dir`].
 static RESOURCE_DIR: OnceLock<std::path::PathBuf> = OnceLock::new();
 
 /// Records the installed resource dir for sidecar resolution. Called once
@@ -255,27 +252,72 @@ pub(crate) fn resource_candidate(rel: &str) -> Option<PathBuf> {
         .find(|p| p.exists())
 }
 
+/// Resolves the CPU/default `whisper-cli`: installed resource dir, then next
+/// to the app executable, then the repo's vendored copy. Returns a path even
+/// if it doesn't exist — the caller decides how to report it.
 pub(crate) fn find_whisper_cli_path() -> PathBuf {
-    if let Some(p) = resource_candidate("vendor/whisper/whisper-cli.exe") {
+    find_whisper_cli("whisper-cli")
+}
+
+/// Resolves the Vulkan-enabled CLI used by the GPU path. Linux ships a separate
+/// binary so a missing `libvulkan.so.1` cannot break CPU-only machines; other
+/// platforms use the one binary that carries both backends.
+pub(crate) fn find_whisper_gpu_cli_path() -> PathBuf {
+    #[cfg(target_os = "linux")]
+    {
+        find_whisper_cli("whisper-cli-vulkan")
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        find_whisper_cli("whisper-cli")
+    }
+}
+
+fn find_whisper_cli(base: &str) -> PathBuf {
+    let name = crate::platform::executable_name(base);
+    #[cfg(target_os = "linux")]
+    if let Some(path) = find_linux_whisper_cli(&name) {
+        return path;
+    }
+    if let Some(p) = resource_candidate(&format!("vendor/whisper/{name}")) {
         return p;
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let p = dir.join("whisper-cli.exe");
+            let p = dir.join(&name);
             if p.exists() {
                 return p;
             }
             // When exe is in `target/release` (or `target/release/deps` for tests),
             // walk up to the repo root and check the vendored copy.
             for ancestor in dir.ancestors() {
-                let candidate = ancestor.join("vendor/whisper/whisper-cli.exe");
+                let candidate = ancestor.join("vendor/whisper").join(&name);
                 if candidate.exists() {
                     return candidate;
                 }
             }
         }
     }
-    PathBuf::from("whisper-cli.exe")
+    PathBuf::from(name)
+}
+
+/// Linux sidecars live in `vendor/whisper-linux/`: installed resource first,
+/// then next to the app executable (dev staging), then the repo checkout.
+#[cfg(target_os = "linux")]
+fn find_linux_whisper_cli(name: &str) -> Option<PathBuf> {
+    const LINUX_WHISPER_DIR: &str = "vendor/whisper-linux";
+    if let Some(path) = resource_candidate(&format!("{LINUX_WHISPER_DIR}/{name}")) {
+        return Some(path);
+    }
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let adjacent = dir.join(name);
+    if adjacent.exists() {
+        return Some(adjacent);
+    }
+    dir.ancestors()
+        .map(|ancestor| ancestor.join(LINUX_WHISPER_DIR).join(name))
+        .find(|candidate| candidate.exists())
 }
 
 #[cfg(test)]
@@ -336,5 +378,31 @@ mod tests {
             Some(models_dir().as_path()),
             "a not-yet-downloaded model must land in the one models/ dir"
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn find_whisper_cli_path_should_use_the_pinned_linux_cpu_binary() {
+        let path = find_whisper_cli_path();
+
+        assert!(
+            path.ends_with("vendor/whisper-linux/whisper-cli"),
+            "expected the pinned Linux CPU sidecar, got {}",
+            path.display()
+        );
+        assert!(path.exists());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn find_whisper_gpu_cli_path_should_use_the_pinned_linux_vulkan_binary() {
+        let path = find_whisper_gpu_cli_path();
+
+        assert!(
+            path.ends_with("vendor/whisper-linux/whisper-cli-vulkan"),
+            "expected the pinned Linux Vulkan sidecar, got {}",
+            path.display()
+        );
+        assert!(path.exists());
     }
 }

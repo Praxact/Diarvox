@@ -1,6 +1,10 @@
 models/
 target/
 src-tauri/target/
+# Built from src-tauri/resources/linux-key-listener.c by npm run build:linux-key-listener
+vendor/linux/linux-key-listener
+# Built from src-tauri/resources/linux-system-audio-helper.c by npm run build:linux-system-audio
+vendor/linux/linux-system-audio-helper
 node_modules/
 dist/
 .astro/

@@ -18,7 +18,23 @@ const LEGACY_LLM_SERVICE: &str = "com.localdictation.llm";
 const LEGACY_WHISPER_SERVICE: &str = "com.localdictation.whisper";
 
 fn keyring_entry(service: &str, provider: &str) -> Result<Entry, String> {
-    Entry::new(service, provider).map_err(|error| error.to_string())
+    Entry::new(service, provider).map_err(keyring_error)
+}
+
+/// Appends Linux-specific guidance to keyring failures: `keyring` uses the
+/// Secret Service there, so a missing GNOME Keyring/KWallet is actionable
+/// rather than a generic D-Bus error.
+fn keyring_error(error: keyring::Error) -> String {
+    #[cfg(target_os = "linux")]
+    {
+        format!(
+            "{error}. API keys require a running Secret Service (GNOME Keyring or KWallet) on Linux."
+        )
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        error.to_string()
+    }
 }
 
 fn read_key(service: &str, provider: &str) -> Option<String> {
@@ -29,7 +45,7 @@ fn read_key(service: &str, provider: &str) -> Option<String> {
 fn write_key(service: &str, provider: &str, key: &str) -> Result<(), String> {
     keyring_entry(service, provider)?
         .set_password(key)
-        .map_err(|error| error.to_string())
+        .map_err(keyring_error)
 }
 
 fn delete_key(service: &str, provider: &str) {

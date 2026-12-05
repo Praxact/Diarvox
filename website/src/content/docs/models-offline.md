@@ -16,6 +16,6 @@ LLM Cleanup uses its own provider list. In **Settings → Models → LLM Cleanup
 - **Google Gemini** and **Azure OpenAI** use their native APIs.
 - **Self-hosted** points at an OpenAI-compatible endpoint such as Ollama or LM Studio. Enter the base URL; loopback HTTP is allowed, but remote endpoints must use HTTPS.
 
-API keys are stored in Windows Credential Manager. Diarvox does not write keys to settings, logs, or the provider catalog. Providers that require OAuth, AWS SigV4, workload identity, or a companion app are not listed; use an OpenAI-compatible gateway, or a supported provider that serves the same model.
+API keys are stored in Windows Credential Manager or Linux Secret Service. Diarvox does not write keys to settings, logs, or the provider catalog. Providers that require OAuth, AWS SigV4, workload identity, or a companion app are not listed; use an OpenAI-compatible gateway, or a supported provider that serves the same model.
 
 The app ships with a provider catalog generated from [Models.dev](https://models.dev). To update provider names, endpoints, and model lists, use **Refresh providers**. Diarvox downloads and validates the catalog, then uses it after the next restart. Refresh is optional: the bundled catalog works offline, and a failed refresh leaves the current catalog in place.

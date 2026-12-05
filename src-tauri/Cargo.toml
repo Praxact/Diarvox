@@ -37,7 +37,13 @@ futures-util = "0.3"
 async-trait = "0.1"
 # DeepFilterNet via tract (Rust, no PyTorch) — for pre-whisper denoise
 deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", package = "deep_filter", features = ["default-model", "tract", "wav-utils", "transforms"] }
-ndarray = "0.16"
+# DeepFilterNet d375b2d expects ndarray 0.15; tract 0.21.10 moved to ndarray 0.16
+# and breaks its tract integration. Pin the tract stack until upstream catches up.
+tract-core = "=0.21.4"
+tract-hir = "=0.21.4"
+tract-onnx = "=0.21.4"
+tract-pulse = "=0.21.4"
+ndarray = "0.15"
 # Subprocess timeout (scaled to clip length, not flat 15s)
 wait-timeout = "0.2"
 scopeguard = "1.2"
@@ -51,6 +57,13 @@ parking_lot = "0.12"
 # Live audio capture (Step 2) — cpal WASAPI + rubato Sinc (no FFT, saves RAM on 8GB)
 cpal = "0.15"
 rubato = { version = "0.15", default-features = false }
+# Clipboard + simulated paste (Step 4) — spec §3.4
+arboard = "3"
+# SHA-256 verification for on-demand diarization weights (Phase 4)
+sha2 = "0.10"
+rig-core = { version = "=0.46.0", default-features = false, features = ["reqwest", "native-tls"] }
+
+[target.'cfg(windows)'.dependencies]
 # Windows low-level keyboard hook (Step 3) + single-instance mutex (Step 7) + HKCU Run (Step 7)
 windows = { version = "0.54", features = [
   "Win32_Foundation",
@@ -61,15 +74,9 @@ windows = { version = "0.54", features = [
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ] }
-# Clipboard + simulated paste (Step 4) — spec §3.4
-arboard = "3"
+# Windows paste shortcut (Step 4). Linux uses wtype/ydotool/xdotool in Phase 2.
 enigo = "0.6"
-# SHA-256 verification for on-demand diarization weights (Phase 4)
-sha2 = "0.10"
-rig-core = { version = "=0.46.0", default-features = false, features = ["reqwest", "native-tls"] }
-
 # Meeting capture: shared-mode WASAPI loopback on the default render endpoint.
 # `windows` above stays at 0.54 for the hotkey/tray code; wasapi 0.26 pulls its
 # own `windows` 0.62, so two versions coexist (separate COM bindings, no clash).
-[target.'cfg(windows)'.dependencies]
 wasapi = "0.26"

@@ -12,4 +12,4 @@ The choice applies to dictation and Workspace transcription. Cloud providers ret
 
 Speaker labeling is a separate optional step that runs on your PC with its own downloaded model. Optional LLM Cleanup is also separate from speech recognition; it may send transcript text to the configured cleanup provider when enabled.
 
-To use local processing, select **Local** as the Whisper provider and install a local model. Diarvox does not require an account. Your API keys are stored in Windows Credential Manager.
+To use local processing, select **Local** as the Whisper provider and install a local model. Diarvox does not require an account. Your API keys are stored in Windows Credential Manager or Linux Secret Service.

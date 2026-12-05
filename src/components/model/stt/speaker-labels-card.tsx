@@ -15,17 +15,25 @@ import { InfoTip } from "@/components/shared/info-tip"
 import { cn } from "@/lib/utils"
 import {
   diarizationModelStatus,
+  diarizationSupported,
   downloadDiarizationModel,
   isTauri,
 } from "@/lib/tauri"
 
-type Status = "checking" | "ready" | "missing" | "downloading" | "unavailable"
+type Status =
+  | "checking"
+  | "ready"
+  | "missing"
+  | "downloading"
+  | "unavailable"
+  | "unsupported"
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
 
 function statusLabel(status: Status, statusError: boolean): string {
   if (status === "unavailable") return "Desktop app only"
+  if (status === "unsupported") return "Unavailable on this platform"
   if (status === "checking") return "Checking…"
   if (status === "downloading") return "Downloading…"
   if (status === "ready") return "Downloaded"
@@ -34,12 +42,14 @@ function statusLabel(status: Status, statusError: boolean): string {
 
 function modelStatus(
   desktop: boolean,
+  supported: boolean,
   checking: boolean,
   downloading: boolean,
   ready: boolean
 ): Status {
   if (!desktop) return "unavailable"
   if (checking) return "checking"
+  if (!supported) return "unsupported"
   if (downloading) return "downloading"
   if (ready) return "ready"
   return "missing"
@@ -48,6 +58,7 @@ function modelStatus(
 function SpeakerLabelsCard({ className }: { className?: string }) {
   const desktop = isTauri()
   const [checking, setChecking] = useState(desktop)
+  const [supported, setSupported] = useState(true)
   const [ready, setReady] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [statusError, setStatusError] = useState<string | null>(null)
@@ -57,9 +68,12 @@ function SpeakerLabelsCard({ className }: { className?: string }) {
     if (!desktop) return
 
     let cancelled = false
-    void diarizationModelStatus()
-      .then((isReady) => {
-        if (!cancelled) setReady(isReady)
+    void Promise.all([diarizationSupported(), diarizationModelStatus()])
+      .then(([isSupported, isReady]) => {
+        if (!cancelled) {
+          setSupported(isSupported)
+          setReady(isReady)
+        }
       })
       .catch((readError: unknown) => {
         if (!cancelled) {
@@ -93,7 +107,7 @@ function SpeakerLabelsCard({ className }: { className?: string }) {
     }
   }
 
-  const status = modelStatus(desktop, checking, downloading, ready)
+  const status = modelStatus(desktop, supported, checking, downloading, ready)
   const badgeVariant =
     status === "ready"
       ? "secondary"

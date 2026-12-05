@@ -143,7 +143,7 @@ mod tests {
             return;
         }
         if !crate::whisper::find_whisper_cli_path().exists() {
-            eprintln!("SKIP: whisper-cli.exe missing");
+            eprintln!("SKIP: whisper-cli missing");
             return;
         }
         if !crate::whisper::find_whisper_model_path_for_file("ggml-base.en.bin").exists() {

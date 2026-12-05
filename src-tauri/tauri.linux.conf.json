@@ -1,0 +1,13 @@
+{
+  "$schema": "./gen/schemas/linux-schema.json",
+  "bundle": {
+    "targets": ["appimage", "deb"],
+    "resources": [
+      "../vendor/whisper-linux/whisper-cli",
+      "../vendor/whisper-linux/whisper-cli-vulkan",
+      "../vendor/linux/linux-key-listener",
+      "../vendor/linux/linux-system-audio-helper",
+      "../models/ggml-base.bin"
+    ]
+  }
+}

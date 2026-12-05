@@ -5,13 +5,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, PhysicalPosition};
-use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
-use windows::Win32::System::Threading::CreateMutexW;
 
 mod audio;
 mod hotkey;
 
 mod paste;
+mod platform;
 
 mod settings;
 use settings::DictationSettings;
@@ -179,40 +178,10 @@ pub(crate) fn now_unix_ms() -> i64 {
         .unwrap_or(0)
 }
 
-const MUTEX_NAME: &str = "Local\\DiarvoxDaemonMutex";
-const LEGACY_MUTEX_NAME: &str = "Local\\LocalDictationDaemonMutex";
-
-/// Creates a named OS mutex and reports whether this process owns it. A false
-/// result means another process already holds the same mutex.
-fn create_named_mutex(name: &str) -> bool {
-    unsafe {
-        let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
-        let handle = CreateMutexW(None, false, windows::core::PCWSTR(wide.as_ptr()))
-            .expect("CreateMutexW failed");
-        // HANDLE is Copy; the mutex lives for the process lifetime (no CloseHandle on drop).
-        let _ = handle;
-        GetLastError() != ERROR_ALREADY_EXISTS
-    }
-}
-
-/// Enforces single-instance via a named OS mutex (spec §7). Returns false when
-/// another copy is already running, including a pre-rename build that still
-/// owns the legacy mutex.
-fn ensure_single_instance() -> bool {
-    if !create_named_mutex(MUTEX_NAME) {
-        return false;
-    }
-    if !create_named_mutex(LEGACY_MUTEX_NAME) {
-        eprintln!("Close the old app instance before launching Diarvox.");
-        return false;
-    }
-    true
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // Single-instance enforcement first (spec §7: one daemon only).
-    if !ensure_single_instance() {
+    if !platform::ensure_single_instance() {
         eprintln!("Diarvox is already running — exiting.");
         std::process::exit(0);
     }
@@ -277,6 +246,7 @@ pub fn run() {
             commands::models::test_local_model,
             commands::models::download_diarization_model,
             commands::models::diarization_model_status,
+            commands::models::diarization_supported,
             commands::keys::get_api_key_status,
             commands::keys::set_api_key,
             commands::keys::test_whisper_key,
@@ -319,6 +289,13 @@ pub fn run() {
                     settings_window.hide().ok();
                 }
             }
+
+            // A second launch asks this process to surface settings, which is
+            // also the fallback when a desktop hides AppIndicator tray icons.
+            let instance_handle = handle.clone();
+            platform::start_single_instance_listener(move || {
+                show_settings_window(&instance_handle);
+            });
 
             let overlay = app
                 .get_webview_window("overlay")

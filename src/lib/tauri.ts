@@ -725,6 +725,13 @@ export async function relabelTranscription(
   });
 }
 
+/** Whether this build has a native diarization sidecar. False in browser dev
+ * and on platforms without one (currently Linux). */
+export async function diarizationSupported(): Promise<boolean> {
+  if (!isTauri()) return false;
+  return invoke<boolean>('diarization_supported');
+}
+
 /** Whether the diarization GGUF is already on disk. False in browser dev. */
 export async function diarizationModelStatus(): Promise<boolean> {
   if (!isTauri()) return false;

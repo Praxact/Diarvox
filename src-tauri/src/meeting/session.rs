@@ -11,6 +11,8 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Instant;
 
+#[cfg(target_os = "linux")]
+use super::capture_linux;
 use super::capture_mic;
 #[cfg(windows)]
 use super::capture_windows;
@@ -63,7 +65,7 @@ impl MeetingSession {
         let levels = Arc::new(ChannelLevels::default());
         let started = Instant::now();
 
-        let system = match capture_windows::spawn(
+        let system = match spawn_system_capture(
             Arc::clone(&stop),
             Arc::clone(&levels),
             system_spool,
@@ -188,6 +190,36 @@ impl Drop for MeetingSession {
             delete_spools(&self.system_path, &self.mic_path);
         }
     }
+}
+
+#[cfg(windows)]
+fn spawn_system_capture(
+    stop: Arc<AtomicBool>,
+    levels: Arc<ChannelLevels>,
+    spool: Spool,
+    started: Instant,
+) -> Result<JoinHandle<Result<()>>> {
+    capture_windows::spawn(stop, levels, spool, started)
+}
+
+#[cfg(target_os = "linux")]
+fn spawn_system_capture(
+    stop: Arc<AtomicBool>,
+    levels: Arc<ChannelLevels>,
+    spool: Spool,
+    started: Instant,
+) -> Result<JoinHandle<Result<()>>> {
+    capture_linux::spawn(stop, levels, spool, started)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+fn spawn_system_capture(
+    _stop: Arc<AtomicBool>,
+    _levels: Arc<ChannelLevels>,
+    _spool: Spool,
+    _started: Instant,
+) -> Result<JoinHandle<Result<()>>> {
+    anyhow::bail!("meeting system audio capture is not available on this platform yet")
 }
 
 /// Joins a capture thread and surfaces both a panicked thread and an error

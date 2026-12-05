@@ -11,6 +11,7 @@
 use super::{find_whisper_model_path_for_file, model_requirements};
 
 /// the only figure that predicts whether a load will succeed.
+#[cfg(windows)]
 pub(crate) fn available_memory_bytes() -> u64 {
     use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     // SAFETY: `status` is a correctly sized, zeroed local, and
@@ -27,6 +28,26 @@ pub(crate) fn available_memory_bytes() -> u64 {
             Err(_) => u64::MAX,
         }
     }
+}
+
+/// Linux reads the kernel's own available-memory estimate. A missing or
+/// malformed file means no gate, matching the Windows failure behavior.
+#[cfg(target_os = "linux")]
+pub(crate) fn available_memory_bytes() -> u64 {
+    std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|contents| parse_mem_available(&contents))
+        .unwrap_or(u64::MAX)
+}
+
+/// Parses `MemAvailable` from `/proc/meminfo`, returned in bytes.
+#[cfg(any(target_os = "linux", test))]
+fn parse_mem_available(contents: &str) -> Option<u64> {
+    let line = contents
+        .lines()
+        .find(|line| line.starts_with("MemAvailable:"))?;
+    let kib = line.split_whitespace().nth(1)?.parse::<u64>().ok()?;
+    Some(kib.saturating_mul(1024))
 }
 
 /// Whether a model can run on this machine, given the user's compute choice.
@@ -252,6 +273,23 @@ mod tests {
             capability_from_peak(medium, needed + TIGHT_SLACK_BYTES),
             ModelCapability::Ok
         );
+    }
+
+    #[test]
+    fn proc_meminfo_should_return_mem_available_in_bytes() {
+        let fixture = "MemTotal:       16316344 kB\n\
+                       MemFree:         1889912 kB\n\
+                       MemAvailable:    7582836 kB\n\
+                       Buffers:          229176 kB\n";
+
+        assert_eq!(parse_mem_available(fixture), Some(7_582_836 * 1024));
+    }
+
+    #[test]
+    fn proc_meminfo_should_return_none_without_mem_available() {
+        let fixture = "MemTotal:       16316344 kB\nMemFree:  1889912 kB\n";
+
+        assert_eq!(parse_mem_available(fixture), None);
     }
 
     #[test]

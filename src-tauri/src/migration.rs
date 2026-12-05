@@ -6,20 +6,25 @@
 //! is absent. The legacy files are never deleted, so an interrupted migration
 //! can be retried safely.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(test)]
+use std::path::PathBuf;
 
 const LEGACY_DIR: &str = "LocalDictation";
+#[cfg(test)]
 const DATA_DIR: &str = "Diarvox";
 const DATA_FILES: [&str; 2] = ["settings.json", "history.json"];
 
 /// Copies legacy settings and history into the current data directory.
 /// Best-effort: startup continues with defaults when the copy fails.
 pub(crate) fn migrate_legacy_data() {
-    let Ok(appdata) = std::env::var("APPDATA") else {
+    let Ok(target) = crate::platform::data_dir() else {
         return;
     };
-    let base = PathBuf::from(appdata);
-    migrate_from(&base.join(LEGACY_DIR), &base.join(DATA_DIR));
+    let Some(base) = target.parent() else {
+        return;
+    };
+    migrate_from(&base.join(LEGACY_DIR), &target);
 }
 
 fn migrate_from(legacy: &Path, target: &Path) {

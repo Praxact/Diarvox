@@ -40,8 +40,7 @@ pub struct HistoryEntry {
 }
 
 fn path() -> Result<PathBuf> {
-    let base = std::env::var("APPDATA").context("APPDATA not set")?;
-    Ok(PathBuf::from(base).join("Diarvox").join("history.json"))
+    Ok(crate::platform::data_dir()?.join("history.json"))
 }
 
 /// Loads all entries; missing or corrupt files load as empty (never errors).

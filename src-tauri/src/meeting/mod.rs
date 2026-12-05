@@ -1,9 +1,11 @@
-//! Meeting capture core (Phase 1): dual-channel Windows audio → 16 kHz mono PCM spools.
+//! Meeting capture core: dual-channel system + mic audio → 16 kHz mono PCM spools.
 //!
-//! Phase 2 wires this module into Tauri commands. Until then the public surface
-//! is exercised only by unit tests and the manual hardware-spike harness.
-#![allow(dead_code)] // Phase 2 wires these items into commands and events.
+//! Windows captures the output endpoint via WASAPI loopback. Linux captures the
+//! default sink monitor via `parec`, falling back to a bundled PipeWire helper.
+#![allow(dead_code)] // Some items are only exercised by tests on one platform.
 
+#[cfg(target_os = "linux")]
+mod capture_linux;
 mod capture_mic;
 #[cfg(windows)]
 mod capture_windows;

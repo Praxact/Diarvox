@@ -2,7 +2,7 @@
 import Button from '../ui/Button.astro';
 import KineticText from '../ui/kinetic-text.astro';
 import LightRays from '../ui/light-rays.astro';
-import { installerUrl } from '../../site';
+import { installerUrl, linuxAppImageUrl, linuxDebUrl } from '../../site';
 ---
 <section class="hero-section" aria-labelledby="hero-title">
   <LightRays count={7} length="104%" />
@@ -33,6 +33,11 @@ import { installerUrl } from '../../site';
         </svg>
       </Button>
     </div>
+    <p class="hero-platforms">
+      <span>Also for Linux:</span>
+      <a href={linuxAppImageUrl} download>.AppImage</a>
+      <a href={linuxDebUrl} download>.deb</a>
+    </p>
     <ul class="hero-facts" aria-label="At a glance">
       <li><span class="fact-check" aria-hidden="true">✓</span> Local or cloud transcription</li>
       <li><span class="fact-check" aria-hidden="true">✓</span> No Diarvox account</li>

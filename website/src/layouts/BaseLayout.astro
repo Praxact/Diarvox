@@ -1,7 +1,7 @@
 ---
 import '../index.css';
 import ThemeToggle from '../components/ui/ThemeToggle.astro';
-import { installerUrl } from '../site';
+import { installerUrl, linuxAppImageUrl, linuxDebUrl } from '../site';
 
 interface Props {
   title: string;
@@ -10,7 +10,7 @@ interface Props {
 
 const {
   title,
-  description = 'Windows voice dictation and audio transcription with a choice of local Whisper or cloud speech-to-text providers.',
+  description = 'Voice dictation and audio transcription for Windows and Linux with a choice of local Whisper or cloud speech-to-text providers.',
 } = Astro.props;
 
 const nav = [
@@ -88,10 +88,12 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     </main>
     <footer class="site-footer">
       <div class="site-shell footer-inner">
-        <div><a class="footer-brand" href="/">Diarvox</a><span class="footer-tagline">Voice dictation and audio transcription for Windows</span></div>
+        <div><a class="footer-brand" href="/">Diarvox</a><span class="footer-tagline">Voice dictation and audio transcription for Windows and Linux</span></div>
         <nav class="footer-links" aria-label="Footer navigation">
           <a href="/changelog">Changelog</a>
-          <a href={installerUrl} download>Download</a>
+          <a href={installerUrl} download>Windows</a>
+          <a href={linuxAppImageUrl} download>Linux .AppImage</a>
+          <a href={linuxDebUrl} download>Linux .deb</a>
         </nav>
       </div>
     </footer>

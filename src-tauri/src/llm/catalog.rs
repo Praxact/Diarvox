@@ -128,9 +128,12 @@ fn read_cache(path: &Path) -> Option<ProviderCatalog> {
     parse(&text).ok()
 }
 
-/// `%APPDATA%\Diarvox\llm-providers.json`, or `None` when `APPDATA` is unset.
+/// `llm-providers.json` inside the platform data directory, or `None` when the
+/// per-user directory cannot be resolved.
 pub(crate) fn cache_path() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|base| PathBuf::from(base).join("Diarvox").join(CATALOG_FILE))
+    crate::platform::data_dir()
+        .ok()
+        .map(|dir| dir.join(CATALOG_FILE))
 }
 
 /// Writes a refreshed catalog through a temp file so a failed write cannot

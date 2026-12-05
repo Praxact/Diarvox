@@ -18,8 +18,6 @@ use std::sync::{
 use std::time::{Duration, Instant};
 use tauri::menu::MenuItem;
 use tauri::{AppHandle, Emitter, WebviewWindow};
-use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
 // Tauri event emitted to the frontend overlay/settings on daemon state changes.
 const STATUS_EVENT: &str = "dictation:status";
 // Live mic level in [0,1] emitted at ~20Hz while recording (overlay wave meter).
@@ -53,7 +51,7 @@ pub(crate) fn run_daemon(
         let model_path = whisper::find_whisper_model_path_for_file(&initial_model);
         if !cli_path.exists() {
             eprintln!(
-                "whisper-cli not found at {} — build it per BUILD_WHISPER_CLI.md or place whisper-cli.exe next to Diarvox.exe",
+                "whisper-cli not found at {} — build it per BUILD_WHISPER_CLI.md or place it next to the app executable",
                 cli_path.display()
             );
             std::process::exit(1);
@@ -91,6 +89,8 @@ pub(crate) fn run_daemon(
     let mode = HotkeyMode::parse(&state.settings.lock().hotkey_mode);
     if let Err(e) = start_hotkey(hotkey_tx, combo.clone(), mode) {
         eprintln!("failed to start hotkey hook: {e:#}");
+        set_last_error(&state, format!("hotkey unavailable: {e:#}"));
+        let _ = tray_status.set_text("Status: Hotkey error");
         return;
     }
     println!("hotkey active: {:?} (mode: {:?})", combo, mode);
@@ -114,8 +114,8 @@ pub(crate) fn run_daemon(
     let mut capture_stop: Option<Arc<AtomicBool>> = None;
     let mut capture_join: Option<std::thread::JoinHandle<Result<Vec<f32>>>> = None;
     // Window that had focus when the hotkey was pressed — restored before paste
-    // so Ctrl+V lands in the app the user was typing in, not the overlay/Settings.
-    let mut prev_foreground: Option<HWND> = None;
+    // so the shortcut lands in the app the user was typing in, not the overlay.
+    let mut prev_foreground: Option<crate::platform::ForegroundWindow> = None;
 
     loop {
         match hotkey_rx.try_recv() {
@@ -124,7 +124,7 @@ pub(crate) fn run_daemon(
                     continue; // already recording; ignore double-press edge
                 }
                 // Capture focus BEFORE showing the overlay (which could steal it).
-                prev_foreground = Some(unsafe { GetForegroundWindow() });
+                prev_foreground = crate::platform::current_foreground();
                 println!("\n[REC] recording… (release hotkey to stop)");
                 let _ = tray_status.set_text("Status: ● Recording");
                 let _ = app.emit(STATUS_EVENT, "recording");
@@ -241,10 +241,8 @@ pub(crate) fn run_daemon(
                 println!("{}", cleaned.trim());
                 // Restore focus to the app that had it before the hotkey press —
                 // otherwise Ctrl+V goes to the overlay/Settings window, not the cursor's app.
-                if let Some(hwnd) = prev_foreground.take() {
-                    unsafe {
-                        SetForegroundWindow(hwnd);
-                    }
+                if let Some(window) = prev_foreground.take() {
+                    crate::platform::restore_foreground(window);
                     std::thread::sleep(Duration::from_millis(80));
                 }
                 match inject_text(&cleaned) {
@@ -278,6 +276,11 @@ pub(crate) fn run_daemon(
                 let _ = app.emit(STATUS_EVENT, "idle");
                 let _ = overlay.hide();
                 let _ = tray_status.set_text("Status: Idle");
+            }
+            Ok(HotkeyEvent::Error(error)) => {
+                eprintln!("hotkey listener error: {error:?}");
+                set_last_error(&state, error.message().to_string());
+                let _ = tray_status.set_text("Status: Hotkey error");
             }
             Err(_) => {
                 std::thread::sleep(Duration::from_millis(20));

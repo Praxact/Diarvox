@@ -325,8 +325,7 @@ impl Default for DictationSettings {
 
 impl DictationSettings {
     fn path() -> Result<PathBuf> {
-        let base = std::env::var("APPDATA").context("APPDATA not set")?;
-        let dir = PathBuf::from(base).join("Diarvox");
+        let dir = crate::platform::data_dir()?;
         std::fs::create_dir_all(&dir).context("failed to create Diarvox dir")?;
         Ok(dir.join("settings.json"))
     }

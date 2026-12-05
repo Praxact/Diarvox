@@ -182,11 +182,19 @@ pub(crate) async fn test_local_model(
     .map_err(|e| format!("model test task failed: {e}"))?
 }
 
+/// Whether this build can diarize at all. Linux has no native sidecar, so the
+/// Models page shows the feature as unavailable instead of offering a download
+/// that cannot succeed.
+#[tauri::command]
+pub(crate) fn diarization_supported() -> bool {
+    nemotron::diarization_supported()
+}
+
 /// Whether the diarization GGUF is already on disk (drives the Models-page
 /// toggle + download button state).
 #[tauri::command]
 pub(crate) fn diarization_model_status() -> bool {
-    nemotron::find_nemo_model_path().exists()
+    nemotron::diarization_supported() && nemotron::find_nemo_model_path().exists()
 }
 
 /// Downloads the diarization GGUF weights from Hugging Face with progress
@@ -199,6 +207,10 @@ pub(crate) async fn download_diarization_model(window: tauri::Window) -> Result<
     use futures_util::StreamExt;
     use sha2::{Digest, Sha256};
     use std::io::Write;
+
+    if !nemotron::diarization_supported() {
+        return Err("Speaker labeling is unavailable on Linux in this release.".into());
+    }
 
     // Pinned 2026-09-24: `Nemotron-3-Diarization.q8_0.gguf` (107,012,128 bytes).
     const URL: &str = "https://huggingface.co/nvidia/Nemotron-3-Diarization/resolve/main/Nemotron-3-Diarization.q8_0.gguf";

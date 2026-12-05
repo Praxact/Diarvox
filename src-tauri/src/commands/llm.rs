@@ -169,8 +169,9 @@ pub(crate) fn list_llm_models(provider: String) -> Result<Vec<llm::LlmModelOptio
 pub(crate) async fn refresh_llm_provider_catalog(app: AppHandle) -> Result<CatalogRefresh, String> {
     let snapshot = fetch_snapshot().await?;
     let refreshed = catalog::refresh_from_snapshot(&snapshot)?;
-    let path = catalog::cache_path()
-        .ok_or_else(|| "APPDATA is not set; cannot store the refreshed catalog.".to_string())?;
+    let path = catalog::cache_path().ok_or_else(|| {
+        "The app data directory is unavailable; cannot store the refreshed catalog.".to_string()
+    })?;
     catalog::write_cache(&path, &refreshed)?;
     let _ = app.emit("llm:providers-refreshed", ());
     Ok(CatalogRefresh {

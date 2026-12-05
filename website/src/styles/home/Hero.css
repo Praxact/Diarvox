@@ -77,6 +77,30 @@
   margin-top: 1.7rem;
 }
 
+.hero-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.35rem 0.7rem;
+  margin: 0.85rem 0 0;
+  color: var(--text-faint);
+  font-size: 0.7rem;
+}
+
+.hero-platforms a {
+  color: var(--text-soft);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.18em;
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+
+.hero-platforms a:hover {
+  color: var(--paper);
+  text-decoration-color: currentColor;
+}
+
 .ui-button {
   display: inline-flex;
   min-height: 2.9rem;

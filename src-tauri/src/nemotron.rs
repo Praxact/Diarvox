@@ -19,6 +19,13 @@ use crate::whisper;
 /// GGUF weights filename for the vendored diarization model.
 pub(crate) const NEMO_MODEL_FILE: &str = "Nemotron-3-Diarization.q8_0.gguf";
 
+/// Whether this build has a platform-native diarization sidecar. Linux has no
+/// prebuilt `nemo-speech` yet, so the UI reports labels as unavailable instead
+/// of trying to spawn a Windows binary.
+pub(crate) fn diarization_supported() -> bool {
+    !cfg!(target_os = "linux")
+}
+
 /// One `nemo-speech diarize --format json` segment: speaker activity window.
 /// Field names match the CLI JSON (`start`, `end`, `speaker`); speaker ids
 /// are arrival-ordered (first voice in the audio is 1).
@@ -55,32 +62,33 @@ fn nemo_unique_temp_path(ext: &str) -> PathBuf {
     ))
 }
 
-/// Resolves `nemo-speech.exe` at runtime. Order: installed resource dir
-/// (set once from setup via [`whisper::set_resource_dir`]), alongside the
-/// app exe (placed there by the nemo staging script); dev fallback walks up
-/// from the exe to find the repo's vendored `vendor/nemo/` copy.
+/// Resolves the native nemo-speech name at runtime. Order: installed resource
+/// dir (set once from setup via [`whisper::set_resource_dir`]), alongside the
+/// app executable (placed there by the nemo staging script); dev fallback walks
+/// up from the exe to find the repo's vendored `vendor/nemo/` copy.
 /// Returns a path even if it doesn't exist — caller decides how to report.
 pub(crate) fn find_nemo_cli_path() -> PathBuf {
-    if let Some(p) = whisper::resource_candidate("vendor/nemo/nemo-speech.exe") {
+    let name = crate::platform::executable_name("nemo-speech");
+    if let Some(p) = whisper::resource_candidate(&format!("vendor/nemo/{name}")) {
         return p;
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let p = dir.join("nemo-speech.exe");
+            let p = dir.join(&name);
             if p.exists() {
                 return p;
             }
             // When exe is in `target/release` (or `target/release/deps` for tests),
             // walk up to the repo root and check the vendored copy.
             for ancestor in dir.ancestors() {
-                let candidate = ancestor.join("vendor/nemo/nemo-speech.exe");
+                let candidate = ancestor.join("vendor/nemo").join(&name);
                 if candidate.exists() {
                     return candidate;
                 }
             }
         }
     }
-    PathBuf::from("nemo-speech.exe")
+    PathBuf::from(name)
 }
 
 /// Resolves the diarization GGUF inside the one [`whisper::models_dir`], so
@@ -105,6 +113,9 @@ fn nemo_timeout(audio_secs: f32) -> Duration {
 /// Runs in the caller's blocking context; never call on an async executor
 /// thread — the workspace wraps job work in `spawn_blocking` already.
 pub(crate) fn diarize_file(path: &Path, audio_secs: f32) -> Result<Vec<SpeakerSegment>> {
+    if !diarization_supported() {
+        anyhow::bail!("Speaker labeling is unavailable on Linux in this release");
+    }
     let cli = find_nemo_cli_path();
     if !cli.exists() {
         anyhow::bail!(
@@ -345,6 +356,14 @@ mod tests {
         assert_eq!(overlap(0.0, 1.0, 2.0, 3.0), 0.0);
         assert_eq!(overlap(1.0, 1.0, 0.0, 2.0), 0.0);
     }
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn diarize_file_should_report_unavailable_on_linux() {
+        let error = diarize_file(Path::new("unused.wav"), 1.0).expect_err("Linux has no sidecar");
+
+        assert!(error.to_string().contains("unavailable on Linux"));
+    }
+
     #[test]
     fn temp_paths_should_never_repeat_within_a_process() {
         // Regression: the CLI refuses to overwrite `-o` targets, so a
