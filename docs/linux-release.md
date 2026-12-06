@@ -51,7 +51,7 @@ deliberately if the model is ever changed.
 
 ```bash
 npm ci
-npm run tauri build -- --bundles appimage,deb
+npx tauri build --bundles appimage,deb
 ```
 
 Expected output:

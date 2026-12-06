@@ -62,7 +62,7 @@ Build the evdev helper before running the app:
 ```bash
 npm install
 npm run build:linux-key-listener
-npm run tauri dev
+npx tauri dev
 ```
 
 Local transcription uses the pinned Linux whisper.cpp binaries under

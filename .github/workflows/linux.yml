@@ -115,7 +115,7 @@ jobs:
       - name: Build Linux bundles
         run: |
           chmod +x vendor/whisper-linux/whisper-cli vendor/whisper-linux/whisper-cli-vulkan
-          npm run tauri build -- --bundles appimage,deb
+          npx --no-install tauri build --bundles appimage,deb
 
       - name: Stage website downloads and checksums
         run: node scripts/stage-linux-installer.mjs

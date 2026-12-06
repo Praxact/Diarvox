@@ -1,6 +1,6 @@
 // Stages the freshly-built Linux bundles into the website's downloads folder,
 // writes SHA256SUMS, and verifies the copies byte-for-byte. Run after
-// `npm run tauri build -- --bundles appimage,deb`.
+// `npx tauri build --bundles appimage,deb`.
 //
 // Usage:  node scripts/stage-linux-installer.mjs
 
@@ -87,7 +87,7 @@ function findArtifact(bundleDir, expectedFile) {
   const directory = resolve(bundleRoot, bundleDir);
   if (!existsSync(directory)) {
     throw new Error(
-      `${bundleDir} bundle directory is missing. Run: npm run tauri build -- --bundles appimage,deb`,
+      `${bundleDir} bundle directory is missing. Run: npx tauri build --bundles appimage,deb`,
     );
   }
 
