@@ -84,7 +84,7 @@ function System({
         <div className="flex items-center justify-between gap-3 rounded-lg border p-4">
           <SectionLabel
             label="Launch at login"
-            description="Starts with Windows, minimized to the tray. No admin needed."
+            description="Starts minimized to the tray at login. No admin needed."
           />
           <Switch checked={launchAtLogin} onCheckedChange={(v) => onLaunchChange?.(Boolean(v))} />
         </div>

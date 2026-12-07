@@ -100,34 +100,38 @@ function LLM({
           onEnabledChange={onEnabledChange}
         />
 
-        <ProviderSection
-          provider={provider}
-          onProviderChange={(next) => {
-            if (next !== provider) onModelChange?.('')
-            onProviderChange?.(next)
-          }}
-        />
-        {endpoint && (
-          <EndpointSection
-            provider={provider}
-            baseUrl={baseUrl}
-            onBaseUrlChange={onBaseUrlChange}
-          />
+        {enabled && (
+          <>
+            <ProviderSection
+              provider={provider}
+              onProviderChange={(next) => {
+                if (next !== provider) onModelChange?.('')
+                onProviderChange?.(next)
+              }}
+            />
+            {endpoint && (
+              <EndpointSection
+                provider={provider}
+                baseUrl={baseUrl}
+                onBaseUrlChange={onBaseUrlChange}
+              />
+            )}
+            <ModelSection
+              provider={provider}
+              model={model}
+              models={modelOptions}
+              onModelChange={onModelChange}
+            />
+            {!local && <ProviderKeySection section={keySection} />}
+            <GenerationSection
+              maxTokens={maxTokens}
+              onMaxTokensChange={onMaxTokensChange}
+              temperature={temperature}
+              onTemperatureChange={onTemperatureChange}
+            />
+            <PromptSection prompt={prompt} onPromptChange={onPromptChange} />
+          </>
         )}
-        <ModelSection
-          provider={provider}
-          model={model}
-          models={modelOptions}
-          onModelChange={onModelChange}
-        />
-        {!local && <ProviderKeySection section={keySection} />}
-        <GenerationSection
-          maxTokens={maxTokens}
-          onMaxTokensChange={onMaxTokensChange}
-          temperature={temperature}
-          onTemperatureChange={onTemperatureChange}
-        />
-        <PromptSection prompt={prompt} onPromptChange={onPromptChange} />
       </CardContent>
     </Card>
   )
