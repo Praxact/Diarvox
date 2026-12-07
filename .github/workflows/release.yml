@@ -1,0 +1,465 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release, for example v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CFLAGS: "-march=x86-64 -mtune=generic"
+  APPIMAGE_EXTRACT_AND_RUN: "1"
+  MODEL_URL: https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
+  MODEL_SHA256: 60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe
+  MODEL_SIZE: "147951465"
+
+jobs:
+  validate:
+    name: Validate release tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Validate tag and version
+        id: release
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          tag="${INPUT_TAG:-$REF_NAME}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '$tag' must match vMAJOR.MINOR.PATCH."
+            exit 1
+          fi
+
+          version="${tag#v}"
+          app_version="$(jq -r '.version // empty' shared/app-version.json)"
+          if [[ -z "$app_version" ]]; then
+            echo "::error::shared/app-version.json does not contain a version."
+            exit 1
+          fi
+          if [[ "$app_version" != "$version" ]]; then
+            echo "::error::Tag '$tag' does not match shared/app-version.json version '$app_version'."
+            exit 1
+          fi
+
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Check version files are already synced
+        run: |
+          npm run sync-version
+          git diff --exit-code
+
+  build-linux:
+    name: Build Linux release
+    needs: validate
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.tag }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            file \
+            libasound2-dev \
+            libayatana-appindicator3-dev \
+            libfuse2 \
+            libglib2.0-dev \
+            libpipewire-0.3-dev \
+            librsvg2-dev \
+            libsecret-1-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev \
+            libxdo-dev \
+            ninja-build \
+            patchelf \
+            pkg-config \
+            rpm
+          pkg-config --modversion webkit2gtk-4.1
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Sync app version
+        run: npm run sync-version
+
+      - name: Frontend checks
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run build
+
+      - name: Build Linux helpers
+        run: |
+          node scripts/build-linux-key-listener.mjs
+          node scripts/build-linux-system-audio.mjs
+
+      - name: Fetch the bundled base model
+        run: |
+          mkdir -p models
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --output models/ggml-base.bin \
+            "$MODEL_URL"
+          echo "$MODEL_SHA256  models/ggml-base.bin" | sha256sum --check --strict -
+          test "$(stat -c%s models/ggml-base.bin)" -eq "$MODEL_SIZE"
+
+      - name: Verify helpers before packaging
+        run: |
+          for helper in vendor/linux/linux-key-listener vendor/linux/linux-system-audio-helper; do
+            test -x "$helper"
+            if ldd "$helper" | grep -q "not found"; then
+              ldd "$helper"
+              exit 1
+            fi
+          done
+
+          key_output=$(vendor/linux/linux-key-listener 2>&1 || true)
+          grep -q "Usage:" <<< "$key_output"
+
+          audio_output=$(vendor/linux/linux-system-audio-helper probe 2>&1)
+          grep -q '"ok"' <<< "$audio_output"
+
+      - name: Rust checks
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Build Linux bundles
+        run: |
+          chmod +x vendor/whisper-linux/whisper-cli vendor/whisper-linux/whisper-cli-vulkan
+          npx --no-install tauri build --bundles appimage,deb
+
+      - name: Verify packaged helpers and icons
+        run: |
+          appimage=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' | head -n 1)
+          test -n "$appimage"
+          chmod +x "$appimage"
+          rm -rf squashfs-root
+          "$appimage" --appimage-extract > /dev/null
+
+          for name in linux-key-listener linux-system-audio-helper; do
+            helper=$(find squashfs-root -type f -name "$name" | head -n 1)
+            test -n "$helper"
+            test -x "$helper"
+            if ldd "$helper" | grep -q "not found"; then
+              ldd "$helper"
+              exit 1
+            fi
+          done
+
+          key_helper=$(find squashfs-root -type f -name linux-key-listener | head -n 1)
+          key_output=$("$key_helper" 2>&1 || true)
+          grep -q "Usage:" <<< "$key_output"
+
+          test -f squashfs-root/.DirIcon
+          test -L squashfs-root/.DirIcon
+          test "$(readlink squashfs-root/.DirIcon)" = "Diarvox.png"
+          test -f squashfs-root/Diarvox.png
+          test -f squashfs-root/Diarvox.desktop
+          grep -q "^Icon=Diarvox$" squashfs-root/Diarvox.desktop
+          grep -q "^StartupWMClass=Diarvox$" squashfs-root/Diarvox.desktop
+
+          deb=$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' | head -n 1)
+          test -n "$deb"
+          extracted=$(mktemp -d)
+          dpkg-deb --extract "$deb" "$extracted"
+          for name in linux-key-listener linux-system-audio-helper; do
+            helper=$(find "$extracted" -type f -name "$name" | head -n 1)
+            test -n "$helper"
+            test -x "$helper"
+          done
+
+          test -f "$extracted/usr/share/applications/Diarvox.desktop"
+          grep -q "^Icon=Diarvox$" "$extracted/usr/share/applications/Diarvox.desktop"
+          grep -q "^StartupWMClass=Diarvox$" "$extracted/usr/share/applications/Diarvox.desktop"
+          test -f "$extracted/usr/share/icons/hicolor/256x256/apps/Diarvox.png"
+          test -f "$extracted/usr/share/icons/hicolor/512x512/apps/Diarvox.png"
+          rm -rf squashfs-root "$extracted"
+
+      - name: Collect Linux release artifacts
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-linux
+
+          appimage="src-tauri/target/release/bundle/appimage/Diarvox_${VERSION}_amd64.AppImage"
+          deb="src-tauri/target/release/bundle/deb/Diarvox_${VERSION}_amd64.deb"
+
+          test -f "$appimage"
+          test -f "$deb"
+          test -s "$appimage"
+          test -s "$deb"
+
+          cp "$appimage" "$deb" release-linux/
+          test "$(find release-linux -maxdepth 1 -type f | wc -l)" -eq 2
+          ls -lh release-linux
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: release-linux/
+          if-no-files-found: error
+          retention-days: 1
+
+  build-windows:
+    name: Build Windows release
+    needs: validate
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.tag }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Sync app version
+        run: npm run sync-version
+
+      - name: Fetch the bundled base model
+        run: |
+          New-Item -ItemType Directory -Force -Path models | Out-Null
+          curl.exe --fail --location --retry 3 --retry-delay 2 `
+            --output models/ggml-base.bin $env:MODEL_URL
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not download the base model."
+          }
+
+          $model = Get-Item -LiteralPath models/ggml-base.bin
+          if ($model.Length -ne [long]$env:MODEL_SIZE) {
+            throw "Base model size $($model.Length) does not match $env:MODEL_SIZE."
+          }
+
+          $hash = (Get-FileHash -LiteralPath $model.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne $env:MODEL_SHA256) {
+            throw "Base model SHA-256 $hash does not match $env:MODEL_SHA256."
+          }
+
+      - name: Verify bundled Windows resources
+        run: |
+          $required = @(
+            "vendor/whisper/whisper-cli.exe",
+            "vendor/whisper/whisper.dll",
+            "vendor/whisper/ggml.dll",
+            "vendor/whisper/ggml-base.dll",
+            "vendor/whisper/ggml-cpu.dll",
+            "vendor/whisper/ggml-vulkan.dll",
+            "vendor/nemo/nemo-speech.exe",
+            "vendor/nemo/ggml.dll",
+            "vendor/nemo/ggml-base.dll",
+            "vendor/nemo/ggml-cpu.dll",
+            "vendor/nemo/llama.dll",
+            "vendor/nemo/nemo_speech_asr.dll",
+            "vendor/nemo/nemo_speech_asr_c.dll",
+            "vendor/nemo/nemo_speech_nmt.dll",
+            "vendor/nemo/nemo_speech_nmt_c.dll",
+            "vendor/nemo/nemo_speech_tts.dll",
+            "vendor/nemo/LICENSE.apache-2.0",
+            "vendor/nemo/NOTICE",
+            "vendor/nemo/THIRD_PARTY_NOTICES.md",
+            "vendor/nemo/LICENSE.openmdw-1.1"
+          )
+
+          $missing = $required | Where-Object {
+            -not (Test-Path -LiteralPath $_ -PathType Leaf)
+          }
+          if ($missing) {
+            throw "Missing bundled Windows resources:`n$($missing -join "`n")"
+          }
+
+      - name: Verify installer icon
+        run: |
+          $conf = Get-Content -LiteralPath src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $installerIcon = $conf.bundle.windows.nsis.installerIcon
+          if ($installerIcon -ne "icons/icon.ico") {
+            throw "bundle.windows.nsis.installerIcon must be icons/icon.ico, found '$installerIcon'."
+          }
+          if (-not (Test-Path -LiteralPath src-tauri/icons/icon.ico -PathType Leaf)) {
+            throw "src-tauri/icons/icon.ico does not exist."
+          }
+
+      - name: Build Windows installer
+        run: |
+          npx --no-install tauri build --bundles nsis
+          if ($LASTEXITCODE -ne 0) {
+            throw "Tauri Windows build failed."
+          }
+
+      - name: Collect Windows release artifact
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          $expected = "Diarvox_${env:VERSION}_x64-setup.exe"
+          $built = "src-tauri/target/release/bundle/nsis/$expected"
+
+          if (-not (Test-Path -LiteralPath $built -PathType Leaf)) {
+            Get-ChildItem -LiteralPath src-tauri/target/release/bundle/nsis -ErrorAction SilentlyContinue
+            throw "Expected installer '$expected' was not produced."
+          }
+          if ((Get-Item -LiteralPath $built).Length -le 0) {
+            throw "Installer '$expected' is empty."
+          }
+
+          New-Item -ItemType Directory -Force -Path release-windows | Out-Null
+          Copy-Item -LiteralPath $built -Destination "release-windows/$expected"
+          Get-ChildItem -LiteralPath release-windows | Format-Table Name, Length
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: release-windows/
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Publish GitHub Release
+    needs: [validate, build-linux, build-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Verify assets and generate SHA256SUMS
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+
+          expected=(
+            "Diarvox_${VERSION}_x64-setup.exe"
+            "Diarvox_${VERSION}_amd64.AppImage"
+            "Diarvox_${VERSION}_amd64.deb"
+          )
+
+          for file in "${expected[@]}"; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::Missing release asset: $file"
+              exit 1
+            fi
+            if [[ ! -s "$file" ]]; then
+              echo "::error::Release asset is empty: $file"
+              exit 1
+            fi
+          done
+
+          actual_count="$(find . -maxdepth 1 -type f | wc -l | tr -d ' ')"
+          if [[ "$actual_count" -ne "${#expected[@]}" ]]; then
+            echo "::error::Expected ${#expected[@]} release assets, found $actual_count."
+            find . -maxdepth 1 -type f -printf '%f\n' | sort
+            exit 1
+          fi
+
+          sha256sum "${expected[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          ls -lh
+
+      - name: Publish draft release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.validate.outputs.tag }}
+          name: Diarvox ${{ needs.validate.outputs.version }}
+          # First release: keep this draft, verify the four assets, then publish
+          # with `gh release edit v0.1.0 --draft=false` and remove this line.
+          draft: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          working_directory: release-assets
+          files: |
+            Diarvox_${{ needs.validate.outputs.version }}_x64-setup.exe
+            Diarvox_${{ needs.validate.outputs.version }}_amd64.AppImage
+            Diarvox_${{ needs.validate.outputs.version }}_amd64.deb
+            SHA256SUMS
