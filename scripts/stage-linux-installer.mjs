@@ -23,7 +23,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const version = readVersion();
 const expected = [
   { file: `Diarvox_${version}_amd64.AppImage`, dir: "appimage", mode: 0o755 },
-  { file: `diarvox_${version}_amd64.deb`, dir: "deb", mode: 0o644 },
+  { file: `Diarvox_${version}_amd64.deb`, dir: "deb", mode: 0o644 },
 ];
 
 const bundleRoot = resolve(root, "src-tauri/target/release/bundle");

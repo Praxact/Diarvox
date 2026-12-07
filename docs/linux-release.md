@@ -57,7 +57,7 @@ npx tauri build --bundles appimage,deb
 Expected output:
 
 - `src-tauri/target/release/bundle/appimage/Diarvox_<version>_amd64.AppImage`
-- `src-tauri/target/release/bundle/deb/diarvox_<version>_amd64.deb`
+- `src-tauri/target/release/bundle/deb/Diarvox_<version>_amd64.deb`
 
 The Linux resources are declared in `src-tauri/tauri.linux.conf.json`. If the
 helper or model paths are wrong, the build fails rather than silently shipping
@@ -112,7 +112,7 @@ To publish, download that artifact and copy its three files to
 
 ```text
 Diarvox_<version>_amd64.AppImage
-diarvox_<version>_amd64.deb
+Diarvox_<version>_amd64.deb
 SHA256SUMS
 ```
 

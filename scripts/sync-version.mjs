@@ -14,7 +14,7 @@ const quiet = process.argv.includes("--quiet") || process.argv.includes("-q");
 const version = readVersion();
 const windowsInstaller = `Diarvox_${version}_x64-setup.exe`;
 const linuxAppImage = `Diarvox_${version}_amd64.AppImage`;
-const linuxDeb = `diarvox_${version}_amd64.deb`;
+const linuxDeb = `Diarvox_${version}_amd64.deb`;
 
 if (!quiet) {
   console.log(`==> Syncing app version ${version} from shared/app-version.json`);
@@ -42,7 +42,7 @@ syncFile(
 );
 syncFile(
   "website/src/site.ts",
-  /(const LINUX_DEB\s*=\s*')diarvox_[^']+_amd64\.deb(';)/,
+  /(const LINUX_DEB\s*=\s*')Diarvox_[^']+_amd64\.deb(';)/,
   `$1${linuxDeb}$2`,
 );
 
