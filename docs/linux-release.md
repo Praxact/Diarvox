@@ -142,6 +142,19 @@ gpg --verify SHA256SUMS.asc SHA256SUMS
 4. Redeploy the website and confirm both Linux links download the restored
    files.
 
+## Linux icons
+
+`bundle.icon` ships 16–512 px PNGs in addition to the Windows and macOS icon
+files. Tauri installs them into the hicolor theme for the `.deb` and includes
+them in the AppImage; the generated desktop entry uses `Icon=Diarvox`.
+
+- An installed `.deb` should show the logo in the app menu and dock. If an old
+  generic icon is cached, log out and back in to refresh the desktop cache.
+- A raw `.AppImage` file in GNOME Files commonly shows a generic executable
+  icon even when the AppImage contains `.DirIcon` and a desktop entry. That is
+  a file-manager integration limitation, not a bundle failure. AppImageLauncher
+  or GearLever can add an integrated launcher with the icon.
+
 ## Release constraints
 
 - Speaker labeling (diarization) is unavailable on Linux in this release. The

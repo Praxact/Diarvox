@@ -63,6 +63,10 @@ arboard = "3"
 sha2 = "0.10"
 rig-core = { version = "=0.46.0", default-features = false, features = ["reqwest", "native-tls"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# GTK widget sizing workaround for the non-resizable overlay (tao#561).
+gtk = "0.18"
+
 [target.'cfg(windows)'.dependencies]
 # Windows low-level keyboard hook (Step 3) + single-instance mutex (Step 7) + HKCU Run (Step 7)
 windows = { version = "0.54", features = [

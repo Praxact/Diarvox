@@ -301,6 +301,34 @@ pub fn run() {
                 .get_webview_window("overlay")
                 .expect("overlay window missing from tauri.conf.json");
 
+            #[cfg(target_os = "linux")]
+            {
+                use gtk::prelude::WidgetExt;
+
+                let (width, height) = app
+                    .config()
+                    .app
+                    .windows
+                    .iter()
+                    .find(|window| window.label == "overlay")
+                    .map(|window| {
+                        (
+                            window.width.round() as i32,
+                            window.height.round() as i32,
+                        )
+                    })
+                    .expect("overlay window missing from tauri.conf.json");
+
+                // WORKAROUND(tauri-apps/tao#561): GTK forces non-resizable
+                // windows to ~200px, turning the 140x40 overlay into a square.
+                // Pin the webview size request to the configured overlay size.
+                if let Err(error) = overlay.with_webview(move |webview| {
+                    webview.inner().set_size_request(width, height);
+                }) {
+                    eprintln!("failed to pin Linux overlay size: {error:#}");
+                }
+            }
+
             if let Some(position) = state_for_setup.settings.lock().overlay_position {
                 if let Err(error) = overlay.set_position(PhysicalPosition::new(position.x, position.y)) {
                     eprintln!("failed to restore overlay position: {error:#}");

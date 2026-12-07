@@ -1106,6 +1106,7 @@ dependencies = [
  "deep_filter",
  "enigo",
  "futures-util",
+ "gtk",
  "hound",
  "keyring",
  "ndarray",

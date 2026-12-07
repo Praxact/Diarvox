@@ -142,6 +142,14 @@ jobs:
           key_output=$("$key_helper" 2>&1 || true)
           grep -q "Usage:" <<< "$key_output"
 
+          test -f squashfs-root/.DirIcon
+          test -L squashfs-root/.DirIcon
+          test "$(readlink squashfs-root/.DirIcon)" = "Diarvox.png"
+          test -f squashfs-root/Diarvox.png
+          test -f squashfs-root/Diarvox.desktop
+          grep -q "^Icon=Diarvox$" squashfs-root/Diarvox.desktop
+          grep -q "^StartupWMClass=Diarvox$" squashfs-root/Diarvox.desktop
+
           deb=$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' | head -n 1)
           test -n "$deb"
           extracted=$(mktemp -d)
@@ -151,6 +159,12 @@ jobs:
             test -n "$helper"
             test -x "$helper"
           done
+
+          test -f "$extracted/usr/share/applications/Diarvox.desktop"
+          grep -q "^Icon=Diarvox$" "$extracted/usr/share/applications/Diarvox.desktop"
+          grep -q "^StartupWMClass=Diarvox$" "$extracted/usr/share/applications/Diarvox.desktop"
+          test -f "$extracted/usr/share/icons/hicolor/256x256/apps/Diarvox.png"
+          test -f "$extracted/usr/share/icons/hicolor/512x512/apps/Diarvox.png"
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
