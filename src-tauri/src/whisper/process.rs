@@ -897,17 +897,26 @@ mod tests {
 
     #[test]
     fn wait_timeout_should_detect_and_kill_hung_child() {
-        let mut child = std::process::Command::new("ping")
-            .arg("-n")
-            .arg("31")
-            .arg("127.0.0.1")
+        // `ping -n` counts echo requests on Windows, but `-n` means "numeric
+        // output" on Unix, where `31` would be treated as the destination and
+        // exit immediately. Use the platform's natural long-running command.
+        let mut command = if cfg!(windows) {
+            let mut command = std::process::Command::new("ping");
+            command.args(["-n", "31", "127.0.0.1"]);
+            command
+        } else {
+            let mut command = std::process::Command::new("sleep");
+            command.arg("30");
+            command
+        };
+        let mut child = command
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
             .spawn()
-            .expect("spawn ping sleep");
+            .expect("spawn long-running child");
         let started = std::time::Instant::now();
         let waited = child.wait_timeout(Duration::from_secs(2)).unwrap();
-        assert!(waited.is_none(), "ping child should not exit in 2s");
+        assert!(waited.is_none(), "long-running child should not exit in 2s");
         child.kill().unwrap();
         child.wait().unwrap();
         assert!(
