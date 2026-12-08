@@ -179,35 +179,42 @@ pub(crate) fn is_allowed_model(file: &str) -> bool {
     ALLOWED_MODELS.contains(&file)
 }
 
-/// The single directory model weights live in.
+/// The writable directory model weights live in.
 ///
 /// Anchored to the executable, never to the process CWD: `tauri dev` runs the
 /// app with `src-tauri/` as its working directory, so a CWD-relative
 /// destination quietly created a second `models/` folder inside the crate.
 ///
 /// Order: the checkout root found by walking up to `src-tauri/tauri.conf.json`,
-/// `models/` beside the exe (portable folder), the installed resource dir, then
-/// the exe-adjacent path again so the first download has somewhere to be
-/// created.
+/// `models/` beside the exe (portable folder), the per-user data dir, then the
+/// exe-adjacent path as a last resort.
 ///
-/// The checkout root has to precede the resource dir: in dev Tauri mirrors the
-/// bundled resources into `target/<profile>/_up_/models`, and that stale copy
-/// would otherwise shadow the repo's own weights.
+/// The checkout root has to precede the data dir so development uses the
+/// repo's own weights. Installed resources are deliberately excluded here:
+/// they are read-only in AppImage and root-owned under `/usr/lib/Diarvox` in
+/// the `.deb`, so downloads must never target them. Bundled weights remain
+/// readable through [`find_whisper_model_path_for_file`].
 pub(crate) fn models_dir() -> PathBuf {
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf));
+    models_dir_from(exe_dir.as_deref(), crate::platform::data_dir().ok())
+}
 
-    if let Some(root) = exe_dir.as_deref().and_then(checkout_root) {
+/// Picks the writable model directory without touching the filesystem beyond
+/// probing for a portable `models/` folder. Split from [`models_dir`] so the
+/// installed layout can be tested without moving the test binary.
+fn models_dir_from(exe_dir: Option<&Path>, data_dir: Option<PathBuf>) -> PathBuf {
+    if let Some(root) = exe_dir.and_then(checkout_root) {
         return root.join("models");
     }
-    if let Some(adjacent) = exe_dir.as_ref().map(|dir| dir.join("models")) {
+    if let Some(adjacent) = exe_dir.map(|dir| dir.join("models")) {
         if adjacent.is_dir() {
             return adjacent;
         }
     }
-    if let Some(resources) = resource_candidate("models") {
-        return resources;
+    if let Some(data) = data_dir {
+        return data.join("models");
     }
     exe_dir.map_or_else(|| PathBuf::from("models"), |dir| dir.join("models"))
 }
@@ -221,9 +228,27 @@ fn checkout_root(exe_dir: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// Resolves `file` inside the one [`models_dir`] — never beside the CWD.
+/// Resolves `file` for reading: the downloaded copy first, then the bundled
+/// resource. Returns the writable target when neither exists, so callers can
+/// report where a download would land.
 pub(crate) fn find_whisper_model_path_for_file(file: &str) -> PathBuf {
-    models_dir().join(file)
+    let bundled = resource_candidate("models");
+    resolve_model_path(&models_dir(), bundled.as_deref(), file)
+}
+
+/// Picks the readable copy of `file`: downloaded first, then bundled. When
+/// neither exists, returns the writable target for a future download.
+fn resolve_model_path(writable_dir: &Path, bundled_dir: Option<&Path>, file: &str) -> PathBuf {
+    let downloaded = writable_dir.join(file);
+    if downloaded.exists() {
+        return downloaded;
+    }
+    if let Some(bundled) = bundled_dir.map(|dir| dir.join(file)) {
+        if bundled.exists() {
+            return bundled;
+        }
+    }
+    downloaded
 }
 
 /// Resolves the compile-time default model inside [`models_dir`].
@@ -354,6 +379,56 @@ mod tests {
         assert!(model_info_for("not-a-model.bin").is_none());
     }
 
+    fn temp_model_dir(test: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("diarvox-model-path-{}-{test}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    #[test]
+    fn resolve_model_path_should_prefer_the_downloaded_copy() {
+        let root = temp_model_dir("prefer-downloaded");
+        let writable = root.join("writable");
+        let bundled = root.join("bundled");
+        std::fs::create_dir_all(&writable).expect("create writable dir");
+        std::fs::create_dir_all(&bundled).expect("create bundled dir");
+        std::fs::write(writable.join("ggml-tiny.bin"), b"downloaded").expect("write downloaded");
+        std::fs::write(bundled.join("ggml-tiny.bin"), b"bundled").expect("write bundled");
+
+        let path = resolve_model_path(&writable, Some(&bundled), "ggml-tiny.bin");
+
+        assert_eq!(path, writable.join("ggml-tiny.bin"));
+        std::fs::remove_dir_all(&root).expect("remove temp dir");
+    }
+
+    #[test]
+    fn resolve_model_path_should_fall_back_to_the_bundled_copy() {
+        let root = temp_model_dir("fall-back-bundled");
+        let writable = root.join("writable");
+        let bundled = root.join("bundled");
+        std::fs::create_dir_all(&bundled).expect("create bundled dir");
+        std::fs::write(bundled.join("ggml-base.bin"), b"bundled").expect("write bundled");
+
+        let path = resolve_model_path(&writable, Some(&bundled), "ggml-base.bin");
+
+        assert_eq!(path, bundled.join("ggml-base.bin"));
+        std::fs::remove_dir_all(&root).expect("remove temp dir");
+    }
+
+    #[test]
+    fn resolve_model_path_should_return_the_writable_target_when_absent() {
+        let root = temp_model_dir("absent");
+        let writable = root.join("writable");
+        let bundled = root.join("bundled");
+
+        let path = resolve_model_path(&writable, Some(&bundled), "ggml-tiny.bin");
+
+        assert_eq!(path, writable.join("ggml-tiny.bin"));
+        std::fs::remove_dir_all(&root).expect("remove temp dir");
+    }
+
     #[test]
     fn models_dir_should_resolve_beside_the_crate_not_inside_it() {
         // Regression: `tauri dev` runs with CWD `src-tauri/`, so a relative
@@ -368,6 +443,19 @@ mod tests {
             "weights must live beside src-tauri/, got {}",
             dir.display()
         );
+    }
+
+    #[test]
+    fn models_dir_should_use_per_user_data_when_outside_a_checkout() {
+        let root = temp_model_dir("installed-layout");
+        let exe_dir = root.join("usr").join("bin");
+        std::fs::create_dir_all(&exe_dir).expect("create fake bin dir");
+        let data_dir = root.join("data");
+
+        let dir = models_dir_from(Some(&exe_dir), Some(data_dir.clone()));
+
+        assert_eq!(dir, data_dir.join("models"));
+        std::fs::remove_dir_all(&root).expect("remove temp dir");
     }
 
     #[test]

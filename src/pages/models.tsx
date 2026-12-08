@@ -3,11 +3,16 @@
 import { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { TriangleAlert } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import Model from '@/components/model/stt/STT-Model'
 import SpeakerLabelsCard from '@/components/model/stt/speaker-labels-card'
 import LLM from '@/components/model/llm/LLM-Model'
 import type { ModelCapability } from '@/components/model/stt/options'
 import { getHealth, type DictationSettings } from '@/lib/tauri'
+
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error)
 
 /** Shape returned by the `list_whisper_models` command. The capability fields
  *  are optional so an older daemon build (or a partial payload) still parses. */
@@ -35,6 +40,7 @@ export default function ModelsPage({
   const [whisperModels, setWhisperModels] = useState<WhisperModelRow[]>([])
   const [downloadProgress, setDownloadProgress] = useState<Record<string, { downloaded: number; total: number }>>({})
   const [isDownloading, setIsDownloading] = useState<string | null>(null)
+  const [downloadError, setDownloadError] = useState<{ file: string; message: string } | null>(null)
   const [gpuVerified, setGpuVerified] = useState<boolean | null>(null)
 
   useEffect(() => {
@@ -93,11 +99,13 @@ export default function ModelsPage({
   }, [])
 
   const handleDownload = async (file: string) => {
+    setDownloadError(null)
     setIsDownloading(file)
     try {
       await invoke('download_whisper_model', { file })
     } catch (e) {
       console.error('download failed', e)
+      setDownloadError({ file, message: errorMessage(e) })
       setIsDownloading(null)
     }
   }
@@ -122,6 +130,13 @@ export default function ModelsPage({
   return (
     <div className="bg-background overflow-x-hidden">
       <div className="w-full max-w-full min-w-0 overflow-x-hidden p-6 flex flex-col gap-6">
+        {downloadError && (
+          <Alert variant="destructive">
+            <TriangleAlert />
+            <AlertTitle>Couldn&apos;t download {downloadError.file}</AlertTitle>
+            <AlertDescription>{downloadError.message}</AlertDescription>
+          </Alert>
+        )}
         <Model
           initialPrompt={settings.initialPrompt}
           onInitialPromptChange={(s) => onUpdate('initialPrompt', s)}

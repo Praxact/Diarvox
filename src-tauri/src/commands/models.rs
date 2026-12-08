@@ -76,8 +76,10 @@ pub(crate) async fn download_whisper_model(
         return Err("Invalid download URL".into());
     }
 
-    let dest = whisper::find_whisper_model_path_for_file(&file);
-    // First-ever download: the resolved `models/` dir may not exist yet.
+    // Downloads always target the writable models dir: installed resources are
+    // read-only in AppImage and root-owned under `/usr/lib/Diarvox` in the .deb.
+    let dest = whisper::models_dir().join(&file);
+    // First-ever download: the writable `models/` dir may not exist yet.
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
