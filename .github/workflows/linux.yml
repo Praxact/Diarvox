@@ -52,7 +52,6 @@ jobs:
             libayatana-appindicator3-dev \
             libfuse2 \
             libglib2.0-dev \
-            libpipewire-0.3-dev \
             librsvg2-dev \
             libsecret-1-dev \
             libssl-dev \
@@ -61,6 +60,7 @@ jobs:
             ninja-build \
             patchelf \
             pkg-config \
+            pulseaudio-utils \
             rpm
           pkg-config --modversion webkit2gtk-4.1
 
@@ -76,10 +76,13 @@ jobs:
           npm run lint
           npm run build
 
+      - name: Check for removed upstream references
+        run: npm run check:removed-upstream
+
       - name: Build Linux helpers
         run: |
-          node scripts/build-linux-key-listener.mjs
-          node scripts/build-linux-system-audio.mjs
+          npm run build:linux-key-listener
+          npm run build:linux-pulse-tools
 
       - name: Fetch the bundled base model
         run: |
@@ -92,25 +95,37 @@ jobs:
 
       - name: Verify helpers before packaging
         run: |
-          for helper in vendor/linux/linux-key-listener vendor/linux/linux-system-audio-helper; do
-            test -x "$helper"
-            if ldd "$helper" | grep -q "not found"; then
-              ldd "$helper"
-              exit 1
-            fi
-          done
-
-          key_output=$(vendor/linux/linux-key-listener 2>&1 || true)
+          key_helper=vendor/linux/linux-key-listener
+          test -x "$key_helper"
+          if ldd "$key_helper" | grep -q "not found"; then
+            ldd "$key_helper"
+            exit 1
+          fi
+          key_output=$("$key_helper" 2>&1 || true)
           grep -q "Usage:" <<< "$key_output"
 
-          audio_output=$(vendor/linux/linux-system-audio-helper probe 2>&1)
-          grep -q '"ok"' <<< "$audio_output"
+          pulse_dir=vendor/linux/pulse-tools
+          for tool in parec pactl; do
+            test -x "$pulse_dir/$tool"
+            if LD_LIBRARY_PATH="$pulse_dir/lib" ldd "$pulse_dir/$tool" | grep -q "not found"; then
+              LD_LIBRARY_PATH="$pulse_dir/lib" ldd "$pulse_dir/$tool"
+              exit 1
+            fi
+            LD_LIBRARY_PATH="$pulse_dir/lib" "$pulse_dir/$tool" --version > /dev/null
+          done
+          test -d "$pulse_dir/lib"
+          test -f "$pulse_dir/THIRD_PARTY_NOTICES.md"
+          test -f "$pulse_dir/LICENSE.LGPL-2.1"
 
       - name: Rust checks
         run: |
           cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
           cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
           cargo test --manifest-path src-tauri/Cargo.toml
+          cargo fmt --manifest-path src-tauri/linux-key-listener/Cargo.toml --all -- --check
+          cargo clippy --manifest-path src-tauri/linux-key-listener/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path src-tauri/linux-key-listener/Cargo.toml
+          cargo build --release --manifest-path src-tauri/linux-key-listener/Cargo.toml
 
       - name: Build Linux bundles
         run: |
@@ -144,19 +159,27 @@ jobs:
           rm -rf squashfs-root
           "$appimage" --appimage-extract > /dev/null
 
-          for name in linux-key-listener linux-system-audio-helper; do
-            helper=$(find squashfs-root -type f -name "$name" | head -n 1)
-            test -n "$helper"
-            test -x "$helper"
-            if ldd "$helper" | grep -q "not found"; then
-              ldd "$helper"
+          key_helper=$(find squashfs-root -type f -name linux-key-listener | head -n 1)
+          test -n "$key_helper"
+          test -x "$key_helper"
+          if ldd "$key_helper" | grep -q "not found"; then
+            ldd "$key_helper"
+            exit 1
+          fi
+          key_output=$("$key_helper" 2>&1 || true)
+          grep -q "Usage:" <<< "$key_output"
+
+          pulse_dir=squashfs-root/usr/lib/Diarvox/pulse-tools
+          test -d "$pulse_dir/lib"
+          test -f "$pulse_dir/THIRD_PARTY_NOTICES.md"
+          test -f "$pulse_dir/LICENSE.LGPL-2.1"
+          for tool in parec pactl; do
+            test -x "$pulse_dir/$tool"
+            if LD_LIBRARY_PATH="$pulse_dir/lib" ldd "$pulse_dir/$tool" | grep -q "not found"; then
+              LD_LIBRARY_PATH="$pulse_dir/lib" ldd "$pulse_dir/$tool"
               exit 1
             fi
           done
-
-          key_helper=$(find squashfs-root -type f -name linux-key-listener | head -n 1)
-          key_output=$("$key_helper" 2>&1 || true)
-          grep -q "Usage:" <<< "$key_output"
 
           test -f squashfs-root/.DirIcon
           test -L squashfs-root/.DirIcon
@@ -170,11 +193,13 @@ jobs:
           test -n "$deb"
           extracted=$(mktemp -d)
           dpkg-deb --extract "$deb" "$extracted"
-          for name in linux-key-listener linux-system-audio-helper; do
-            helper=$(find "$extracted" -type f -name "$name" | head -n 1)
-            test -n "$helper"
-            test -x "$helper"
-          done
+          key_helper=$(find "$extracted" -type f -name linux-key-listener | head -n 1)
+          test -n "$key_helper"
+          test -x "$key_helper"
+          test ! -e "$extracted/usr/lib/Diarvox/pulse-tools/parec"
+          test ! -e "$extracted/usr/lib/Diarvox/pulse-tools/pactl"
+          deb_depends=$(dpkg-deb -f "$deb" Depends)
+          grep -q "pulseaudio-utils" <<< "$deb_depends"
 
           test -f "$extracted/usr/share/applications/Diarvox.desktop"
           grep -q "^Icon=Diarvox$" "$extracted/usr/share/applications/Diarvox.desktop"

@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "sync-version": "node scripts/sync-version.mjs",
     "build:linux-key-listener": "node scripts/build-linux-key-listener.mjs",
-    "build:linux-system-audio": "node scripts/build-linux-system-audio.mjs"
+    "build:linux-pulse-tools": "node scripts/build-linux-pulse-tools.mjs",
+    "check:removed-upstream": "node scripts/check-removed-upstream-references.mjs"
   },
   "dependencies": {
     "@base-ui/react": "~1.7.0",

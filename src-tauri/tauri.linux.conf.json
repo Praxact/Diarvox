@@ -6,8 +6,22 @@
       "../vendor/whisper-linux/whisper-cli",
       "../vendor/whisper-linux/whisper-cli-vulkan",
       "../vendor/linux/linux-key-listener",
-      "../vendor/linux/linux-system-audio-helper",
       "../models/ggml-base.bin"
-    ]
+    ],
+    "linux": {
+      "appimage": {
+        "files": {
+          "/usr/lib/Diarvox/pulse-tools/parec": "../vendor/linux/pulse-tools/parec",
+          "/usr/lib/Diarvox/pulse-tools/pactl": "../vendor/linux/pulse-tools/pactl",
+          "/usr/lib/Diarvox/pulse-tools/lib": "../vendor/linux/pulse-tools/lib",
+          "/usr/lib/Diarvox/pulse-tools/licenses": "../vendor/linux/pulse-tools/licenses",
+          "/usr/lib/Diarvox/pulse-tools/THIRD_PARTY_NOTICES.md": "../vendor/linux/pulse-tools/THIRD_PARTY_NOTICES.md",
+          "/usr/lib/Diarvox/pulse-tools/LICENSE.LGPL-2.1": "../vendor/linux/pulse-tools/LICENSE.LGPL-2.1"
+        }
+      },
+      "deb": {
+        "depends": ["pulseaudio-utils"]
+      }
+    }
   }
 }

@@ -109,26 +109,19 @@ A tool that exists but fails reports
 `paste with <tool> failed; the transcript is still on the clipboard`.
 
 Meeting capture records the microphone through ALSA and the default output's
-monitor for system audio. Install the Pulse-compatible tools:
+monitor for system audio. The AppImage bundles `parec` and `pactl`; the `.deb`
+pulls them in through `pulseaudio-utils`. For a source build or a system-tools
+setup, install them explicitly:
 
 ```bash
 sudo apt install -y pulseaudio-utils    # parec, pactl
 ```
 
-`parec` is the primary backend because it streams raw PCM. If it is missing or
-cannot open the monitor, Diarvox falls back to a bundled PipeWire helper that
-must be built once:
-
-```bash
-sudo apt install -y libpipewire-0.3-dev libglib2.0-dev pkg-config gcc
-npm run build:linux-system-audio
-```
-
-The helper captures the default sink at 24 kHz and Diarvox resamples it to the
-16 kHz spool format. Meeting start fails with an actionable error when no
-default output or audio server is available; it never records a silent system
-channel. Headless sessions have no PipeWire/PulseAudio server, so meeting
-capture requires a desktop login.
+`parec` streams raw PCM from the default sink monitor. Meeting start fails with
+an actionable error when `parec`, `pactl`, the default output, or the audio
+server is unavailable; it never records a silent system channel. Headless
+sessions have no PipeWire/PulseAudio server, so meeting capture requires a
+desktop login.
 
 Speaker labels are Windows-only in this release. The Linux app reports
 `Speaker labeling is unavailable on Linux in this release` instead of shipping
@@ -195,4 +188,4 @@ Linux desktop support is in progress (evdev hotkey, paste, autostart, single-ins
 
 * Speech recognition: whisper.cpp ([ggml-org/whisper.cpp](https://github.com/ggerganov/whisper.cpp)).
 * Speaker diarization: Nemotron-3-Diarization weights © NVIDIA, licensed under [openmdw-1.1](https://openmdw.ai/license/1-1/), via the [NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp) runtime (Apache-2.0). Full license texts ship with the app under `vendor/nemo/`.
-* Linux system-audio helper: adapted from [OpenWhispr](https://github.com/OpenWhispr/openwhispr) (MIT).
+* Linux system-audio capture: uses `parec` and `pactl` from PulseAudio (LGPL-2.1+). The AppImage bundles the tools; the `.deb` depends on `pulseaudio-utils`.

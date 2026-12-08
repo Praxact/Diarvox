@@ -1,0 +1,13 @@
+[package]
+name = "linux-key-listener"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Linux evdev hotkey listener for Diarvox"
+
+[[bin]]
+name = "linux-key-listener"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev = "0.13"

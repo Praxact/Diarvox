@@ -1,7 +1,7 @@
 //! Meeting capture core: dual-channel system + mic audio → 16 kHz mono PCM spools.
 //!
 //! Windows captures the output endpoint via WASAPI loopback. Linux captures the
-//! default sink monitor via `parec`, falling back to a bundled PipeWire helper.
+//! default sink monitor via `parec`.
 #![allow(dead_code)] // Some items are only exercised by tests on one platform.
 
 #[cfg(target_os = "linux")]
