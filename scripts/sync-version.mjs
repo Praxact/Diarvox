@@ -1,6 +1,5 @@
 // Syncs the app version from shared/app-version.json into every file the release
-// build reads. Edit only shared/app-version.json, then run this script (or
-// `npm run release:installer`, which runs it before the build).
+// build reads. Edit only shared/app-version.json, then run this script.
 //
 // Usage:  node scripts/sync-version.mjs [--quiet]
 
@@ -56,7 +55,7 @@ if (!quiet) {
   console.log(`    windows: ${windowsInstaller}`);
   console.log(`    linux:   ${linuxAppImage}, ${linuxDeb}`);
   console.log("");
-  console.log("Version files synced. Build with: npm run release:installer");
+  console.log("Version files synced. Build with: npx --no-install tauri build");
 }
 
 function readVersion() {

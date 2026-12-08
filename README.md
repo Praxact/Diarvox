@@ -38,15 +38,17 @@ Dictation audio is captured, transcribed, and pasted locally. Nothing is uploade
 
 ## Installation
 
-Windows 10/11 x64. Download `Diarvox_0.1.0_x64-setup.exe` (from `src-tauri/target/release/bundle/nsis/` after a bundle build), run it — per-user install, no admin rights. Grant microphone access on first run.
+Windows 10/11 x64. Download the latest installer from
+[GitHub Releases](https://github.com/Praxact/Diarvox/releases), run it —
+per-user install, no admin rights. Grant microphone access on first run.
 
 ## Linux
 
-Linux support is in progress. CI builds AppImage and `.deb` bundles, and
-`docs/linux-release.md` covers staging and publishing them. The unverified
-preview notes are in `docs/linux-release-notes.md`. The native hotkey
-listener uses evdev, so it works under both X11 and Wayland; pasting still
-depends on the session's virtual-keyboard tool.
+Linux support is in progress. The release workflow publishes AppImage and
+`.deb` bundles with `SHA256SUMS` on
+[GitHub Releases](https://github.com/Praxact/Diarvox/releases). The native
+hotkey listener uses evdev, so it works under both X11 and Wayland; pasting
+still depends on the session's virtual-keyboard tool.
 
 Ubuntu 22.04+/Debian 12+ build prerequisites:
 
@@ -135,8 +137,9 @@ a sidecar built for another OS.
 Autostart writes `~/.config/autostart/diarvox.desktop` and passes
 `--minimized`. A second launch focuses the running instance's settings window,
 which is also the fallback when the desktop hides AppIndicator tray icons
-(GNOME needs an AppIndicator extension). Linux release artifacts are staged
-under `website/public/downloads/linux/`; see `docs/linux-release.md`.
+(GNOME needs an AppIndicator extension). Linux AppImage and `.deb` downloads
+are published on [GitHub Releases](https://github.com/Praxact/Diarvox/releases);
+verify them against the release's `SHA256SUMS`.
 
 ## Build from source
 

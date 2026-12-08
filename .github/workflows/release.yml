@@ -446,7 +446,7 @@ jobs:
           sha256sum --check SHA256SUMS
           ls -lh
 
-      - name: Publish draft release
+      - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.validate.outputs.tag }}

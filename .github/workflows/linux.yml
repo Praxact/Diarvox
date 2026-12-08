@@ -117,8 +117,24 @@ jobs:
           chmod +x vendor/whisper-linux/whisper-cli vendor/whisper-linux/whisper-cli-vulkan
           npx --no-install tauri build --bundles appimage,deb
 
-      - name: Stage website downloads and checksums
-        run: node scripts/stage-linux-installer.mjs
+      - name: Collect bundles and checksums
+        run: |
+          set -euo pipefail
+          version="$(jq -r '.version' shared/app-version.json)"
+          appimage="src-tauri/target/release/bundle/appimage/Diarvox_${version}_amd64.AppImage"
+          deb="src-tauri/target/release/bundle/deb/Diarvox_${version}_amd64.deb"
+
+          test -f "$appimage"
+          test -f "$deb"
+          test -s "$appimage"
+          test -s "$deb"
+
+          mkdir -p dist-artifacts
+          cp "$appimage" "$deb" dist-artifacts/
+          cd dist-artifacts
+          sha256sum "Diarvox_${version}_amd64.AppImage" "Diarvox_${version}_amd64.deb" > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          ls -lh
 
       - name: Verify packaged helpers
         run: |
@@ -170,6 +186,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: diarvox-linux-x64
-          path: website/public/downloads/linux
+          path: dist-artifacts
           if-no-files-found: error
           retention-days: 14
