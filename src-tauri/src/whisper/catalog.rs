@@ -141,13 +141,18 @@ const MODELS: &[ModelCatalogEntry] = &[
     ),
 ];
 
-/// Builds one catalog row against the current free memory.
-fn model_info_from_entry(entry: &ModelCatalogEntry, available: u64) -> WhisperModelInfo {
+/// Builds one catalog row against the current free memory and model directories.
+fn model_info_from_entry(
+    entry: &ModelCatalogEntry,
+    available: u64,
+    writable_dir: &Path,
+    bundled_dir: Option<&Path>,
+) -> WhisperModelInfo {
     let (file, label, params, size_mb, hint) = *entry;
     let available_mb = available / (1024 * 1024);
-    let writable = models_dir().join(file);
-    let bundled = bundled_model_path(file);
-    let path = resolve_model_path(&writable, bundled.as_deref(), file);
+    let writable = writable_dir.join(file);
+    let bundled = bundled_dir.map(|dir| dir.join(file));
+    let path = resolve_model_path(writable_dir, bundled_dir, file);
     let requirements = model_requirements(&path);
     let required_mb = requirements.peak_bytes.map(|b| b / (1024 * 1024));
     let capability = model_capability(file, available);
@@ -172,16 +177,26 @@ fn model_info_from_entry(entry: &ModelCatalogEntry, available: u64) -> WhisperMo
 /// Returns the allow-listed models with download status and capability.
 pub(crate) fn list_available_models() -> Vec<WhisperModelInfo> {
     let available = available_memory_bytes();
+    let writable_dir = models_dir();
+    let bundled_dir = resource_candidate("models");
     MODELS
         .iter()
-        .map(|entry| model_info_from_entry(entry, available))
+        .map(|entry| {
+            model_info_from_entry(entry, available, &writable_dir, bundled_dir.as_deref())
+        })
         .collect()
 }
 
 /// Returns the catalog row for one allow-listed model, or `None` for an unknown id.
 pub(crate) fn model_info_for(file: &str) -> Option<WhisperModelInfo> {
     let entry = MODELS.iter().find(|entry| entry.0 == file)?;
-    Some(model_info_from_entry(entry, available_memory_bytes()))
+    let bundled_dir = resource_candidate("models");
+    Some(model_info_from_entry(
+        entry,
+        available_memory_bytes(),
+        &models_dir(),
+        bundled_dir.as_deref(),
+    ))
 }
 
 pub(crate) fn is_allowed_model(file: &str) -> bool {
@@ -241,12 +256,8 @@ fn checkout_root(exe_dir: &Path) -> Option<PathBuf> {
 /// resource. Returns the writable target when neither exists, so callers can
 /// report where a download would land.
 pub(crate) fn find_whisper_model_path_for_file(file: &str) -> PathBuf {
-    resolve_model_path(&models_dir(), bundled_model_path(file).as_deref(), file)
-}
-
-/// Installed read-only copy of `file`, when this build bundles one.
-fn bundled_model_path(file: &str) -> Option<PathBuf> {
-    resource_candidate("models").map(|dir| dir.join(file))
+    let bundled_dir = resource_candidate("models");
+    resolve_model_path(&models_dir(), bundled_dir.as_deref(), file)
 }
 
 /// Picks the readable copy of `file`: downloaded first, then bundled. When
@@ -398,6 +409,57 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("create temp dir");
         dir
+    }
+
+    #[test]
+    fn model_info_from_entry_should_mark_downloaded_copy_as_deletable() {
+        let root = temp_model_dir("info-downloaded");
+        let writable = root.join("writable");
+        std::fs::create_dir_all(&writable).expect("create writable dir");
+        std::fs::write(writable.join("ggml-tiny.bin"), b"weights").expect("write model");
+
+        let info = model_info_from_entry(&MODELS[0], 4 * 1024 * 1024 * 1024, &writable, None);
+
+        assert!(info.is_downloaded);
+        assert!(!info.is_bundled);
+        assert!(info.can_delete);
+        std::fs::remove_dir_all(&root).expect("remove temp dir");
+    }
+
+    #[test]
+    fn model_info_from_entry_should_mark_bundled_only_copy_as_read_only() {
+        let root = temp_model_dir("info-bundled-only");
+        let writable = root.join("writable");
+        let bundled = root.join("bundled");
+        std::fs::create_dir_all(&bundled).expect("create bundled dir");
+        std::fs::write(bundled.join("ggml-tiny.bin"), b"weights").expect("write bundled");
+
+        let info =
+            model_info_from_entry(&MODELS[0], 4 * 1024 * 1024 * 1024, &writable, Some(&bundled));
+
+        assert!(info.is_downloaded);
+        assert!(info.is_bundled);
+        assert!(!info.can_delete);
+        std::fs::remove_dir_all(&root).expect("remove temp dir");
+    }
+
+    #[test]
+    fn model_info_from_entry_should_report_both_flags_when_both_copies_exist() {
+        let root = temp_model_dir("info-both");
+        let writable = root.join("writable");
+        let bundled = root.join("bundled");
+        std::fs::create_dir_all(&writable).expect("create writable dir");
+        std::fs::create_dir_all(&bundled).expect("create bundled dir");
+        std::fs::write(writable.join("ggml-tiny.bin"), b"weights").expect("write downloaded");
+        std::fs::write(bundled.join("ggml-tiny.bin"), b"weights").expect("write bundled");
+
+        let info =
+            model_info_from_entry(&MODELS[0], 4 * 1024 * 1024 * 1024, &writable, Some(&bundled));
+
+        assert!(info.is_downloaded);
+        assert!(info.is_bundled);
+        assert!(info.can_delete);
+        std::fs::remove_dir_all(&root).expect("remove temp dir");
     }
 
     #[test]

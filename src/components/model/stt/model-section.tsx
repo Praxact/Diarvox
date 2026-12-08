@@ -503,7 +503,7 @@ export function ModelSection({
           downloaded={isDownloaded}
           downloading={isDownloading === whisperModel}
           action={
-            canDelete && onDeleteModel ? (
+            isDownloaded && canDelete && onDeleteModel ? (
               <DeleteModelButton
                 model={whisperModel}
                 label={current.label}

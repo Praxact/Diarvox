@@ -81,12 +81,6 @@ export default function ModelsPage({
           (e) => {
             const { file, downloaded, total } = e.payload
             setDownloadProgress((prev) => ({ ...prev, [file]: { downloaded, total } }))
-            if (total > 0 && downloaded >= total) {
-              setIsDownloading(null)
-              invoke<WhisperModelRow[]>('list_whisper_models')
-                .then(setWhisperModels)
-                .catch(() => {})
-            }
           },
         )
       } catch {
@@ -99,12 +93,30 @@ export default function ModelsPage({
   const handleDownload = async (file: string) => {
     setDownloadError(null)
     setIsDownloading(file)
+    setDownloadProgress((prev) => ({ ...prev, [file]: { downloaded: 0, total: 0 } }))
     try {
       await invoke('download_whisper_model', { file })
     } catch (e) {
       console.error('download failed', e)
       setDownloadError({ file, message: errorMessage(e) })
       setIsDownloading(null)
+      return
+    }
+
+    // The command resolves after the temp file is renamed into place. Reflect
+    // that immediately, then refresh capabilities. A failed refresh must not
+    // undo a download that already succeeded.
+    setWhisperModels((prev) =>
+      prev.map((model) =>
+        model.file === file ? { ...model, is_downloaded: true, can_delete: true } : model,
+      ),
+    )
+    setIsDownloading(null)
+
+    try {
+      setWhisperModels(await invoke<WhisperModelRow[]>('list_whisper_models'))
+    } catch {
+      // Keep the optimistic downloaded row; the download itself succeeded.
     }
   }
 
