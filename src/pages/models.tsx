@@ -9,7 +9,7 @@ import Model from '@/components/model/stt/STT-Model'
 import SpeakerLabelsCard from '@/components/model/stt/speaker-labels-card'
 import LLM from '@/components/model/llm/LLM-Model'
 import type { ModelCapability } from '@/components/model/stt/options'
-import { getHealth, type DictationSettings } from '@/lib/tauri'
+import { deleteWhisperModel, getHealth, type DictationSettings } from '@/lib/tauri'
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
@@ -23,6 +23,8 @@ interface WhisperModelRow {
   size_mb: number
   hint: string
   is_downloaded: boolean
+  is_bundled?: boolean
+  can_delete?: boolean
   required_memory_mb?: number | null
   requirements_are_measured?: boolean
   capability?: ModelCapability
@@ -59,9 +61,7 @@ export default function ModelsPage({
     let cancelled = false
     ;(async () => {
       try {
-        const models = await invoke<
-          { file: string; label: string; params: string; size_mb: number; hint: string; is_downloaded: boolean }[]
-        >('list_whisper_models')
+        const models = await invoke<WhisperModelRow[]>('list_whisper_models')
         if (!cancelled) setWhisperModels(models)
       } catch {
         // not in Tauri — keep empty, Model will fall back to static list
@@ -83,9 +83,7 @@ export default function ModelsPage({
             setDownloadProgress((prev) => ({ ...prev, [file]: { downloaded, total } }))
             if (total > 0 && downloaded >= total) {
               setIsDownloading(null)
-              invoke<
-                { file: string; label: string; params: string; size_mb: number; hint: string; is_downloaded: boolean }[]
-              >('list_whisper_models')
+              invoke<WhisperModelRow[]>('list_whisper_models')
                 .then(setWhisperModels)
                 .catch(() => {})
             }
@@ -110,6 +108,31 @@ export default function ModelsPage({
     }
   }
 
+  const handleDeleteModel = async (file: string) => {
+    setDownloadError(null)
+    await deleteWhisperModel(file)
+    // Deletion succeeded. Reflect it even if refreshing the catalog fails: a
+    // bundled copy remains readable, a downloaded-only model is now absent.
+    const updated = whisperModels.map((model) =>
+      model.file === file
+        ? { ...model, is_downloaded: model.is_bundled ?? false, can_delete: false }
+        : model,
+    )
+    setWhisperModels(updated)
+
+    const models = await invoke<WhisperModelRow[]>('list_whisper_models').catch(() => updated)
+    setWhisperModels(models)
+
+    if (settings.whisperModel !== file) return
+    const deleted = models.find((model) => model.file === file)
+    if (deleted?.is_downloaded) return
+
+    const candidates = models.filter((model) => model.file !== file && model.is_downloaded)
+    const fallback =
+      candidates.find((model) => model.file === 'ggml-base.bin') ?? candidates[0]
+    if (fallback) onUpdate('whisperModel', fallback.file)
+  }
+
   // Map daemon WhisperModelInfo (file/size_mb) to Model's expected shape (value/size)
   const modelOptions = whisperModels.length
     ? whisperModels.map((m) => ({
@@ -119,6 +142,8 @@ export default function ModelsPage({
         size: `${m.size_mb}MB`,
         hint: m.hint,
         is_downloaded: m.is_downloaded,
+        is_bundled: m.is_bundled ?? false,
+        can_delete: m.can_delete ?? false,
         required_memory_mb: m.required_memory_mb ?? null,
         requirements_are_measured: m.requirements_are_measured ?? false,
         capability: m.capability ?? 'ok',
@@ -146,6 +171,7 @@ export default function ModelsPage({
           onWhisperModelChange={(m) => onUpdate('whisperModel', m)}
           whisperModels={modelOptions}
           onDownloadModel={handleDownload}
+          onDeleteModel={handleDeleteModel}
           downloadProgress={downloadProgress}
           isDownloading={isDownloading}
           compute={settings.compute}

@@ -11,6 +11,7 @@ mod catalog;
 mod cloud;
 mod discovery;
 mod model_spec;
+mod model_use;
 mod output;
 mod process;
 mod provider;
@@ -26,6 +27,7 @@ pub(crate) use catalog::{
 pub(crate) use cloud::{cloud_model_allowed, remember_discovered_models};
 pub(crate) use discovery::{discover_cloud_stt_models, CloudSttModel};
 pub(crate) use model_spec::model_requirements;
+pub(crate) use model_use::{delete_model_file, lease_model};
 pub(crate) use output::{write_temp_wav_16k, WhisperSegment};
 pub(crate) use process::{
     hidden_whisper_command, probe_samples, probe_text_matches, probed_gpu_mode, run_gpu_probe,

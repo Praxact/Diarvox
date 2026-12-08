@@ -29,9 +29,11 @@ function verdictBadge(ready: boolean): { tone: BadgeTone; text: string } {
 function modelTone(
   downloaded: boolean,
   capability?: HealthModelInfo['capability'],
+  bundled = false,
+  canDelete = false,
 ): BadgeTone {
   if (!downloaded || capability === 'insufficientMemory') return 'destructive'
-  if (capability === 'tight') return 'outline'
+  if (capability === 'tight' || (bundled && !canDelete)) return 'outline'
   return 'secondary'
 }
 
@@ -58,8 +60,17 @@ function ModelReadiness({ health }: { health: HealthSnapshot }) {
             {info.params} · {info.size_mb}MB
           </span>
         )}
-        <Badge variant={modelTone(downloaded, info?.capability)} className="text-xs">
-          {modelStatusLabel(downloaded, false, info?.capability)}
+        <Badge
+          variant={modelTone(downloaded, info?.capability, info?.is_bundled, info?.can_delete)}
+          className="text-xs"
+        >
+          {modelStatusLabel(
+            downloaded,
+            false,
+            info?.capability,
+            info?.is_bundled,
+            info?.can_delete,
+          )}
         </Badge>
       </span>
       {info?.capability_hint && (

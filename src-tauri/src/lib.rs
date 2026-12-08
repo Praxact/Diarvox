@@ -243,6 +243,7 @@ pub fn run() {
             commands::models::list_whisper_models,
             commands::models::list_cloud_stt_models,
             commands::models::download_whisper_model,
+            commands::models::delete_whisper_model,
             commands::models::test_local_model,
             commands::models::download_diarization_model,
             commands::models::diarization_model_status,

@@ -18,6 +18,10 @@ export interface WhisperModelOption {
   size?: string
   hint?: string
   is_downloaded?: boolean
+  /** True when an installed resource copy exists (read-only in packages). */
+  is_bundled?: boolean
+  /** True when a writable downloaded copy exists and may be deleted. */
+  can_delete?: boolean
   /** Peak memory the model needs, in MB. Null when not downloaded. */
   required_memory_mb?: number | null
   /** True when `required_memory_mb` came from the model's own ggml header. */
@@ -28,6 +32,17 @@ export interface WhisperModelOption {
   capability_hint?: string | null
   /** Free physical memory, in MB. */
   available_memory_mb?: number
+}
+
+/** Shared model selection/download/delete state and handlers. */
+export interface WhisperModelControlProps {
+  whisperModel: string
+  onWhisperModelChange?: (m: string) => void
+  whisperModels?: WhisperModelOption[]
+  onDownloadModel?: (file: string) => void
+  onDeleteModel?: (file: string) => Promise<void>
+  downloadProgress?: Record<string, { downloaded: number; total: number }>
+  isDownloading?: string | null
 }
 
 export const WHISPER_MODEL_OPTIONS: { value: string; label: string; params: string; size: string; hint: string }[] = [
@@ -208,9 +223,12 @@ export function modelStatusLabel(
   downloaded: boolean,
   downloading: boolean,
   capability?: ModelCapability,
+  bundled = false,
+  canDelete = false,
 ): string {
   if (downloading) return 'Downloading…'
   if (!downloaded) return 'Download needed'
+  if (bundled && !canDelete) return 'Included'
   if (capability === 'insufficientMemory') return 'May not fit'
   if (capability === 'tight') return 'Low memory'
   return 'Downloaded'

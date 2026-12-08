@@ -11,7 +11,7 @@ import { ModelSection } from './model-section'
 import { InfoTip } from '@/components/shared/info-tip'
 import { OptionDropdown } from '@/components/model/shared/option-dropdown'
 import { PromptSection } from './prompt-section'
-import type { WhisperModelOption } from './options'
+import type { WhisperModelControlProps } from './options'
 import { COMPUTE_OPTIONS, NO_DOWNLOAD_PROGRESS, NO_WHISPER_MODELS } from './options'
 import { FEATURES } from '@/config/features'
 
@@ -24,23 +24,18 @@ function Model({
   onWhisperModelChange,
   whisperModels = NO_WHISPER_MODELS,
   onDownloadModel,
+  onDeleteModel,
   downloadProgress = NO_DOWNLOAD_PROGRESS,
   isDownloading = null,
   compute,
   onComputeChange,
   gpuVerified,
   className,
-}: {
+}: WhisperModelControlProps & {
   initialPrompt: string
   onInitialPromptChange?: (s: string) => void
   whisperProvider: string
   onWhisperProviderChange?: (p: string) => void
-  whisperModel: string
-  onWhisperModelChange?: (m: string) => void
-  whisperModels?: WhisperModelOption[]
-  onDownloadModel?: (file: string) => void
-  downloadProgress?: Record<string, { downloaded: number; total: number }>
-  isDownloading?: string | null
   compute: string
   onComputeChange?: (c: string) => void
   gpuVerified?: boolean | null
@@ -73,6 +68,7 @@ function Model({
           onWhisperModelChange={onWhisperModelChange}
           whisperModels={whisperModels}
           onDownloadModel={onDownloadModel}
+          onDeleteModel={onDeleteModel}
           downloadProgress={downloadProgress}
           isDownloading={isDownloading}
         />

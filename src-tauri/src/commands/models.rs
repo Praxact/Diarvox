@@ -60,6 +60,8 @@ pub(crate) async fn download_whisper_model(
     if !whisper::is_allowed_model(&file) {
         return Err(format!("Model not in allow-list: {file}"));
     }
+    // Block deletion for the whole download, including the final rename.
+    let _lease = whisper::lease_model(&file);
 
     // Resolve HF URL — distil models live in a different repo with a different filename
     let (repo, hf_file) = if file == "ggml-distil-small.en.bin" {
@@ -114,6 +116,16 @@ pub(crate) async fn download_whisper_model(
         serde_json::json!({ "file": file, "downloaded": downloaded, "total": total }),
     );
     Ok(())
+}
+
+/// Deletes a downloaded Whisper model from the writable models directory.
+/// Bundled copies are never writable and are never touched.
+#[tauri::command]
+pub(crate) fn delete_whisper_model(file: String) -> Result<(), String> {
+    if !whisper::is_allowed_model(&file) {
+        return Err(format!("Model not in allow-list: {file}"));
+    }
+    whisper::delete_model_file(&file)
 }
 
 /// Outcome of the Models-page local model check.

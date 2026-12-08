@@ -427,6 +427,9 @@ pub(super) fn transcribe_via_cli_inner(
     } else {
         model_file.trim()
     };
+    // Keep the weights leased for the whole child-process lifetime so deleting
+    // them cannot race a running transcription on any OS.
+    let _lease = super::model_use::lease_model(file);
     let model = find_whisper_model_path_for_file(file);
     if !model.exists() {
         anyhow::bail!(

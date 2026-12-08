@@ -280,6 +280,10 @@ export interface HealthModelInfo {
   size_mb: number;
   hint: string;
   is_downloaded: boolean;
+  /** True when an installed resource copy exists (read-only in packages). */
+  is_bundled?: boolean;
+  /** True when a writable downloaded copy exists and may be deleted. */
+  can_delete?: boolean;
   capability: 'ok' | 'tight' | 'insufficientMemory' | 'notDownloaded';
   capability_hint: string | null;
 }
@@ -527,6 +531,12 @@ export interface LocalModelTestResult {
 export async function testLocalModel(file: string): Promise<LocalModelTestResult> {
   if (!isTauri()) throw new Error('Model tests run in the app, not the browser');
   return invoke<LocalModelTestResult>('test_local_model', { file });
+}
+
+/** Deletes the downloaded copy of a local model. Bundled copies are read-only. */
+export async function deleteWhisperModel(file: string): Promise<void> {
+  if (!isTauri()) throw new Error('Model deletion runs in the app, not the browser');
+  await invoke('delete_whisper_model', { file });
 }
 
 export interface HistoryEntry {

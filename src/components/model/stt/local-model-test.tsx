@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CircleAlert, FlaskConical, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/shared/info-tip'
@@ -70,10 +70,12 @@ export function LocalModelTest({
   model,
   downloaded,
   downloading,
+  action,
 }: {
   model: string
   downloaded: boolean
   downloading: boolean
+  action?: ReactNode
 }) {
   const desktop = isTauri()
   const [state, setState] = useState<TestState>({ status: 'idle' })
@@ -110,6 +112,7 @@ export function LocalModelTest({
           )}
           {testing ? 'Testing…' : 'Test model'}
         </Button>
+        {action}
         <span className="text-xs text-muted-foreground">
           Transcribes a short built-in sample on this device. On CPU this can
           take a minute or more.

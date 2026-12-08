@@ -37,7 +37,12 @@ pub struct WhisperModelInfo {
     pub params: String,
     pub size_mb: u64,
     pub hint: String,
+    /// True when the model is readable from either a download or a bundle.
     pub is_downloaded: bool,
+    /// True when an installed resource copy exists (read-only in packages).
+    pub is_bundled: bool,
+    /// True when a writable downloaded copy exists and may be deleted.
+    pub can_delete: bool,
     /// Relative inference cost, `tiny = 1.0`. Drives the timeout budget.
     pub cost_units: f32,
     /// Peak memory in MB. `None` when the file is absent.
@@ -140,7 +145,9 @@ const MODELS: &[ModelCatalogEntry] = &[
 fn model_info_from_entry(entry: &ModelCatalogEntry, available: u64) -> WhisperModelInfo {
     let (file, label, params, size_mb, hint) = *entry;
     let available_mb = available / (1024 * 1024);
-    let path = find_whisper_model_path_for_file(file);
+    let writable = models_dir().join(file);
+    let bundled = bundled_model_path(file);
+    let path = resolve_model_path(&writable, bundled.as_deref(), file);
     let requirements = model_requirements(&path);
     let required_mb = requirements.peak_bytes.map(|b| b / (1024 * 1024));
     let capability = model_capability(file, available);
@@ -151,6 +158,8 @@ fn model_info_from_entry(entry: &ModelCatalogEntry, available: u64) -> WhisperMo
         size_mb,
         hint: hint.to_string(),
         is_downloaded: path.exists(),
+        is_bundled: bundled.as_deref().is_some_and(Path::is_file),
+        can_delete: writable.is_file(),
         cost_units: model_cost_units(file),
         required_memory_mb: required_mb,
         requirements_are_measured: requirements.is_recognised(),
@@ -232,8 +241,12 @@ fn checkout_root(exe_dir: &Path) -> Option<PathBuf> {
 /// resource. Returns the writable target when neither exists, so callers can
 /// report where a download would land.
 pub(crate) fn find_whisper_model_path_for_file(file: &str) -> PathBuf {
-    let bundled = resource_candidate("models");
-    resolve_model_path(&models_dir(), bundled.as_deref(), file)
+    resolve_model_path(&models_dir(), bundled_model_path(file).as_deref(), file)
+}
+
+/// Installed read-only copy of `file`, when this build bundles one.
+fn bundled_model_path(file: &str) -> Option<PathBuf> {
+    resource_candidate("models").map(|dir| dir.join(file))
 }
 
 /// Picks the readable copy of `file`: downloaded first, then bundled. When

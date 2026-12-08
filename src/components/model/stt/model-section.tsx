@@ -1,8 +1,17 @@
 "use client"
 
-import { ChevronDown, CircleAlert, Cpu, Download, RotateCw } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown, CircleAlert, Cpu, Download, RotateCw, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import {
   DropdownMenu,
@@ -26,6 +35,7 @@ import {
   modelStatusLabel,
   whisperModelHelpText,
   whisperModelNeedsAttention,
+  type WhisperModelControlProps,
   type WhisperModelOption,
 } from './options'
 import { useCloudSttModels } from './use-cloud-models'
@@ -43,21 +53,119 @@ function CapabilityNote({ opt }: { opt: WhisperModelOption }) {
   )
 }
 
+/** Confirms removal of a writable model copy. Errors stay in the dialog so
+ *  the user sees them without losing the action they were taking. */
+function DeleteModelButton({
+  model,
+  label,
+  size,
+  downloading,
+  onDelete,
+}: {
+  model: string
+  label: string
+  size?: string
+  downloading: boolean
+  onDelete: (file: string) => Promise<void>
+}) {
+  const [open, setOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const confirm = async () => {
+    setDeleting(true)
+    setError(null)
+    try {
+      await onDelete(model)
+      setOpen(false)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (deleting) return
+        setOpen(nextOpen)
+      }}
+    >
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={downloading}
+        aria-label={`Delete ${label} model`}
+        onClick={() => {
+          setError(null)
+          setOpen(true)
+        }}
+        className="gap-1.5 text-destructive hover:text-destructive"
+      >
+        <Trash2 aria-hidden className="size-3.5" />
+        Delete
+      </Button>
+      <DialogContent showCloseButton={!deleting} className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Delete {label}?</DialogTitle>
+          <DialogDescription>
+            Removes the downloaded copy{size ? ` (${size})` : ''} from this device. You can
+            download it again later. If this is the active model, Diarvox will fall back to
+            another available model.
+          </DialogDescription>
+        </DialogHeader>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            autoFocus
+            disabled={deleting}
+            onClick={() => setOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={deleting}
+            aria-busy={deleting}
+            onClick={() => void confirm()}
+          >
+            {deleting ? 'Deleting…' : 'Delete model'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function ModelRadioRow({
   opt,
   downloaded,
   downloading,
   capability,
   isLocal,
+  bundled,
+  canDelete,
 }: {
   opt: WhisperModelOption
   downloaded: boolean
   downloading: boolean
   capability?: WhisperModelOption['capability']
   isLocal: boolean
+  bundled: boolean
+  canDelete: boolean
 }) {
   const meta = isLocal ? [opt.params, opt.size, opt.hint].filter(Boolean).join(' · ') : undefined
-  const status = modelStatusLabel(downloaded, downloading, capability)
+  const status = modelStatusLabel(downloaded, downloading, capability, bundled, canDelete)
   return (
     <DropdownMenuRadioItem value={opt.value}>
       <div className="flex min-w-0 items-start justify-between gap-3">
@@ -137,24 +245,36 @@ function ModelMeta({
 function ModelHeader({
   isLocal,
   isDownloaded,
+  isBundled,
+  canDelete,
   refreshing,
   onRefresh,
 }: {
   isLocal: boolean
   isDownloaded: boolean
+  isBundled: boolean
+  canDelete: boolean
   refreshing: boolean
   onRefresh: () => void
 }) {
+  const included = isLocal && isBundled && !canDelete
+  const status = isLocal
+    ? included
+      ? 'Included'
+      : isDownloaded
+        ? 'Downloaded'
+        : 'Download needed'
+    : 'No download'
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Label htmlFor="whisperModel" className="flex items-center gap-2">
         <Cpu className="size-4 text-muted-foreground" />
         Model
         <Badge
-          variant={isLocal && isDownloaded ? 'secondary' : 'outline'}
+          variant={isLocal && isDownloaded && !included ? 'secondary' : 'outline'}
           className="text-xs"
         >
-          {isLocal ? (isDownloaded ? 'Downloaded' : 'Download needed') : 'No download'}
+          {status}
         </Badge>
       </Label>
       <InfoTip label="Model" description={whisperModelHelpText(isLocal)} />
@@ -245,6 +365,8 @@ function ModelPicker({
                     downloading={isDownloading === opt.value}
                     capability={info?.capability}
                     isLocal={isLocal}
+                    bundled={info?.is_bundled ?? false}
+                    canDelete={info?.can_delete ?? false}
                   />
                 )
               })}
@@ -314,16 +436,11 @@ export function ModelSection({
   onWhisperModelChange,
   whisperModels = NO_WHISPER_MODELS,
   onDownloadModel,
+  onDeleteModel,
   downloadProgress = NO_DOWNLOAD_PROGRESS,
   isDownloading = null,
-}: {
+}: WhisperModelControlProps & {
   whisperProvider: string
-  whisperModel: string
-  onWhisperModelChange?: (m: string) => void
-  whisperModels?: WhisperModelOption[]
-  onDownloadModel?: (file: string) => void
-  downloadProgress?: Record<string, { downloaded: number; total: number }>
-  isDownloading?: string | null
 }) {
   const isLocal = whisperProvider === 'local'
   const cloud = useCloudSttModels(whisperProvider)
@@ -335,6 +452,8 @@ export function ModelSection({
     : undefined
   const current = getCurrentWhisperModel(models, modelInfo, whisperModel)
   const isDownloaded = isLocal ? (modelInfo?.is_downloaded ?? false) : true
+  const isBundled = isLocal && (modelInfo?.is_bundled ?? false)
+  const canDelete = isLocal && (modelInfo?.can_delete ?? false)
   const needsAttention = whisperModelNeedsAttention(
     isLocal,
     isDownloaded,
@@ -346,6 +465,8 @@ export function ModelSection({
       <ModelHeader
         isLocal={isLocal}
         isDownloaded={isDownloaded}
+        isBundled={isBundled}
+        canDelete={canDelete}
         refreshing={cloud.loading}
         onRefresh={() => void cloud.refresh()}
       />
@@ -381,6 +502,17 @@ export function ModelSection({
           model={whisperModel}
           downloaded={isDownloaded}
           downloading={isDownloading === whisperModel}
+          action={
+            canDelete && onDeleteModel ? (
+              <DeleteModelButton
+                model={whisperModel}
+                label={current.label}
+                size={current.size}
+                downloading={isDownloading === whisperModel}
+                onDelete={onDeleteModel}
+              />
+            ) : undefined
+          }
         />
       )}
     </div>
