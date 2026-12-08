@@ -181,9 +181,7 @@ pub(crate) fn list_available_models() -> Vec<WhisperModelInfo> {
     let bundled_dir = resource_candidate("models");
     MODELS
         .iter()
-        .map(|entry| {
-            model_info_from_entry(entry, available, &writable_dir, bundled_dir.as_deref())
-        })
+        .map(|entry| model_info_from_entry(entry, available, &writable_dir, bundled_dir.as_deref()))
         .collect()
 }
 
@@ -434,8 +432,12 @@ mod tests {
         std::fs::create_dir_all(&bundled).expect("create bundled dir");
         std::fs::write(bundled.join("ggml-tiny.bin"), b"weights").expect("write bundled");
 
-        let info =
-            model_info_from_entry(&MODELS[0], 4 * 1024 * 1024 * 1024, &writable, Some(&bundled));
+        let info = model_info_from_entry(
+            &MODELS[0],
+            4 * 1024 * 1024 * 1024,
+            &writable,
+            Some(&bundled),
+        );
 
         assert!(info.is_downloaded);
         assert!(info.is_bundled);
@@ -453,8 +455,12 @@ mod tests {
         std::fs::write(writable.join("ggml-tiny.bin"), b"weights").expect("write downloaded");
         std::fs::write(bundled.join("ggml-tiny.bin"), b"weights").expect("write bundled");
 
-        let info =
-            model_info_from_entry(&MODELS[0], 4 * 1024 * 1024 * 1024, &writable, Some(&bundled));
+        let info = model_info_from_entry(
+            &MODELS[0],
+            4 * 1024 * 1024 * 1024,
+            &writable,
+            Some(&bundled),
+        );
 
         assert!(info.is_downloaded);
         assert!(info.is_bundled);
