@@ -12,6 +12,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const quiet = process.argv.includes("--quiet") || process.argv.includes("-q");
 
 const version = readVersion();
+const releaseTag = `v${version}`;
 const windowsInstaller = `Diarvox_${version}_x64-setup.exe`;
 const linuxAppImage = `Diarvox_${version}_amd64.AppImage`;
 const linuxDeb = `Diarvox_${version}_amd64.deb`;
@@ -29,6 +30,11 @@ syncFile(
   "src-tauri/Cargo.toml",
   /^(\s*version\s*=\s*")[^"]*(")/m,
   `$1${version}$2`,
+);
+syncFile(
+  "website/src/site.ts",
+  /(const RELEASE_TAG\s*=\s*')v[^']+(';)/,
+  `$1${releaseTag}$2`,
 );
 syncFile(
   "website/src/site.ts",

@@ -451,9 +451,6 @@ jobs:
         with:
           tag_name: ${{ needs.validate.outputs.tag }}
           name: Diarvox ${{ needs.validate.outputs.version }}
-          # First release: keep this draft, verify the four assets, then publish
-          # with `gh release edit v0.1.0 --draft=false` and remove this line.
-          draft: true
           generate_release_notes: true
           fail_on_unmatched_files: true
           overwrite_files: true
