@@ -13,21 +13,25 @@ const {
   description = 'Voice dictation and audio transcription for Windows and Linux with a choice of local Whisper or cloud speech-to-text providers.',
 } = Astro.props;
 
+const base = import.meta.env.BASE_URL.replace(/\/+$/, '');
+const withBase = (path: string) => `${base}${path === '/' ? '/' : path}`;
+const normalizePath = (path: string) => path.replace(/\/+$/, '') || '/';
+
 const nav = [
-  { href: '/', label: 'Home' },
-  { href: '/changelog', label: 'Changelog' },
+  { href: withBase('/'), label: 'Home' },
+  { href: withBase('/changelog'), label: 'Changelog' },
 ];
 
-const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const current = normalizePath(Astro.url.pathname);
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 ---
 <!doctype html>
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/icon.ico" sizes="any" />
-    <link rel="icon" href="/Diarvox.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/diarvox.png" />
+    <link rel="icon" href={withBase('/icon.ico')} sizes="any" />
+    <link rel="icon" href={withBase('/Diarvox.svg')} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={withBase('/diarvox.png')} />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
@@ -54,11 +58,11 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:image" content={new URL('/diarvox.png', Astro.site)} />
+    <meta property="og:image" content={new URL(withBase('/diarvox.png'), Astro.site)} />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={new URL('/diarvox.png', Astro.site)} />
+    <meta name="twitter:image" content={new URL(withBase('/diarvox.png'), Astro.site)} />
     <title>{title}</title>
   </head>
   <body>
@@ -66,16 +70,16 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     <header class="site-header">
       <div class="site-shell">
         <nav class="nav-pill" aria-label="Main navigation">
-          <a href="/" class="brand-lockup" aria-label="Diarvox home">
+          <a href={withBase('/')} class="brand-lockup" aria-label="Diarvox home">
             <span class="brand-mark" aria-hidden="true">
-              <img src="/Diarvox.svg" alt="" width="30" height="30" />
+              <img src={withBase('/Diarvox.svg')} alt="" width="30" height="30" />
             </span>
             <span>Diarvox</span>
           </a>
           <ul class="site-nav" role="list">
             {nav.map((item) => (
               <li>
-                <a href={item.href} aria-current={current === item.href ? 'page' : undefined}>{item.label}</a>
+                <a href={item.href} aria-current={current === normalizePath(item.href) ? 'page' : undefined}>{item.label}</a>
               </li>
             ))}
           </ul>
@@ -88,9 +92,9 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     </main>
     <footer class="site-footer">
       <div class="site-shell footer-inner">
-        <div><a class="footer-brand" href="/">Diarvox</a><span class="footer-tagline">Voice dictation and audio transcription for Windows and Linux</span></div>
+        <div><a class="footer-brand" href={withBase('/')}>Diarvox</a><span class="footer-tagline">Voice dictation and audio transcription for Windows and Linux</span></div>
         <nav class="footer-links" aria-label="Footer navigation">
-          <a href="/changelog">Changelog</a>
+          <a href={withBase('/changelog')}>Changelog</a>
           <a href={installerUrl} download>Windows</a>
           <a href={linuxAppImageUrl} download>Linux .AppImage</a>
           <a href={linuxDebUrl} download>Linux .deb</a>

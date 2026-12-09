@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://diarvox.app/sitemap.xml
+Sitemap: https://praxact.github.io/Diarvox/sitemap.xml
