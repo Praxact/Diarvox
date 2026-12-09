@@ -16,6 +16,7 @@ website/public/downloads/
 .env.local
 .DS_Store
 .project
+AGENTS.md
 # Stale pre-migration frontend output (removed in Phase 6)
 src/ui/dist/
 src/ui/node_modules/
