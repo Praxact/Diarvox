@@ -153,6 +153,7 @@ pub(crate) fn calibrate_host() -> Option<crate::settings::HostCalibration> {
         None,
         false,
         GpuProbeMode::Cpu,
+        false,
     ) {
         eprintln!("calibration: probe transcription failed ({e:#}) — using the fallback scale");
         return None;

@@ -112,6 +112,19 @@ pub(super) fn stderr_has_vulkan_backend(stderr: &str) -> bool {
     stderr.contains("Vulkan0 backend") || stderr.contains("ggml_vulkan")
 }
 
+/// True when the Vulkan backend is backed by a CPU implementation. Mesa's
+/// `llvmpipe` and devices reported as `PHYSICAL_DEVICE_TYPE_CPU` can initialise
+/// a Vulkan backend and produce correct output, but they are software
+/// rendering, not hardware acceleration.
+pub(super) fn stderr_indicates_software_gpu(stderr: &str) -> bool {
+    stderr.to_ascii_lowercase().contains("llvmpipe") || stderr.contains("PHYSICAL_DEVICE_TYPE_CPU")
+}
+
+/// True only when stderr confirms a Vulkan backend that is not software-backed.
+pub(super) fn gpu_backend_confirmed(stderr: &str) -> bool {
+    stderr_has_vulkan_backend(stderr) && !stderr_indicates_software_gpu(stderr)
+}
+
 /// True when `text` is a single self-contained non-speech marker that
 /// whisper-cli emits for silence/music/noise — wrapped in matching square
 /// brackets (`[Music]`, `[BLANK_AUDIO]`) OR parentheses (`(clipper buzzing)`,
@@ -328,5 +341,32 @@ mod tests {
         assert!(!stderr_has_vulkan_backend(cpu));
         let empty = "";
         assert!(!stderr_has_vulkan_backend(empty));
+    }
+
+    #[test]
+    fn gpu_backend_confirmed_should_accept_hardware_vulkan() {
+        let stderr =
+            "whisper_backend_init_gpu: using Vulkan0 backend\nggml_vulkan: Found 1 Vulkan devices\n";
+        assert!(gpu_backend_confirmed(stderr));
+    }
+
+    #[test]
+    fn gpu_backend_confirmed_should_reject_cpu_fallback_and_empty_stderr() {
+        let cpu = "whisper_backend_init_cpu: using CPU backend\nwhisper_print_timings: total time = 130.0s\n";
+        assert!(!gpu_backend_confirmed(cpu));
+        assert!(!gpu_backend_confirmed(""));
+    }
+
+    #[test]
+    fn gpu_backend_confirmed_should_reject_llvmpipe() {
+        let stderr = "ggml_vulkan: 0 = LLVMpipe (LLVM 17.0.6, 256 bits) (API: Vulkan)\n";
+        assert!(!gpu_backend_confirmed(stderr));
+    }
+
+    #[test]
+    fn gpu_backend_confirmed_should_reject_cpu_device_type() {
+        let stderr =
+            "whisper_backend_init_gpu: using Vulkan0 backend\nggml_vulkan: Device 0: type PHYSICAL_DEVICE_TYPE_CPU\n";
+        assert!(!gpu_backend_confirmed(stderr));
     }
 }

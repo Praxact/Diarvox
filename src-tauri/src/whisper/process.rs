@@ -27,7 +27,7 @@ use super::catalog::{
 };
 use super::model_spec::model_requirements;
 use super::output::{
-    parse_whisper_output, parse_whisper_segments, stderr_has_vulkan_backend, unique_temp_path,
+    gpu_backend_confirmed, parse_whisper_output, parse_whisper_segments, unique_temp_path,
     write_temp_wav_16k, WhisperSegment,
 };
 use super::WHISPER_MODEL_PATH;
@@ -85,8 +85,10 @@ pub(crate) const GPU_PROBE_MIN_SIMILARITY: f32 = 0.8;
 /// verdict now records which mode passed instead of a bare bool); 6 = cache
 /// hit restores the recorded mode (bug: a reused verdict skipped the probe
 /// body, so the fp32 workaround was dropped and the child silently ran on
-/// the fp16 kernels the probe had already rejected).
-pub(crate) const GPU_PROBE_REV: u32 = 6;
+/// the fp16 kernels the probe had already rejected); 7 = confirmed hardware
+/// Vulkan required (bug: no Vulkan ICD silently fell back to CPU, and the
+/// correct transcript made the probe report a GPU pass).
+pub(crate) const GPU_PROBE_REV: u32 = 7;
 /// Probe audio, embedded at compile time so no runtime fixture file is needed.
 const GPU_PROBE_WAV: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -264,10 +266,11 @@ pub(crate) fn whisper_cli_version() -> String {
 }
 
 /// GPU self-test canary: transcribes the embedded probe clip on the GPU path
-/// and checks for the reference phrase. Returns true when GPU output is
-/// trusted (pass) OR when the probe cannot run (missing binary/model — keep
-/// today's permissive behavior); false only on a definitive mismatch or GPU
-/// execution error. Runs once per binary version from a background thread.
+/// and checks for the reference phrase. Returns true only when a rung produces
+/// the reference output with a confirmed hardware Vulkan backend. Missing
+/// binary/model/audio, a silent CPU fallback, a software adapter, an output
+/// mismatch, or a GPU execution error all return false. Runs once per binary
+/// version from a background thread.
 pub(crate) fn run_gpu_probe() -> bool {
     let cli = find_whisper_gpu_cli_path();
     if !cli.exists() {
@@ -300,7 +303,7 @@ pub(crate) fn run_gpu_probe() -> bool {
     // GPU output. The verified wrapper would retry on CPU and launder a
     // broken-GPU result into a pass.
     for mode in [GpuProbeMode::GpuF16, GpuProbeMode::GpuF32] {
-        match transcribe_via_cli_inner(&samples, GPU_PROBE_MODEL, None, None, true, mode)
+        match transcribe_via_cli_inner(&samples, GPU_PROBE_MODEL, None, None, true, mode, true)
             .map(|(text, _, _)| text)
         {
             Ok(text) if probe_text_matches(&text) => {
@@ -375,6 +378,17 @@ pub(crate) fn probed_gpu_mode() -> GpuProbeMode {
     })
 }
 
+/// Returns the strict-mode rejection reason when a GPU run did not confirm a
+/// hardware Vulkan backend. Non-strict callers keep the permissive fallback.
+fn backend_confirmation_error(
+    use_gpu: bool,
+    require_gpu_backend: bool,
+    stderr: &str,
+) -> Option<&'static str> {
+    (use_gpu && require_gpu_backend && !gpu_backend_confirmed(stderr))
+        .then_some("whisper-cli did not confirm a hardware Vulkan backend")
+}
+
 /// Runs `whisper-cli` on the given 16k mono samples and returns the transcript.
 ///
 /// Design notes:
@@ -388,8 +402,10 @@ pub(crate) fn probed_gpu_mode() -> GpuProbeMode {
 /// - `use_gpu` selects `--device 0` (GPU) vs `-ng` (CPU). The GPU path is
 ///   trusted only after `run_gpu_probe` verifies output correctness; the
 ///   coverage guard retries once on CPU when GPU segments under-cover audio.
-/// - `--device 0` is gated on the `Vulkan0 backend` log line: on this hardware
-///   the CPU fallback is ~30× slower, so a silent fallback would look like a hang.
+/// - `--device 0` is gated on a confirmed hardware Vulkan backend: on this
+///   hardware the CPU fallback is ~30× slower, so a silent fallback would look
+///   like a hang. `require_gpu_backend` makes the probe reject that fallback;
+///   production keeps the warning and returns the transcript.
 /// - All temp files are removed on every exit path via scopeguard.
 pub(super) fn transcribe_via_cli_inner(
     samples: &[f32],
@@ -398,6 +414,7 @@ pub(super) fn transcribe_via_cli_inner(
     initial_prompt: Option<&str>,
     use_gpu: bool,
     mode: GpuProbeMode,
+    require_gpu_backend: bool,
 ) -> Result<(String, f32, Vec<WhisperSegment>)> {
     // Linux has separate CPU and Vulkan binaries; a forced GPU setting on a
     // machine without the Vulkan sidecar (or without libvulkan.so.1) must fall
@@ -540,17 +557,20 @@ pub(super) fn transcribe_via_cli_inner(
 
     // Vulkan log-gate: whisper.cpp prints `using Vulkan0 backend` on stderr when
     // `--device 0` succeeds. If absent on the GPU path, this is a CPU fallback
-    // (≈130s on this hardware) — surface a visible warning instead of silently
-    // regressing. (Skipped on the verified-fallback CPU path, where absence
-    // is expected.)
-    let saw_vulkan = stderr_has_vulkan_backend(&stderr);
-    if use_gpu && !saw_vulkan {
-        eprintln!(
-            "WARN: whisper-cli stderr did not contain Vulkan backend line — possible CPU fallback (will be ~30× slower). stderr tail:\n{}",
+    // (≈130s on this hardware). The probe requires positive hardware-backed
+    // Vulkan evidence; production keeps the warning and returns the transcript
+    // so a driver/GPU regression is visible instead of looking like a hang.
+    if let Some(message) = backend_confirmation_error(use_gpu, require_gpu_backend, &stderr) {
+        anyhow::bail!(
+            "{message}; stderr tail:\n{}",
             &stderr[stderr.len().saturating_sub(2000)..]
         );
-        // Proceed — transcript may still be valid, but the warning makes a driver/GPU
-        // regression visible rather than looking like a hang.
+    }
+    if use_gpu && !gpu_backend_confirmed(&stderr) {
+        eprintln!(
+            "WARN: whisper-cli did not confirm a hardware Vulkan backend — possible CPU/software fallback (will be ~30× slower). stderr tail:\n{}",
+            &stderr[stderr.len().saturating_sub(2000)..]
+        );
     }
 
     if !status.success() {
@@ -604,8 +624,15 @@ pub(crate) fn transcribe_via_cli(
     mode: GpuProbeMode,
 ) -> Result<(String, Vec<WhisperSegment>)> {
     let clip_secs = samples.len() as f32 / 16000.0;
-    let (transcript, coverage, segments) =
-        transcribe_via_cli_inner(samples, model_file, language, initial_prompt, use_gpu, mode)?;
+    let (transcript, coverage, segments) = transcribe_via_cli_inner(
+        samples,
+        model_file,
+        language,
+        initial_prompt,
+        use_gpu,
+        mode,
+        false,
+    )?;
     // Coverage guard (GPU path only): a silently-degraded GPU backend returns
     // exit 0 with truncated output (observed: 2.0s of segments from a 6.5s
     // clip). Timestamped-segment coverage far below the audio length on
@@ -622,6 +649,7 @@ pub(crate) fn transcribe_via_cli(
             initial_prompt,
             false,
             GpuProbeMode::Cpu,
+            false,
         )?;
         return Ok((cpu_transcript, cpu_segments));
     }
@@ -681,6 +709,32 @@ mod tests {
         // Just under the threshold is the case the guard exists for.
         assert!(coverage_retry_needed(true, 6.5, COVERAGE_MIN_RATIO - 0.01));
     }
+
+    #[test]
+    fn backend_confirmation_error_should_be_none_when_gpu_is_not_strict() {
+        let cpu = "whisper_backend_init_cpu: using CPU backend\n";
+        assert!(backend_confirmation_error(false, true, cpu).is_none());
+        assert!(backend_confirmation_error(true, false, cpu).is_none());
+    }
+
+    #[test]
+    fn backend_confirmation_error_should_reject_strict_gpu_run_without_hardware_vulkan() {
+        let cpu = "whisper_backend_init_cpu: using CPU backend\n";
+        assert!(backend_confirmation_error(true, true, cpu).is_some());
+    }
+
+    #[test]
+    fn backend_confirmation_error_should_accept_strict_gpu_run_with_hardware_vulkan() {
+        let gpu = "whisper_backend_init_gpu: using Vulkan0 backend\n";
+        assert!(backend_confirmation_error(true, true, gpu).is_none());
+    }
+
+    #[test]
+    fn backend_confirmation_error_should_reject_software_vulkan_backend() {
+        let llvmpipe = "ggml_vulkan: 0 = LLVMpipe (LLVM 17.0.6, 256 bits)\n";
+        assert!(backend_confirmation_error(true, true, llvmpipe).is_some());
+    }
+
     use super::super::testutil::load_test_wav_16k;
 
     #[test]
