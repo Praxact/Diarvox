@@ -31,6 +31,8 @@ pub struct HealthSnapshot {
     pub cli_present: bool,
     pub hotkey: String,
     pub hotkey_mode: String,
+    /// Listener failure blocking the hotkey, or `None` when it is working.
+    pub hotkey_error: Option<String>,
     pub gpu_verified: Option<bool>,
     /// Device a transcription will actually use, given the current `compute`
     /// setting. `None` while the GPU self-test is still pending.
@@ -81,6 +83,7 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
     };
     let llm_key_present = has_llm_key(&settings);
     let llm_ready = llm_cleanup_ready(&settings, llm_key_present);
+    let hotkey_error = state.hotkey_error.lock().clone();
     HealthSnapshot {
         provider: settings.whisper_provider.clone(),
         model: settings.whisper_model.clone(),
@@ -101,6 +104,7 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
         cli_present: find_whisper_cli_path().exists(),
         hotkey: settings.hotkey.clone(),
         hotkey_mode: settings.hotkey_mode.clone(),
+        hotkey_error,
         gpu_verified,
         active_compute,
         calibration,
@@ -251,6 +255,7 @@ mod tests {
             cli_present: true,
             hotkey: "Ctrl+Alt".into(),
             hotkey_mode: "hold".into(),
+            hotkey_error: None,
             gpu_verified: None,
             active_compute: None,
             calibration: None,

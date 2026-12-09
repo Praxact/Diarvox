@@ -33,6 +33,16 @@ fn set_last_error(state: &AppState, message: String) {
     });
 }
 
+/// Mirrors listener state into the Settings-facing error slot. A `Start` proves
+/// the listener is working again, so it clears the previous failure.
+fn record_hotkey_event(hotkey_error: &parking_lot::Mutex<Option<String>>, event: HotkeyEvent) {
+    match event {
+        HotkeyEvent::Start => *hotkey_error.lock() = None,
+        HotkeyEvent::Error(error) => *hotkey_error.lock() = Some(error.message().to_string()),
+        HotkeyEvent::Stop => {}
+    }
+}
+
 /// The daemon: hotkey hook + capture + whisper-cli subprocess + paste + overlay show/hide.
 /// Runs on a dedicated std thread; tauri's main thread keeps the event loop alive.
 pub(crate) fn run_daemon(
@@ -89,7 +99,9 @@ pub(crate) fn run_daemon(
     let mode = HotkeyMode::parse(&state.settings.lock().hotkey_mode);
     if let Err(e) = start_hotkey(hotkey_tx, combo.clone(), mode) {
         eprintln!("failed to start hotkey hook: {e:#}");
-        set_last_error(&state, format!("hotkey unavailable: {e:#}"));
+        let message = format!("hotkey unavailable: {e:#}");
+        *state.hotkey_error.lock() = Some(message.clone());
+        set_last_error(&state, message);
         let _ = tray_status.set_text("Status: Hotkey error");
         return;
     }
@@ -120,6 +132,7 @@ pub(crate) fn run_daemon(
     loop {
         match hotkey_rx.try_recv() {
             Ok(HotkeyEvent::Start) => {
+                record_hotkey_event(&state.hotkey_error, HotkeyEvent::Start);
                 if capture_stop.is_some() {
                     continue; // already recording; ignore double-press edge
                 }
@@ -279,6 +292,7 @@ pub(crate) fn run_daemon(
             }
             Ok(HotkeyEvent::Error(error)) => {
                 eprintln!("hotkey listener error: {error:?}");
+                record_hotkey_event(&state.hotkey_error, HotkeyEvent::Error(error));
                 set_last_error(&state, error.message().to_string());
                 let _ = tray_status.set_text("Status: Hotkey error");
             }
@@ -286,5 +300,34 @@ pub(crate) fn run_daemon(
                 std::thread::sleep(Duration::from_millis(20));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hotkey::HotkeyError;
+    use parking_lot::Mutex;
+
+    #[test]
+    fn hotkey_error_should_clear_when_start_arrives() {
+        let hotkey_error = Mutex::new(Some("hotkey unavailable".into()));
+
+        record_hotkey_event(&hotkey_error, HotkeyEvent::Start);
+
+        assert!(hotkey_error.lock().is_none());
+    }
+
+    #[test]
+    fn hotkey_error_should_store_the_actionable_listener_message() {
+        let hotkey_error = Mutex::new(None);
+
+        record_hotkey_event(
+            &hotkey_error,
+            HotkeyEvent::Error(HotkeyError::PermissionDenied),
+        );
+
+        let message = hotkey_error.lock().clone().expect("error recorded");
+        assert!(message.contains("input group"));
     }
 }

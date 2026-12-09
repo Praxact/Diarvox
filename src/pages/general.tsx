@@ -21,6 +21,7 @@ export default function GeneralPage({
   // once on mount.
   const [activeCompute, setActiveCompute] = useState<string | undefined>()
   const [calibration, setCalibration] = useState<CalibrationInfo | null>(null)
+  const [hotkeyError, setHotkeyError] = useState<string | undefined>()
   const [isRecalibrating, setIsRecalibrating] = useState(false)
   const [recalibrateNotice, setRecalibrateNotice] = useState<string>()
   useEffect(() => {
@@ -30,6 +31,7 @@ export default function GeneralPage({
       if (cancelled) return
       setActiveCompute(health?.active_compute ?? undefined)
       setCalibration(health?.calibration ?? null)
+      setHotkeyError(health?.hotkey_error ?? undefined)
     }
     void read()
     const timer = setInterval(read, 2000)
@@ -62,6 +64,7 @@ export default function GeneralPage({
           onHotkeyChange={(hk) => onUpdate('hotkey', hk)}
           hotkeyMode={settings.hotkeyMode}
           onHotkeyModeChange={(m) => onUpdate('hotkeyMode', m)}
+          hotkeyError={hotkeyError}
         />
 
         <Audio

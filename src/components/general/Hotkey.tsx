@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { Info, Keyboard } from 'lucide-react'
+import { Info, Keyboard, TriangleAlert } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -119,11 +120,12 @@ function HotkeyCapture({ value, onChange }: { value: string; onChange: (v: strin
   )
 }
 
-function General({ hotkey, onHotkeyChange, hotkeyMode, onHotkeyModeChange }: {
+function General({ hotkey, onHotkeyChange, hotkeyMode, onHotkeyModeChange, hotkeyError }: {
   hotkey: string
   onHotkeyChange: (v: string) => void
   hotkeyMode: 'hold' | 'toggle'
   onHotkeyModeChange: (v: 'hold' | 'toggle') => void
+  hotkeyError?: string | null
 }) {
   return (
     <Card className="w-full">
@@ -135,6 +137,20 @@ function General({ hotkey, onHotkeyChange, hotkeyMode, onHotkeyModeChange }: {
         <CardDescription>The key that starts dictation. Language is auto-detected per utterance.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
+        {hotkeyError && (
+          <Alert variant="destructive">
+            <TriangleAlert aria-hidden />
+            <AlertTitle>Hotkey unavailable</AlertTitle>
+            <AlertDescription>
+              <p>{hotkeyError}</p>
+              <pre className="my-2 overflow-x-auto rounded-md border bg-muted px-3 py-2 font-mono text-xs text-foreground">
+                <code>sudo usermod -aG input $USER</code>
+              </pre>
+              <p>Run that command, then log out and back in.</p>
+            </AlertDescription>
+          </Alert>
+        )}
+
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor="hotkey" className="flex items-center gap-1.5">

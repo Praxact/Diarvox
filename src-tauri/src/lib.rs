@@ -134,6 +134,9 @@ pub struct AppState {
     pub settings: parking_lot::Mutex<DictationSettings>,
     /// Most recent daemon failure, surfaced on the dashboard (cleared on success).
     pub last_error: parking_lot::Mutex<Option<LastError>>,
+    /// Listener failure that blocks the hotkey, surfaced in Settings. Cleared
+    /// by the next successful `HotkeyEvent::Start`.
+    pub hotkey_error: parking_lot::Mutex<Option<String>>,
     /// GPU self-test verdict for this run: None = probe pending (CPU-safe
     /// default applies), Some(ok) = probe completed or cached verdict loaded.
     pub gpu_verified: parking_lot::Mutex<Option<bool>>,
@@ -207,6 +210,7 @@ pub fn run() {
     let state = Arc::new(AppState {
         settings: parking_lot::Mutex::new(settings),
         last_error: parking_lot::Mutex::new(None),
+        hotkey_error: parking_lot::Mutex::new(None),
         // Fail-closed: stays None (→ CPU) until the background probe thread
         // below records a verdict.
         gpu_verified: parking_lot::Mutex::new(None),

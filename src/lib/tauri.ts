@@ -306,6 +306,8 @@ export interface HealthSnapshot {
   cli_present: boolean;
   hotkey: string;
   hotkey_mode: string;
+  /** Listener failure blocking the hotkey, or null when it is working. */
+  hotkey_error?: string | null;
   gpu_verified: boolean | null;
   /** Device a transcription will use, given the current `compute` setting.
    *  Null while the GPU self-test is still pending. */
