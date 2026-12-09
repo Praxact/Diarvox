@@ -3,6 +3,10 @@
 //! The desktop entry points at the AppImage when one launched the app, so
 //! moving or reinstalling the image updates the command on the next launch.
 //! A plain install falls back to the current executable path.
+//!
+//! The entry also carries `TryExec`, so desktop environments ignore it once the
+//! executable is gone (for example after removing the .deb). The file itself is
+//! left in place; only the launch is suppressed.
 
 use std::path::{Path, PathBuf};
 
@@ -80,9 +84,11 @@ fn desktop_entry(executable: &Path) -> String {
          Type=Application\n\
          Name=Diarvox\n\
          Exec={} --minimized\n\
+         TryExec={}\n\
          Terminal=false\n\
          X-GNOME-Autostart-enabled=true\n",
-        quote_exec_arg(&executable.to_string_lossy())
+        quote_exec_arg(&executable.to_string_lossy()),
+        executable.to_string_lossy()
     )
 }
 
@@ -126,11 +132,21 @@ mod tests {
 
     #[test]
     fn desktop_entry_should_quote_the_executable_and_pass_minimized() {
-        let entry = desktop_entry(Path::new("/opt/My Apps/Diarvox"));
+        let entry = desktop_entry(Path::new("/opt/Diarvox"));
 
-        assert!(entry.contains("Exec=\"/opt/My Apps/Diarvox\" --minimized"));
+        assert!(entry.contains("Exec=\"/opt/Diarvox\" --minimized"));
+        assert!(entry.contains("TryExec=/opt/Diarvox"));
         assert!(entry.contains("[Desktop Entry]"));
         assert!(entry.contains("Type=Application"));
+    }
+
+    #[test]
+    fn desktop_entry_should_add_unquoted_try_exec_for_paths_with_spaces() {
+        let entry = desktop_entry(Path::new("/opt/My Apps/Diarvox"));
+
+        assert!(entry
+            .lines()
+            .any(|line| line == "TryExec=/opt/My Apps/Diarvox"));
     }
 
     #[test]
