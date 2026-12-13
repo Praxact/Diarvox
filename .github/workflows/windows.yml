@@ -1,0 +1,200 @@
+name: Windows build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  MODEL_URL: https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
+  MODEL_SHA256: 60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe
+  MODEL_SIZE: "147951465"
+
+jobs:
+  checks:
+    name: Windows checks
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Sync app version
+        run: npm run sync-version
+
+      - name: Frontend checks
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run build
+
+      - name: Check for removed upstream references
+        run: npm run check:removed-upstream
+
+      - name: Rust checks
+        run: |
+          cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path src-tauri/Cargo.toml
+
+  installer:
+    name: Build Windows installer
+    needs: checks
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Sync app version
+        run: npm run sync-version
+
+      - name: Fetch the bundled base model
+        run: |
+          New-Item -ItemType Directory -Force -Path models | Out-Null
+          curl.exe --fail --location --retry 3 --retry-delay 2 `
+            --output models/ggml-base.bin $env:MODEL_URL
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not download the base model."
+          }
+
+          $model = Get-Item -LiteralPath models/ggml-base.bin
+          if ($model.Length -ne [long]$env:MODEL_SIZE) {
+            throw "Base model size $($model.Length) does not match $env:MODEL_SIZE."
+          }
+
+          $hash = (Get-FileHash -LiteralPath $model.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne $env:MODEL_SHA256) {
+            throw "Base model SHA-256 $hash does not match $env:MODEL_SHA256."
+          }
+
+      - name: Verify bundled Windows resources
+        run: |
+          $required = @(
+            "vendor/whisper/whisper-cli.exe",
+            "vendor/whisper/whisper.dll",
+            "vendor/whisper/ggml.dll",
+            "vendor/whisper/ggml-base.dll",
+            "vendor/whisper/ggml-cpu.dll",
+            "vendor/whisper/ggml-vulkan.dll",
+            "vendor/nemo/nemo-speech.exe",
+            "vendor/nemo/ggml.dll",
+            "vendor/nemo/ggml-base.dll",
+            "vendor/nemo/ggml-cpu.dll",
+            "vendor/nemo/llama.dll",
+            "vendor/nemo/nemo_speech_asr.dll",
+            "vendor/nemo/nemo_speech_asr_c.dll",
+            "vendor/nemo/nemo_speech_nmt.dll",
+            "vendor/nemo/nemo_speech_nmt_c.dll",
+            "vendor/nemo/nemo_speech_tts.dll",
+            "vendor/nemo/LICENSE.apache-2.0",
+            "vendor/nemo/NOTICE",
+            "vendor/nemo/THIRD_PARTY_NOTICES.md",
+            "vendor/nemo/LICENSE.openmdw-1.1"
+          )
+
+          $missing = $required | Where-Object {
+            -not (Test-Path -LiteralPath $_ -PathType Leaf)
+          }
+          if ($missing) {
+            throw "Missing bundled Windows resources:`n$($missing -join "`n")"
+          }
+
+      - name: Verify installer icon
+        run: |
+          $conf = Get-Content -LiteralPath src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $installerIcon = $conf.bundle.windows.nsis.installerIcon
+          if ($installerIcon -ne "icons/icon.ico") {
+            throw "bundle.windows.nsis.installerIcon must be icons/icon.ico, found '$installerIcon'."
+          }
+          if (-not (Test-Path -LiteralPath src-tauri/icons/icon.ico -PathType Leaf)) {
+            throw "src-tauri/icons/icon.ico does not exist."
+          }
+
+      - name: Build Windows installer
+        run: |
+          npx --no-install tauri build --bundles nsis
+          if ($LASTEXITCODE -ne 0) {
+            throw "Tauri Windows build failed."
+          }
+
+      - name: Collect Windows installer
+        run: |
+          $version = (Get-Content -LiteralPath shared/app-version.json -Raw | ConvertFrom-Json).version
+          $expected = "Diarvox_${version}_x64-setup.exe"
+          $built = "src-tauri/target/release/bundle/nsis/$expected"
+
+          if (-not (Test-Path -LiteralPath $built -PathType Leaf)) {
+            Get-ChildItem -LiteralPath src-tauri/target/release/bundle/nsis -ErrorAction SilentlyContinue
+            throw "Expected installer '$expected' was not produced."
+          }
+          if ((Get-Item -LiteralPath $built).Length -le 0) {
+            throw "Installer '$expected' is empty."
+          }
+
+          New-Item -ItemType Directory -Force -Path dist-artifacts | Out-Null
+          Copy-Item -LiteralPath $built -Destination "dist-artifacts/$expected"
+          Get-ChildItem -LiteralPath dist-artifacts | Format-Table Name, Length
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: diarvox-windows-x64
+          path: dist-artifacts/
+          if-no-files-found: error
+          retention-days: 14
