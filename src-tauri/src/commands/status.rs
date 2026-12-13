@@ -58,14 +58,51 @@ pub struct CalibrationInfo {
 }
 
 #[tauri::command]
-pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
+pub(crate) async fn get_health(state: State<'_, Arc<AppState>>) -> Result<HealthSnapshot, String> {
     let settings = state.settings.lock().clone();
-    let local = settings.whisper_provider == "local";
-    // Copy the probe verdict out before building the snapshot. A guard held in a
-    // struct-literal field survives until the end of the statement, so taking it
-    // inline and then calling a helper that locks again would deadlock — the
-    // mutex is not reentrant.
     let gpu_verified = *state.gpu_verified.lock();
+    let hotkey_error = state.hotkey_error.lock().clone();
+    let local = settings.whisper_provider == "local";
+    let whisper_provider = settings.whisper_provider.clone();
+    let llm_provider = settings.llm_provider.clone();
+    let cleanup_enabled = settings.llm_cleanup_enabled;
+    // One bounded keyring task for both checks so a hung Secret Service cannot
+    // stack two 10s timeouts before the dashboard gets a snapshot.
+    let (key_present, llm_key_present) = super::keys::run_keyring(move || {
+        let key_present = if local {
+            false
+        } else {
+            crate::provider_keys::has_provider_key(&whisper_provider)?
+        };
+        let llm_key_present = if cleanup_enabled && llm_provider != "local" {
+            crate::provider_keys::has_provider_key(&llm_provider)?
+        } else {
+            false
+        };
+        Ok((key_present, llm_key_present))
+    })
+    .await
+    .unwrap_or_else(|error| {
+        eprintln!("warning: failed to check saved API keys: {error}");
+        (false, false)
+    });
+    Ok(health_snapshot(
+        settings,
+        gpu_verified,
+        hotkey_error,
+        key_present,
+        llm_key_present,
+    ))
+}
+
+fn health_snapshot(
+    settings: crate::settings::DictationSettings,
+    gpu_verified: Option<bool>,
+    hotkey_error: Option<String>,
+    key_present: bool,
+    llm_key_present: bool,
+) -> HealthSnapshot {
+    let local = settings.whisper_provider == "local";
     let active_compute = active_compute_label(&settings, gpu_verified);
     let calibration = calibration_info(&settings);
     let model_info = if local {
@@ -81,21 +118,14 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
     } else {
         true
     };
-    let llm_key_present = has_llm_key(&settings);
     let llm_ready = llm_cleanup_ready(&settings, llm_key_present);
-    let hotkey_error = state.hotkey_error.lock().clone();
     HealthSnapshot {
         provider: settings.whisper_provider.clone(),
         model: settings.whisper_model.clone(),
         model_downloaded,
         model_info,
         mic: settings.mic_device_id.clone(),
-        key_present: if local {
-            // Local needs no key; the dashboard shows n/a for it.
-            false
-        } else {
-            crate::provider_keys::has_provider_key(&settings.whisper_provider)
-        },
+        key_present,
         llm_cleanup_enabled: settings.llm_cleanup_enabled,
         llm_provider: settings.llm_provider.clone(),
         llm_model: settings.llm_model.clone(),
@@ -109,14 +139,6 @@ pub(crate) fn get_health(state: State<'_, Arc<AppState>>) -> HealthSnapshot {
         active_compute,
         calibration,
     }
-}
-
-/// Cloud cleanup needs a key; self-hosted cleanup does not. When cleanup is
-/// disabled the key is not part of readiness, so skip the keyring lookup.
-fn has_llm_key(settings: &crate::settings::DictationSettings) -> bool {
-    settings.llm_cleanup_enabled
-        && settings.llm_provider != "local"
-        && crate::provider_keys::has_provider_key(&settings.llm_provider)
 }
 
 /// Mirrors the validation `clean_or_raw` does before attempting cleanup. A

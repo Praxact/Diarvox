@@ -26,11 +26,27 @@ pub(crate) struct CloudSttModelList {
 /// shows a quiet note instead of an error state.
 #[tauri::command]
 pub(crate) async fn list_cloud_stt_models(provider: String) -> CloudSttModelList {
-    let Some(key) = crate::provider_keys::get_provider_key(&provider) else {
-        return CloudSttModelList {
-            models: Vec::new(),
-            error: None,
-        };
+    let key = {
+        let provider = provider.clone();
+        crate::commands::keys::run_keyring(move || {
+            crate::provider_keys::get_provider_key(&provider)
+        })
+        .await
+    };
+    let key = match key {
+        Ok(Some(key)) => key,
+        Ok(None) => {
+            return CloudSttModelList {
+                models: Vec::new(),
+                error: None,
+            }
+        }
+        Err(error) => {
+            return CloudSttModelList {
+                models: Vec::new(),
+                error: Some(error),
+            }
+        }
     };
     match whisper::discover_cloud_stt_models(&provider, &key).await {
         Ok(models) => {

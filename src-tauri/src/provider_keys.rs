@@ -16,6 +16,11 @@ pub(crate) const KEYRING_SERVICE: &str = "com.diarvox.providers";
 const LEGACY_PROVIDERS_SERVICE: &str = "com.localdictation.providers";
 const LEGACY_LLM_SERVICE: &str = "com.localdictation.llm";
 const LEGACY_WHISPER_SERVICE: &str = "com.localdictation.whisper";
+const LEGACY_SERVICES: [&str; 3] = [
+    LEGACY_PROVIDERS_SERVICE,
+    LEGACY_LLM_SERVICE,
+    LEGACY_WHISPER_SERVICE,
+];
 
 fn keyring_entry(service: &str, provider: &str) -> Result<Entry, String> {
     Entry::new(service, provider).map_err(keyring_error)
@@ -37,9 +42,14 @@ fn keyring_error(error: keyring::Error) -> String {
     }
 }
 
-fn read_key(service: &str, provider: &str) -> Option<String> {
-    let key = keyring_entry(service, provider).ok()?.get_password().ok()?;
-    (!key.is_empty()).then_some(key)
+fn read_key(service: &str, provider: &str) -> Result<Option<String>, String> {
+    let entry = keyring_entry(service, provider)?;
+    match entry.get_password() {
+        Ok(key) if key.is_empty() => Ok(None),
+        Ok(key) => Ok(Some(key)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(keyring_error(error)),
+    }
 }
 
 fn write_key(service: &str, provider: &str, key: &str) -> Result<(), String> {
@@ -48,44 +58,48 @@ fn write_key(service: &str, provider: &str, key: &str) -> Result<(), String> {
         .map_err(keyring_error)
 }
 
-fn delete_key(service: &str, provider: &str) {
-    if let Ok(entry) = keyring_entry(service, provider) {
-        let _ = entry.delete_password();
+fn delete_key(service: &str, provider: &str) -> Result<(), String> {
+    match keyring_entry(service, provider)?.delete_password() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(error) => Err(keyring_error(error)),
     }
 }
 
-fn migration_key(
-    providers: Option<String>,
-    llm: Option<String>,
-    whisper: Option<String>,
-) -> Option<String> {
-    providers.or(llm).or(whisper)
+fn first_legacy_key(
+    mut read: impl FnMut(&str) -> Result<Option<String>, String>,
+) -> Result<Option<String>, String> {
+    for service in LEGACY_SERVICES {
+        if let Some(key) = read(service)? {
+            return Ok(Some(key));
+        }
+    }
+    Ok(None)
 }
 
-fn legacy_key(provider: &str) -> Option<String> {
-    migration_key(
-        read_key(LEGACY_PROVIDERS_SERVICE, provider),
-        read_key(LEGACY_LLM_SERVICE, provider),
-        read_key(LEGACY_WHISPER_SERVICE, provider),
-    )
+fn legacy_key(provider: &str) -> Result<Option<String>, String> {
+    first_legacy_key(|service| read_key(service, provider))
 }
 
 /// Returns the stored provider key, migrating a legacy feature-scoped entry.
-pub(crate) fn get_provider_key(provider: &str) -> Option<String> {
+pub(crate) fn get_provider_key(provider: &str) -> Result<Option<String>, String> {
     let provider = provider.trim();
     if provider.is_empty() {
-        return None;
+        return Ok(None);
     }
-    if let Some(key) = read_key(KEYRING_SERVICE, provider) {
-        return Some(key);
+    if let Some(key) = read_key(KEYRING_SERVICE, provider)? {
+        return Ok(Some(key));
     }
-    let key = legacy_key(provider)?;
-    let _ = write_key(KEYRING_SERVICE, provider, &key);
-    Some(key)
+    let Some(key) = legacy_key(provider)? else {
+        return Ok(None);
+    };
+    if let Err(error) = write_key(KEYRING_SERVICE, provider, &key) {
+        eprintln!("warning: failed to migrate provider key: {error}");
+    }
+    Ok(Some(key))
 }
 
-pub(crate) fn has_provider_key(provider: &str) -> bool {
-    get_provider_key(provider).is_some()
+pub(crate) fn has_provider_key(provider: &str) -> Result<bool, String> {
+    get_provider_key(provider).map(|key| key.is_some())
 }
 
 /// Returns the last four characters of a key for a non-secret UI hint.
@@ -130,43 +144,78 @@ pub(crate) fn set_provider_key(provider: &str, key: &str) -> Result<(), String> 
     }
     let key = key.trim();
     if key.is_empty() {
-        delete_key(KEYRING_SERVICE, provider);
-        delete_key(LEGACY_PROVIDERS_SERVICE, provider);
-        delete_key(LEGACY_LLM_SERVICE, provider);
-        delete_key(LEGACY_WHISPER_SERVICE, provider);
+        delete_key(KEYRING_SERVICE, provider)?;
+        for service in LEGACY_SERVICES {
+            delete_key(service, provider)?;
+        }
         return Ok(());
     }
     write_key(KEYRING_SERVICE, provider, key)?;
-    delete_key(LEGACY_PROVIDERS_SERVICE, provider);
-    delete_key(LEGACY_LLM_SERVICE, provider);
-    delete_key(LEGACY_WHISPER_SERVICE, provider);
+    for service in LEGACY_SERVICES {
+        if let Err(error) = delete_key(service, provider) {
+            eprintln!("warning: failed to clear a legacy provider key: {error}");
+        }
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
 
     #[test]
-    fn migration_prefers_providers_then_llm_then_whisper() {
+    fn first_legacy_key_should_return_the_first_match_without_reading_later_services() {
+        let reads = RefCell::new(Vec::new());
+
+        let key = first_legacy_key(|service| {
+            reads.borrow_mut().push(service.to_string());
+            Ok((service == LEGACY_LLM_SERVICE).then(|| "llm".to_string()))
+        })
+        .expect("legacy read succeeds");
+
+        assert_eq!(key.as_deref(), Some("llm"));
         assert_eq!(
-            migration_key(
-                Some("providers".into()),
-                Some("llm".into()),
-                Some("whisper".into())
-            )
-            .as_deref(),
-            Some("providers")
+            *reads.borrow(),
+            vec![
+                LEGACY_PROVIDERS_SERVICE.to_string(),
+                LEGACY_LLM_SERVICE.to_string()
+            ]
         );
+    }
+
+    #[test]
+    fn first_legacy_key_should_stop_on_the_first_read_error() {
+        let reads = RefCell::new(0usize);
+
+        let error = first_legacy_key(|_| {
+            *reads.borrow_mut() += 1;
+            Err("keyring unavailable".to_string())
+        })
+        .expect_err("read errors must be surfaced");
+
+        assert_eq!(error, "keyring unavailable");
+        assert_eq!(*reads.borrow(), 1);
+    }
+
+    #[test]
+    fn first_legacy_key_should_check_all_services_when_none_match() {
+        let reads = RefCell::new(Vec::new());
+
+        let key = first_legacy_key(|service| {
+            reads.borrow_mut().push(service.to_string());
+            Ok(None)
+        })
+        .expect("legacy read succeeds");
+
+        assert_eq!(key, None);
         assert_eq!(
-            migration_key(None, Some("llm".into()), Some("whisper".into())).as_deref(),
-            Some("llm")
+            *reads.borrow(),
+            LEGACY_SERVICES
+                .iter()
+                .map(|service| service.to_string())
+                .collect::<Vec<_>>()
         );
-        assert_eq!(
-            migration_key(None, None, Some("whisper".into())).as_deref(),
-            Some("whisper")
-        );
-        assert_eq!(migration_key(None, None, None), None);
     }
 
     #[test]

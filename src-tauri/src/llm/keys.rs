@@ -10,9 +10,9 @@ pub(crate) fn allowed_provider(provider: &str) -> bool {
     catalog::is_supported(provider)
 }
 
-pub(crate) fn get_llm_api_key(provider: &str) -> Option<String> {
+pub(crate) fn get_llm_api_key(provider: &str) -> Result<Option<String>, String> {
     if !allowed_provider(provider) {
-        return None;
+        return Ok(None);
     }
     provider_keys::get_provider_key(provider)
 }

@@ -2,7 +2,10 @@ use crate::AppState;
 use crate::{provider_keys, whisper};
 use serde::Serialize;
 use std::sync::Arc;
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, State};
+
+const KEYRING_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// UI-safe key status: presence plus a non-secret last-four hint.
 #[derive(Serialize)]
@@ -22,42 +25,83 @@ impl ApiKeyStatus {
     }
 }
 
+fn keyring_timeout_error() -> String {
+    let message = format!(
+        "Timed out after {}s waiting for the system keyring",
+        KEYRING_TIMEOUT.as_secs()
+    );
+    #[cfg(target_os = "linux")]
+    {
+        format!(
+            "{message}. API keys require a running Secret Service (GNOME Keyring or KWallet) on Linux."
+        )
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        message
+    }
+}
+
+/// Runs a blocking keyring operation without blocking Tauri's UI thread.
+pub(crate) async fn run_keyring<T, F>(task: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T, String> + Send + 'static,
+{
+    // yagni: the keyring API is synchronous and cannot be cancelled; the timeout
+    // bounds the UI wait, but the worker may finish in the background.
+    let joined = tokio::time::timeout(KEYRING_TIMEOUT, tokio::task::spawn_blocking(task))
+        .await
+        .map_err(|_| keyring_timeout_error())?;
+    match joined {
+        Ok(result) => result,
+        Err(error) => Err(format!("Keyring task failed: {error}")),
+    }
+}
+
 /// Returns whether a key is stored and its last-four hint. Never returns the key.
 #[tauri::command]
-pub(crate) fn get_api_key_status(provider: String) -> ApiKeyStatus {
-    key_status(&provider, provider_keys::get_provider_key)
+pub(crate) async fn get_api_key_status(provider: String) -> Result<ApiKeyStatus, String> {
+    key_status(provider, provider_keys::get_provider_key).await
 }
 
 /// Stores or deletes the shared provider key. Empty `key` deletes it for both
 /// transcription and cleanup.
 #[tauri::command]
-pub(crate) fn set_api_key(app: AppHandle, provider: String, key: String) -> Result<(), String> {
-    let key = key.trim();
-    store_key_and_notify(&app, &provider, key, provider_keys::set_provider_key)
+pub(crate) async fn set_api_key(
+    app: AppHandle,
+    provider: String,
+    key: String,
+) -> Result<(), String> {
+    store_key_and_notify(app, provider, key, provider_keys::set_provider_key).await
 }
 
 /// Builds the IPC status for a provider's stored key via `fetch`.
-pub(crate) fn key_status(
-    provider: &str,
-    fetch: impl FnOnce(&str) -> Option<String>,
-) -> ApiKeyStatus {
-    ApiKeyStatus::from_key(fetch(provider))
+pub(crate) async fn key_status(
+    provider: String,
+    fetch: fn(&str) -> Result<Option<String>, String>,
+) -> Result<ApiKeyStatus, String> {
+    let key = run_keyring(move || fetch(&provider)).await?;
+    Ok(ApiKeyStatus::from_key(key))
 }
 
 /// Stores a provider key via `store` and broadcasts the change to the UI.
-pub(crate) fn store_key_and_notify(
-    app: &AppHandle,
-    provider: &str,
-    key: &str,
-    store: impl FnOnce(&str, &str) -> Result<(), String>,
+pub(crate) async fn store_key_and_notify(
+    app: AppHandle,
+    provider: String,
+    key: String,
+    store: fn(&str, &str) -> Result<(), String>,
 ) -> Result<(), String> {
-    store(provider, key)?;
+    let key = key.trim().to_string();
+    let provider_for_task = provider.clone();
+    let key_for_task = key.clone();
+    run_keyring(move || store(&provider_for_task, &key_for_task)).await?;
     let _ = app.emit(
         "provider-key:changed",
         serde_json::json!({
             "provider": provider,
             "hasKey": !key.is_empty(),
-            "lastFour": provider_keys::last_four(key),
+            "lastFour": provider_keys::last_four(&key),
         }),
     );
     Ok(())
@@ -70,8 +114,11 @@ pub(crate) async fn test_whisper_key(
     state: State<'_, Arc<AppState>>,
     provider: String,
 ) -> Result<(), String> {
-    let key = provider_keys::get_provider_key(&provider)
-        .ok_or_else(|| format!("No API key for {provider} — set it first"))?;
+    let key = {
+        let provider = provider.clone();
+        run_keyring(move || provider_keys::get_provider_key(&provider)).await?
+    }
+    .ok_or_else(|| format!("No API key for {provider} — set it first"))?;
     let samples = vec![0.0f32; 8000];
     // Use the model the user actually selected in Settings (falls back to provider default if empty/invalid)
     let model_from_settings = state.settings.lock().whisper_model.clone();

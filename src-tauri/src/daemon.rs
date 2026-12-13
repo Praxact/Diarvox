@@ -80,7 +80,11 @@ pub(crate) fn run_daemon(
             cli_path.display()
         );
     } else {
-        let key_present = crate::provider_keys::has_provider_key(&initial_provider);
+        let key_present =
+            crate::provider_keys::has_provider_key(&initial_provider).unwrap_or_else(|error| {
+                eprintln!("Failed to check the saved API key: {error}");
+                false
+            });
         println!(
             "whisper provider: {}  model: {}  key present: {}",
             initial_provider, initial_model, key_present
@@ -258,7 +262,8 @@ pub(crate) fn run_daemon(
                     crate::platform::restore_foreground(window);
                     std::thread::sleep(Duration::from_millis(80));
                 }
-                match inject_text(&cleaned) {
+                let restore_clipboard = state.settings.lock().restore_clipboard;
+                match inject_text(&cleaned, restore_clipboard) {
                     Ok(()) => {
                         println!("✓ pasted at cursor");
                         *state.last_error.lock() = None;

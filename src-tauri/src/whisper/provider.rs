@@ -134,7 +134,8 @@ pub(crate) fn provider_for(
         })),
         "groq" | "openai" | "openrouter" => {
             let key = get_provider_key(provider)
-                .with_context(|| format!("No API key for {provider} — set it in Settings"))?;
+                .map_err(anyhow::Error::msg)?
+                .with_context(|| format!("No API key for {provider} - set it in Settings"))?;
             cloud_provider_for(provider, model_file.to_string(), key)
         }
         _ => anyhow::bail!("Unknown whisper provider: {provider}"),

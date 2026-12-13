@@ -3,9 +3,10 @@
 use anyhow::{Context, Result};
 use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 
+use crate::paste::PasteOutcome;
 use crate::platform::{paste_modifier, PasteModifier};
 
-pub(super) fn paste() -> Result<()> {
+pub(super) fn paste() -> Result<PasteOutcome> {
     let mut enigo = Enigo::new(&Settings::default()).context("failed to init enigo")?;
     let modifier = match paste_modifier() {
         PasteModifier::Control => Key::Control,
@@ -20,5 +21,5 @@ pub(super) fn paste() -> Result<()> {
     enigo
         .key(modifier, Direction::Release)
         .context("failed to release the paste modifier")?;
-    Ok(())
+    Ok(PasteOutcome::RestoreClipboard)
 }

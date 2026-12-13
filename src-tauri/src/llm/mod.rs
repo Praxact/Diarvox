@@ -109,10 +109,14 @@ pub(crate) fn config_from_parts(
 
 pub(crate) fn provider_for(config: &LlmCleanupConfig) -> Result<CleanupProvider> {
     if config.provider.is_local() {
+        let local_key = get_llm_api_key(LOCAL_PROVIDER).unwrap_or_else(|error| {
+            eprintln!("warning: failed to read the optional local LLM key: {error}");
+            None
+        });
         return Ok(CleanupProvider::Local(rig::LocalProvider::new(
             config.base_url.clone(),
             config.model.clone(),
-            get_llm_api_key(LOCAL_PROVIDER),
+            local_key,
             config.prompt.clone(),
             config.max_tokens,
             config.temperature,
@@ -120,7 +124,9 @@ pub(crate) fn provider_for(config: &LlmCleanupConfig) -> Result<CleanupProvider>
     }
 
     let provider = config.provider.as_str();
-    let key = get_llm_api_key(provider).ok_or_else(|| anyhow!("No API key for {provider}"))?;
+    let key = get_llm_api_key(provider)
+        .map_err(anyhow::Error::msg)?
+        .ok_or_else(|| anyhow!("No API key for {provider}"))?;
     provider_for_with_key(config, key)
 }
 

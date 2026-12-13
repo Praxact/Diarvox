@@ -235,16 +235,19 @@ async fn fetch_snapshot_from(url: &str) -> Result<String, String> {
 /// Returns whether a key is stored for the LLM provider and its last-four hint.
 /// Never returns the key.
 #[tauri::command]
-pub(crate) fn get_llm_key_status(provider: String) -> ApiKeyStatus {
-    key_status(&provider, llm::get_llm_api_key)
+pub(crate) async fn get_llm_key_status(provider: String) -> Result<ApiKeyStatus, String> {
+    key_status(provider, llm::get_llm_api_key).await
 }
 
 /// Stores or deletes the shared provider key. Empty `key` deletes it for both
 /// transcription and cleanup.
 #[tauri::command]
-pub(crate) fn set_llm_key(app: AppHandle, provider: String, key: String) -> Result<(), String> {
-    let key = key.trim();
-    store_key_and_notify(&app, &provider, key, llm::set_llm_api_key)
+pub(crate) async fn set_llm_key(
+    app: AppHandle,
+    provider: String,
+    key: String,
+) -> Result<(), String> {
+    store_key_and_notify(app, provider, key, llm::set_llm_api_key).await
 }
 
 /// Runs cleanup on the fixed sample. The config is validated before keyring or
@@ -411,9 +414,11 @@ mod tests {
         assert!(!models.is_empty());
     }
 
-    #[test]
-    fn get_llm_key_status_should_be_false_for_an_unknown_provider() {
-        let status = get_llm_key_status("bedrock".into());
+    #[tokio::test]
+    async fn get_llm_key_status_should_be_false_for_an_unknown_provider() {
+        let status = get_llm_key_status("bedrock".into())
+            .await
+            .expect("unknown providers are a normal missing-key case");
 
         assert!(!status.has_key);
         assert_eq!(status.last_four, None);
