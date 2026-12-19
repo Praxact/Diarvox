@@ -55,6 +55,25 @@ jobs:
       - name: Sync app version
         run: npm run sync-version
 
+      - name: Fetch the bundled base model
+        run: |
+          New-Item -ItemType Directory -Force -Path models | Out-Null
+          curl.exe --fail --location --retry 3 --retry-delay 2 `
+            --output models/ggml-base.bin $env:MODEL_URL
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not download the base model."
+          }
+
+          $model = Get-Item -LiteralPath models/ggml-base.bin
+          if ($model.Length -ne [long]$env:MODEL_SIZE) {
+            throw "Base model size $($model.Length) does not match $env:MODEL_SIZE."
+          }
+
+          $hash = (Get-FileHash -LiteralPath $model.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne $env:MODEL_SHA256) {
+            throw "Base model SHA-256 $hash does not match $env:MODEL_SHA256."
+          }
+
       - name: Frontend checks
         run: |
           npm run typecheck
