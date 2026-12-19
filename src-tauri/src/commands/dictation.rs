@@ -1,4 +1,4 @@
-use crate::audio::capture_until_stopped;
+use crate::audio::{capture_for, capture_for_with_echo_cancellation};
 use crate::history;
 use crate::history::HistoryEntry;
 use crate::llm;
@@ -6,12 +6,12 @@ use crate::whisper;
 use crate::workspace::{FileTranscriptionResult, SAMPLE_RATE};
 use crate::AppState;
 use serde::Serialize;
-use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    Arc,
-};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::State;
+
+const TEST_DICTATION_DURATION: Duration = Duration::from_secs(3);
+
 /// Result of a dashboard test dictation: 3s capture, STT, and optional cleanup.
 /// Nothing is pasted.
 #[derive(Debug, Clone, Serialize)]
@@ -28,15 +28,16 @@ pub struct TestDictationResult {
     pub cleanup_latency_ms: u64,
 }
 
-/// Records ~3s on the configured mic, transcribes without pasting, then runs
-/// cleanup when enabled. Touches nothing else: no overlay, tray, or clipboard
-/// changes.
+/// Records 3s on the configured mic once capture is live, transcribes without
+/// pasting, then runs cleanup when enabled. Touches nothing else: no overlay,
+/// tray, history, or clipboard changes.
 #[tauri::command]
 pub(crate) async fn test_dictation(
     state: State<'_, Arc<AppState>>,
 ) -> Result<TestDictationResult, String> {
     let settings = state.settings.lock().clone();
     let mic = settings.mic_device_id.clone();
+    let echo_cancellation = settings.dictation_echo_cancellation;
     let initial_prompt =
         (!settings.initial_prompt.trim().is_empty()).then_some(settings.initial_prompt.clone());
     let model_file = settings.whisper_model.clone();
@@ -47,13 +48,13 @@ pub(crate) async fn test_dictation(
     // A plain bool is Copy + 'static, so it crosses freely.
     let use_gpu = state.local_gpu_allowed();
     let result = tokio::task::spawn_blocking(move || -> anyhow::Result<TestDictationResult> {
-        let stop = Arc::new(AtomicBool::new(false));
-        let stopper = Arc::clone(&stop);
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_secs(3));
-            stopper.store(true, Ordering::Relaxed);
-        });
-        let samples = capture_until_stopped(stop, mic, |_| {})?;
+        let samples = if echo_cancellation {
+            println!("[AEC] enabled");
+            capture_for_with_echo_cancellation(TEST_DICTATION_DURATION, mic, |_| {})?
+        } else {
+            println!("[AEC] disabled");
+            capture_for(TEST_DICTATION_DURATION, mic, |_| {})?
+        };
         let p = whisper::provider_for(&provider, &model_file, use_gpu)?;
         let stt_started = Instant::now();
         let raw_transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;

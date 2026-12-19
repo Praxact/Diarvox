@@ -41,6 +41,9 @@ pub(crate) struct MeetingSession {
     stop: Arc<AtomicBool>,
     levels: Arc<ChannelLevels>,
     started: Instant,
+    /// Approximate offset when microphone capture reported readiness, not the
+    /// timestamp of the first captured microphone sample.
+    mic_ready_at: Instant,
     state: SessionState,
     system_path: PathBuf,
     mic_path: PathBuf,
@@ -91,11 +94,13 @@ impl MeetingSession {
                 return Err(err);
             }
         };
+        let mic_ready_at = Instant::now();
 
         Ok(Self {
             stop,
             levels,
             started,
+            mic_ready_at,
             state: SessionState::Capturing,
             system_path,
             mic_path,
@@ -120,11 +125,34 @@ impl MeetingSession {
         mic?;
 
         self.persist = true;
-        Ok(MeetingRecording {
+        Ok(self.recording())
+    }
+
+    /// Dictation variant of [`stop`](Self::stop): keeps both spools for
+    /// fallback transcription even when a capture thread reports an error.
+    /// Returns the recording plus the first channel join error, if any.
+    pub(crate) fn stop_for_dictation(
+        &mut self,
+    ) -> Result<(MeetingRecording, Option<anyhow::Error>)> {
+        if self.state != SessionState::Capturing {
+            bail!("meeting session is not capturing");
+        }
+
+        self.stop.store(true, Ordering::Relaxed);
+        self.persist = true;
+        let system_error = join_capture(self.system.take(), "system").err();
+        let mic_error = join_capture(self.mic.take(), "mic").err();
+        self.state = SessionState::Stopped;
+
+        Ok((self.recording(), system_error.or(mic_error)))
+    }
+
+    fn recording(&self) -> MeetingRecording {
+        MeetingRecording {
             system_path: self.system_path.clone(),
             mic_path: self.mic_path.clone(),
             duration_secs: self.started.elapsed().as_secs_f64(),
-        })
+        }
     }
 
     /// Stops both channels and deletes the spools.
@@ -156,6 +184,15 @@ impl MeetingSession {
         self.started.elapsed().as_secs_f64()
     }
 
+    /// Approximate offset from session start until microphone capture reported
+    /// readiness. This is a capture-readiness hint, not the timestamp of the
+    /// first microphone sample.
+    pub(crate) fn mic_ready_offset_secs(&self) -> f64 {
+        self.mic_ready_at
+            .saturating_duration_since(self.started)
+            .as_secs_f64()
+    }
+
     pub(crate) fn state(&self) -> SessionState {
         self.state
     }
@@ -166,11 +203,13 @@ impl MeetingSession {
         let mic = Spool::create(spool_dir, MIC_SPOOL_NAME)?;
         let system_path = system.path().to_path_buf();
         let mic_path = mic.path().to_path_buf();
+        let started = Instant::now();
 
         Ok(Self {
             stop: Arc::new(AtomicBool::new(false)),
             levels: Arc::new(ChannelLevels::default()),
-            started: Instant::now(),
+            started,
+            mic_ready_at: started,
             state: SessionState::Capturing,
             system_path,
             mic_path,
@@ -333,6 +372,33 @@ mod tests {
             mic_path = recording.mic_path;
         }
 
+        assert!(system_path.exists());
+        assert!(mic_path.exists());
+        delete_spools(&system_path, &mic_path);
+    }
+
+    #[test]
+    fn mic_ready_offset_should_be_non_negative() {
+        let dir = temp_dir("session", "mic-ready-offset");
+        let session = MeetingSession::without_capture(&dir).unwrap();
+
+        assert!(session.mic_ready_offset_secs() >= 0.0);
+    }
+
+    #[test]
+    fn stop_for_dictation_should_keep_spools_and_return_the_join_error() {
+        let dir = temp_dir("session", "dictation-stop");
+        let mut session = MeetingSession::without_capture(&dir).unwrap();
+        session.system = Some(thread::spawn(|| -> Result<()> {
+            bail!("system capture failed")
+        }));
+
+        let (recording, join_error) = session.stop_for_dictation().unwrap();
+        let system_path = recording.system_path.clone();
+        let mic_path = recording.mic_path.clone();
+
+        assert_eq!(join_error.unwrap().to_string(), "system capture failed");
+        drop(session);
         assert!(system_path.exists());
         assert!(mic_path.exists());
         delete_spools(&system_path, &mic_path);

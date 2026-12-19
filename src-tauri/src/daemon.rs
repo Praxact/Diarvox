@@ -1,4 +1,4 @@
-use crate::audio::capture_until_stopped;
+use crate::audio::{capture_until_stopped, capture_until_stopped_with_echo_cancellation};
 use crate::history;
 use crate::history::HistoryEntry;
 use crate::hotkey::{parse_combo, start_hotkey, HotkeyEvent, HotkeyMode};
@@ -146,14 +146,27 @@ pub(crate) fn run_daemon(
                 let _ = tray_status.set_text("Status: ● Recording");
                 let _ = app.emit(STATUS_EVENT, "recording");
                 let _ = overlay.show();
-                let mic = state.settings.lock().mic_device_id.clone();
+                let (mic, echo_cancellation) = {
+                    let settings = state.settings.lock();
+                    (
+                        settings.mic_device_id.clone(),
+                        settings.dictation_echo_cancellation,
+                    )
+                };
                 let stop = Arc::new(AtomicBool::new(false));
                 let stop_clone = Arc::clone(&stop);
                 let app_for_volume = app.clone();
                 let join = std::thread::spawn(move || {
-                    capture_until_stopped(stop_clone, mic, |level| {
+                    let on_level = |level| {
                         let _ = app_for_volume.emit(VOLUME_EVENT, level);
-                    })
+                    };
+                    if echo_cancellation {
+                        println!("[AEC] enabled");
+                        capture_until_stopped_with_echo_cancellation(stop_clone, mic, on_level)
+                    } else {
+                        println!("[AEC] disabled");
+                        capture_until_stopped(stop_clone, mic, on_level)
+                    }
                 });
                 capture_stop = Some(stop);
                 capture_join = Some(join);

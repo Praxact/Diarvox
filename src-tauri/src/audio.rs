@@ -11,30 +11,110 @@ use parking_lot::Mutex;
 use rubato::{
     Resampler, SincFixedIn, SincInterpolationParameters, SincInterpolationType, WindowFunction,
 };
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+mod aec;
+
+use crate::meeting::{read_samples, MeetingSession};
+use crate::now_unix_ms;
 
 /// Safety cap for a single capture: toggle mode has no key release to end
 /// recording, so without this a forgotten session would grow the sample
 /// buffer (and the later Whisper run) without bound.
 const MAX_CAPTURE_SECS: u64 = 300;
 
-/// Resolves the configured cpal input device. `None`, an empty string, and the
-/// legacy `"default"` sentinel all mean the system default device.
-pub(crate) fn resolve_input_device(mic_device_id: Option<&str>) -> Result<cpal::Device> {
-    let host = cpal::default_host();
-    match mic_device_id {
-        Some(name) if !name.is_empty() && name != "default" => host
-            .input_devices()
-            .context("failed to enumerate input devices")?
-            .find(|d| d.name().map(|n| n == name).unwrap_or(false))
-            .with_context(|| format!("mic device not found: {name}")),
-        _ => host.default_input_device().context(
-            "no input device available — check mic permissions and that a mic is connected",
+/// Scoped temporary directory for one AEC-assisted dictation capture.
+struct DictationTempDir {
+    path: PathBuf,
+}
+
+impl DictationTempDir {
+    fn new() -> Result<Self> {
+        for _ in 0..100 {
+            let path = std::env::temp_dir().join(format!(
+                "diarvox-dictation-{}-{}",
+                std::process::id(),
+                now_unix_ms()
+            ));
+            match std::fs::create_dir(&path) {
+                Ok(()) => return Ok(Self { path }),
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                Err(err) => {
+                    return Err(err).with_context(|| {
+                        format!(
+                            "failed to create dictation temp directory: {}",
+                            path.display()
+                        )
+                    });
+                }
+            }
+        }
+        anyhow::bail!("failed to create a unique dictation temp directory")
+    }
+
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for DictationTempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+/// Returns the explicit device name, treating `None`, an empty string, and the
+/// legacy `"default"` sentinel as the system default.
+fn explicit_mic_name(mic_device_id: Option<&str>) -> Option<&str> {
+    mic_device_id.filter(|name| !name.is_empty() && *name != "default")
+}
+
+/// Warning logged when a selected microphone is unavailable and capture falls
+/// back to the system default.
+fn missing_mic_warning(requested: &str, default_name: Option<&str>) -> String {
+    match default_name {
+        Some(default_name) => format!(
+            "warning: [mic] selected device \"{requested}\" not found; using system default \"{default_name}\""
+        ),
+        None => format!(
+            "warning: [mic] selected device \"{requested}\" not found; using unnamed system default"
         ),
     }
+}
+
+/// Resolves the configured cpal input device. `None`, an empty string, and the
+/// legacy `"default"` sentinel all mean the system default device. A selected
+/// device that is unavailable falls back to the system default and logs once.
+pub(crate) fn resolve_input_device(mic_device_id: Option<&str>) -> Result<cpal::Device> {
+    let host = cpal::default_host();
+    let Some(requested) = explicit_mic_name(mic_device_id) else {
+        return host.default_input_device().context(
+            "no input device available — check mic permissions and that a mic is connected",
+        );
+    };
+
+    let found = host.input_devices().ok().and_then(|mut devices| {
+        devices.find(|d| d.name().map(|n| n == requested).unwrap_or(false))
+    });
+    if let Some(device) = found {
+        return Ok(device);
+    }
+
+    let default = host.default_input_device().with_context(|| {
+        format!(
+            "selected mic device not found: {requested}; no system default input device available"
+        )
+    })?;
+    eprintln!(
+        "{}",
+        missing_mic_warning(requested, default.name().ok().as_deref())
+    );
+    Ok(default)
 }
 
 /// Builds a cpal input stream for the device's native format, forwarding
@@ -111,6 +191,27 @@ pub(crate) fn capture_until_stopped(
     mic_device_id: Option<String>,
     on_level: impl Fn(f32),
 ) -> Result<Vec<f32>> {
+    capture_stream_until(mic_device_id, |_| stop.load(Ordering::Relaxed), on_level)
+}
+
+/// Records for `duration` once the microphone stream is live. The timer
+/// starts after `stream.play`, so device startup does not eat speech time.
+pub(crate) fn capture_for(
+    duration: Duration,
+    mic_device_id: Option<String>,
+    on_level: impl Fn(f32),
+) -> Result<Vec<f32>> {
+    capture_stream_until(mic_device_id, |elapsed| elapsed >= duration, on_level)
+}
+
+fn capture_stream_until<F>(
+    mic_device_id: Option<String>,
+    mut should_stop: F,
+    on_level: impl Fn(f32),
+) -> Result<Vec<f32>>
+where
+    F: FnMut(Duration) -> bool,
+{
     let device = resolve_input_device(mic_device_id.as_deref())?;
     println!(
         "Using input device: {}",
@@ -139,7 +240,7 @@ pub(crate) fn capture_until_stopped(
     let mut smooth = 0.0f32;
     let mut last_emit = Instant::now();
     let capture_started = Instant::now();
-    while !stop.load(Ordering::Relaxed)
+    while !should_stop(capture_started.elapsed())
         && capture_started.elapsed() < Duration::from_secs(MAX_CAPTURE_SECS)
     {
         std::thread::sleep(Duration::from_millis(20));
@@ -183,6 +284,138 @@ pub(crate) fn capture_until_stopped(
         anyhow::bail!("utterance too short (<0.1s at 16kHz) — hold longer");
     }
     Ok(resampled)
+}
+
+/// Captures dictation with a system-reference channel for AEC. A failed
+/// session startup falls back once to microphone-only capture while the user
+/// is still recording; a stop requested during startup returns an error.
+pub(crate) fn capture_until_stopped_with_echo_cancellation(
+    stop: Arc<AtomicBool>,
+    mic_device_id: Option<String>,
+    on_level: impl Fn(f32),
+) -> Result<Vec<f32>> {
+    let temp_dir = DictationTempDir::new()?;
+    match MeetingSession::start(mic_device_id.clone(), temp_dir.path()) {
+        Ok(mut session) => capture_started_session(&mut session, stop.as_ref(), on_level),
+        Err(err) => {
+            drop(temp_dir);
+            if stop.load(Ordering::Relaxed) {
+                return Err(err).context(
+                    "dictation stop was requested while AEC capture was starting; microphone fallback was not started",
+                );
+            }
+            eprintln!(
+                "warning: [AEC] startup fallback (capture startup failed); using microphone-only capture"
+            );
+            capture_until_stopped(stop, mic_device_id, on_level)
+        }
+    }
+}
+
+/// Records for `duration` once AEC capture is live. The timer starts after
+/// both capture channels report ready, so startup cannot consume speech time.
+pub(crate) fn capture_for_with_echo_cancellation(
+    duration: Duration,
+    mic_device_id: Option<String>,
+    on_level: impl Fn(f32),
+) -> Result<Vec<f32>> {
+    let temp_dir = DictationTempDir::new()?;
+    match MeetingSession::start(mic_device_id.clone(), temp_dir.path()) {
+        Ok(mut session) => capture_started_session_for(&mut session, duration, on_level),
+        Err(_) => {
+            drop(temp_dir);
+            eprintln!(
+                "warning: [AEC] startup fallback (capture startup failed); using microphone-only capture"
+            );
+            capture_for(duration, mic_device_id, on_level)
+        }
+    }
+}
+
+/// Captures until `stop` or the safety cap, assuming `session` has started.
+fn capture_started_session(
+    session: &mut MeetingSession,
+    stop: &AtomicBool,
+    on_level: impl Fn(f32),
+) -> Result<Vec<f32>> {
+    capture_started_session_until(
+        session,
+        |elapsed| stop.load(Ordering::Relaxed) || elapsed >= MAX_CAPTURE_SECS as f64,
+        on_level,
+    )
+}
+
+fn capture_started_session_for(
+    session: &mut MeetingSession,
+    duration: Duration,
+    on_level: impl Fn(f32),
+) -> Result<Vec<f32>> {
+    let started = Instant::now();
+    capture_started_session_until(
+        session,
+        |elapsed| elapsed >= MAX_CAPTURE_SECS as f64 || started.elapsed() >= duration,
+        on_level,
+    )
+}
+
+fn capture_started_session_until(
+    session: &mut MeetingSession,
+    mut should_stop: impl FnMut(f64) -> bool,
+    on_level: impl Fn(f32),
+) -> Result<Vec<f32>> {
+    const POLL_INTERVAL: Duration = Duration::from_millis(50);
+
+    while !should_stop(session.elapsed_secs()) {
+        std::thread::sleep(POLL_INTERVAL);
+        let (_, mic_level) = session.levels();
+        on_level((mic_level * METER_GAIN).clamp(0.0, 1.0));
+    }
+
+    let (recording, join_error) = session.stop_for_dictation()?;
+    finish_dictation_capture(
+        &recording.system_path,
+        &recording.mic_path,
+        join_error,
+        session.mic_ready_offset_secs(),
+    )
+}
+
+/// Reads the capture spools and returns AEC-cleaned audio, or the captured
+/// microphone audio with one warning if the system reference or AEC fails.
+fn finish_dictation_capture(
+    system_path: &Path,
+    mic_path: &Path,
+    join_error: Option<anyhow::Error>,
+    system_lead_secs: f64,
+) -> Result<Vec<f32>> {
+    let mic = read_samples(mic_path).context("failed to read dictation microphone spool")?;
+
+    if join_error.is_some() {
+        return Ok(microphone_only_fallback(mic, "capture channel failed"));
+    }
+
+    let system = match read_samples(system_path) {
+        Ok(samples) => samples,
+        Err(_) => return Ok(microphone_only_fallback(mic, "system spool read failed")),
+    };
+
+    match aec::cancel_echo(&mic, &system, system_lead_secs) {
+        Ok(cleaned) if !cleaned.is_empty() => {
+            let mut cleaned = cleaned;
+            peak_normalize(&mut cleaned, -3.0);
+            Ok(cleaned)
+        }
+        Ok(_) => Ok(microphone_only_fallback(mic, "AEC returned empty audio")),
+        Err(_) => Ok(microphone_only_fallback(mic, "AEC failed")),
+    }
+}
+
+fn microphone_only_fallback(mut mic: Vec<f32>, category: &str) -> Vec<f32> {
+    eprintln!(
+        "warning: [AEC] post-capture fallback ({category}); returning captured microphone audio"
+    );
+    peak_normalize(&mut mic, -3.0);
+    mic
 }
 
 /// Meter gain applied to the smoothed RMS before reporting. Raw mic RMS for
@@ -340,6 +573,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn explicit_mic_name_should_ignore_default_aliases() {
+        assert_eq!(explicit_mic_name(None), None);
+        assert_eq!(explicit_mic_name(Some("")), None);
+        assert_eq!(explicit_mic_name(Some("default")), None);
+    }
+
+    #[test]
+    fn explicit_mic_name_should_keep_device_name() {
+        let name = "Headset (2 9ice Beats Solo3 Hands-Free AG Audio)";
+        assert_eq!(explicit_mic_name(Some(name)), Some(name));
+    }
+
+    #[test]
+    fn missing_mic_warning_should_include_requested_and_default() {
+        assert_eq!(
+            missing_mic_warning("Missing Mic", Some("Laptop Mic")),
+            "warning: [mic] selected device \"Missing Mic\" not found; using system default \"Laptop Mic\""
+        );
+    }
+
+    #[test]
     fn resample_should_keep_16k_mono_unchanged() {
         let mono_16k: Vec<f32> = vec![0.1; 16000];
         let out = resample_to_16k_mono(mono_16k.clone(), 16000, 1).unwrap();
@@ -406,5 +660,108 @@ mod tests {
         let mut samples = vec![0.0; 100];
         peak_normalize(&mut samples, -3.0);
         assert!(samples.iter().all(|&s| s == 0.0));
+    }
+
+    fn write_spool(path: &Path, samples: &[f32]) {
+        let mut bytes = Vec::with_capacity(samples.len() * 2);
+        for &sample in samples {
+            let value = (sample.clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16;
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    fn tone(frequency: f32, amplitude: f32, samples: usize) -> Vec<f32> {
+        (0..samples)
+            .map(|i| {
+                let phase = std::f32::consts::TAU * frequency * i as f32 / 16_000.0;
+                phase.sin() * amplitude
+            })
+            .collect()
+    }
+
+    #[test]
+    fn dictation_temp_dir_should_be_removed_on_drop() {
+        let path;
+        {
+            let dir = DictationTempDir::new().unwrap();
+            path = dir.path().to_path_buf();
+            let name = path.file_name().unwrap().to_string_lossy();
+            assert!(name.starts_with("diarvox-dictation-"));
+            std::fs::write(path.join("capture.pcm"), b"audio").unwrap();
+        }
+
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn dictation_finish_should_return_three_seconds_when_audio_is_playing() {
+        let dir = DictationTempDir::new().unwrap();
+        let system_path = dir.path().join("meeting-system.pcm");
+        let mic_path = dir.path().join("meeting-mic.pcm");
+        let system = tone(220.0, 0.4, 48_000);
+        let mic: Vec<f32> = system
+            .iter()
+            .enumerate()
+            .map(|(i, sample)| {
+                sample * 0.5 + (std::f32::consts::TAU * 440.0 * i as f32 / 16_000.0).sin() * 0.05
+            })
+            .collect();
+        write_spool(&system_path, &system);
+        write_spool(&mic_path, &mic);
+
+        let out = finish_dictation_capture(&system_path, &mic_path, None, 0.02).unwrap();
+
+        assert_eq!(out.len(), 48_000);
+        assert!(out.len() >= 1600);
+        assert!(out.iter().all(|sample| sample.is_finite()));
+    }
+
+    #[test]
+    fn dictation_finish_should_preserve_microphone_when_channel_join_fails() {
+        let dir = DictationTempDir::new().unwrap();
+        let system_path = dir.path().join("meeting-system.pcm");
+        let mic_path = dir.path().join("meeting-mic.pcm");
+        let mic = tone(440.0, 0.25, 4_800);
+        write_spool(&mic_path, &mic);
+
+        let out = finish_dictation_capture(
+            &system_path,
+            &mic_path,
+            Some(anyhow::anyhow!("simulated system-channel failure")),
+            0.02,
+        )
+        .unwrap();
+
+        assert_eq!(out.len(), mic.len());
+        let peak = out.iter().map(|sample| sample.abs()).fold(0.0, f32::max);
+        let target = 10.0f32.powf(-3.0 / 20.0);
+        assert!((peak - target).abs() < 1e-4);
+    }
+
+    #[test]
+    fn dictation_finish_should_preserve_microphone_when_system_spool_is_unreadable() {
+        let dir = DictationTempDir::new().unwrap();
+        let system_path = dir.path().join("meeting-system.pcm");
+        let mic_path = dir.path().join("meeting-mic.pcm");
+        let mic = tone(330.0, 0.2, 3_200);
+        write_spool(&mic_path, &mic);
+
+        let out = finish_dictation_capture(&system_path, &mic_path, None, 0.02).unwrap();
+
+        assert_eq!(out.len(), mic.len());
+    }
+
+    #[test]
+    fn dictation_finish_should_error_when_microphone_spool_is_unreadable() {
+        let dir = DictationTempDir::new().unwrap();
+        let system_path = dir.path().join("meeting-system.pcm");
+        let mic_path = dir.path().join("meeting-mic.pcm");
+
+        let err = finish_dictation_capture(&system_path, &mic_path, None, 0.02).unwrap_err();
+
+        assert!(err
+            .to_string()
+            .contains("failed to read dictation microphone spool"));
     }
 }

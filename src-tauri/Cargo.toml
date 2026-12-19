@@ -57,6 +57,8 @@ parking_lot = "0.12"
 # Live audio capture (Step 2) — cpal WASAPI + rubato Sinc (no FFT, saves RAM on 8GB)
 cpal = "0.15"
 rubato = { version = "0.15", default-features = false }
+# Dictation AEC: pure-Rust WebRTC AEC3 port (pinned; API verified in audio/aec.rs).
+aec3 = "=0.5.0"
 # Clipboard + simulated paste (Step 4) — spec §3.4
 arboard = "3"
 # SHA-256 verification for on-demand diarization weights (Phase 4)

@@ -10,9 +10,10 @@ import VisualizerPage from '@/pages/visualizer'
 import ModelsPage from '@/pages/models'
 import MeetingPage from '@/pages/meeting'
 import WorkspacePage from '@/pages/workspace'
-import { DEFAULT_SETTINGS, getSettings, saveSettings, getDevices } from '@/lib/tauri'
+import { DEFAULT_SETTINGS, getSettings, saveSettings } from '@/lib/tauri'
 import type { DictationSettings } from '@/lib/tauri'
 import { useIsMobile } from '@/hooks/use-breakpoint'
+import { useMicDevices } from '@/hooks/use-mic-devices'
 import { ScrollArea } from '@/components/ui/scroll-area'
 
 export default function Root() {
@@ -23,7 +24,6 @@ export default function Root() {
   const [settings, setSettings] = useState<DictationSettings>(DEFAULT_SETTINGS as unknown as DictationSettings)
   const [savedSettings, setSavedSettings] = useState<DictationSettings>(DEFAULT_SETTINGS as unknown as DictationSettings)
   const [isLoaded, setIsLoaded] = useState(false)
-  const [micDevices, setMicDevices] = useState<{ id: string; label: string }[]>([])
   const [isSaving, setIsSaving] = useState(false)
   // Page we were asked to go to, held while the unsaved-changes dialog is up.
   const [pendingPath, setPendingPath] = useState<string | null>(null)
@@ -32,7 +32,13 @@ export default function Root() {
   const isNarrow = useIsMobile()
   const [sidebarOpen, setSidebarOpen] = useState(true)
 
-  // Load persisted settings + devices once (Tauri invoke; browser falls back)
+  const {
+    devices: micDevices,
+    isRefreshing: isRefreshingMicDevices,
+    refresh: refreshMicDevices,
+  } = useMicDevices({ enabled: route === '/general' })
+
+  // Load persisted settings once (Tauri invoke; browser falls back)
   useEffect(() => {
     let cancelled = false
     getSettings()
@@ -48,7 +54,6 @@ export default function Root() {
       .finally(() => {
         if (!cancelled) setIsLoaded(true)
       })
-    getDevices().then((names) => setMicDevices(names.map((n) => ({ id: n, label: n }))))
     return () => {
       cancelled = true
     }
@@ -204,7 +209,15 @@ export default function Root() {
                 case '/dashboard':
                   return <DashboardPage />
                 case '/general':
-                  return <GeneralPage settings={settings} onUpdate={update} micDevices={micDevices} />
+                  return (
+                    <GeneralPage
+                      settings={settings}
+                      onUpdate={update}
+                      micDevices={micDevices}
+                      isRefreshingMicDevices={isRefreshingMicDevices}
+                      onRefreshMicDevices={refreshMicDevices}
+                    />
+                  )
                 case '/visualizer':
                   return <VisualizerPage settings={settings} onUpdate={update} />
                 case '/models':

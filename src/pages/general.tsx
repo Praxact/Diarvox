@@ -6,15 +6,20 @@ import General from '@/components/general/Hotkey'
 import Audio from '@/components/general/Audio'
 import System from '@/components/general/System'
 import { getHealth, recalibrateHost, type CalibrationInfo, type DictationSettings } from '@/lib/tauri'
+import type { MicDevice } from '@/hooks/use-mic-devices'
 
 export default function GeneralPage({
   settings,
   onUpdate,
   micDevices,
+  isRefreshingMicDevices,
+  onRefreshMicDevices,
 }: {
   settings: DictationSettings
   onUpdate: <K extends keyof DictationSettings>(key: K, value: DictationSettings[K]) => void
-  micDevices: { id: string; label: string }[]
+  micDevices: MicDevice[]
+  isRefreshingMicDevices: boolean
+  onRefreshMicDevices: () => void
 }) {
   // The self-test and the host calibration both run in the background at startup,
   // so these arrive late and can change on their own — poll rather than reading
@@ -68,9 +73,13 @@ export default function GeneralPage({
         />
 
         <Audio
-          availableMicDevices={micDevices.length ? micDevices : [{ id: 'default', label: 'Default — System Default (WASAPI)' }]}
+          availableMicDevices={micDevices}
           micDeviceId={settings.micDeviceId ?? 'default'}
           onMicChange={(id) => onUpdate('micDeviceId', id === 'default' ? null as unknown as string : id)}
+          isRefreshingMicDevices={isRefreshingMicDevices}
+          onRefreshMicDevices={onRefreshMicDevices}
+          echoCancellation={settings.dictationEchoCancellation}
+          onEchoCancellationChange={(v) => onUpdate('dictationEchoCancellation', v)}
         />
 
         <System

@@ -31,11 +31,58 @@ struct HookShared {
     shift_pressed: AtomicBool,
     win_pressed: AtomicBool,
     key_pressed: AtomicBool,
-    recording: AtomicBool,
+    press: Mutex<PressState>,
+    tx: Mutex<Option<Sender<HotkeyEvent>>>,
+}
+
+#[derive(Debug, Default)]
+struct PressState {
+    recording: bool,
     /// Toggle mode only: a release has been observed since Start, so the next
     /// full press means Stop (key auto-repeat while held never sets this).
-    released_since_start: AtomicBool,
-    tx: Mutex<Option<Sender<HotkeyEvent>>>,
+    released_since_start: bool,
+    /// Toggle mode only: Stop was sent while the combo was still down; ignore
+    /// it until the keys are released so the same press cannot re-trigger Start.
+    awaiting_release: bool,
+}
+
+impl PressState {
+    fn update(
+        &mut self,
+        all_down: bool,
+        combo_released: bool,
+        toggle: bool,
+    ) -> Option<HotkeyEvent> {
+        if self.awaiting_release {
+            if combo_released {
+                self.awaiting_release = false;
+            }
+            return None;
+        }
+        if all_down && !self.recording {
+            self.recording = true;
+            self.released_since_start = false;
+            Some(HotkeyEvent::Start)
+        } else if self.recording && !all_down {
+            if toggle {
+                // Toggle mode: the release after Start only arms the second press.
+                self.released_since_start = true;
+            } else {
+                self.recording = false;
+                return Some(HotkeyEvent::Stop);
+            }
+            None
+        } else if toggle && self.recording && all_down && self.released_since_start {
+            // Toggle mode: second full press stops. Auto-repeat while held can't
+            // stop — the arm flag is still false until a release is observed.
+            self.recording = false;
+            self.released_since_start = false;
+            self.awaiting_release = true;
+            Some(HotkeyEvent::Stop)
+        } else {
+            None
+        }
+    }
 }
 
 /// Global accessible from the Win32 callback (single-instance by design).
@@ -116,34 +163,22 @@ unsafe extern "system" fn low_level_keyboard_proc(
             && (!combo.shift || shift_down)
             && (!combo.win || win_down)
             && key_down;
-        let recording = state.recording.load(Ordering::Relaxed);
-
-        if all_down && !recording {
-            state.recording.store(true, Ordering::Relaxed);
-            state.released_since_start.store(false, Ordering::Relaxed);
+        // Tracked key events, not GetAsyncKeyState: the async state can still
+        // report a just-released key as down inside this hook callback.
+        let physical_all_down = (!combo.ctrl || state.ctrl_pressed.load(Ordering::Relaxed))
+            && (!combo.alt || state.alt_pressed.load(Ordering::Relaxed))
+            && (!combo.shift || state.shift_pressed.load(Ordering::Relaxed))
+            && (!combo.win || state.win_pressed.load(Ordering::Relaxed))
+            && (combo.key.is_none() || state.key_pressed.load(Ordering::Relaxed));
+        let combo_released = !physical_all_down || !all_down;
+        let event = state
+            .press
+            .lock()
+            .unwrap()
+            .update(all_down, combo_released, toggle);
+        if let Some(event) = event {
             if let Some(tx) = state.tx.lock().unwrap().as_ref() {
-                let _ = tx.send(HotkeyEvent::Start);
-            }
-        } else if recording && !all_down {
-            if toggle {
-                // Toggle mode: the release after Start only arms the second press.
-                state.released_since_start.store(true, Ordering::Relaxed);
-            } else {
-                state.recording.store(false, Ordering::Relaxed);
-                if let Some(tx) = state.tx.lock().unwrap().as_ref() {
-                    let _ = tx.send(HotkeyEvent::Stop);
-                }
-            }
-        } else if toggle
-            && recording
-            && all_down
-            && state.released_since_start.load(Ordering::Relaxed)
-        {
-            // Toggle mode: second full press stops. Auto-repeat while held can't
-            // stop — the arm flag is still false until a release is observed.
-            state.recording.store(false, Ordering::Relaxed);
-            if let Some(tx) = state.tx.lock().unwrap().as_ref() {
-                let _ = tx.send(HotkeyEvent::Stop);
+                let _ = tx.send(event);
             }
         }
     }
@@ -172,8 +207,7 @@ pub(super) fn start_hotkey(
         shift_pressed: AtomicBool::new(false),
         win_pressed: AtomicBool::new(false),
         key_pressed: AtomicBool::new(false),
-        recording: AtomicBool::new(false),
-        released_since_start: AtomicBool::new(false),
+        press: Mutex::new(PressState::default()),
         tx: Mutex::new(Some(tx)),
     });
     let _ = HOOK_STATE.set(Arc::clone(&state));
@@ -203,4 +237,46 @@ pub(super) fn start_hotkey(
         .context("failed to spawn hotkey hook thread")?;
 
     Ok(handle)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn toggle_stop_should_not_restart_while_combo_stays_down() {
+        let mut press = PressState::default();
+        assert_eq!(press.update(true, false, true), Some(HotkeyEvent::Start));
+        assert_eq!(press.update(false, true, true), None);
+        assert_eq!(press.update(true, false, true), Some(HotkeyEvent::Stop));
+
+        // Still-held modifiers after Stop must not re-trigger Start.
+        assert_eq!(press.update(true, false, true), None);
+        assert_eq!(press.update(true, false, true), None);
+
+        // Release can still look down via async state; it must clear the guard
+        // without re-triggering Start.
+        assert_eq!(press.update(true, true, true), None);
+
+        // A fresh press after release starts normally.
+        assert_eq!(press.update(true, false, true), Some(HotkeyEvent::Start));
+    }
+
+    #[test]
+    fn toggle_should_wait_for_release_before_stopping() {
+        let mut press = PressState::default();
+        assert_eq!(press.update(true, false, true), Some(HotkeyEvent::Start));
+
+        // Auto-repeat while the first press is still held must not stop.
+        assert_eq!(press.update(true, false, true), None);
+        assert_eq!(press.update(false, true, true), None);
+        assert_eq!(press.update(true, false, true), Some(HotkeyEvent::Stop));
+    }
+
+    #[test]
+    fn hold_mode_should_start_on_press_and_stop_on_release() {
+        let mut press = PressState::default();
+        assert_eq!(press.update(true, false, false), Some(HotkeyEvent::Start));
+        assert_eq!(press.update(false, true, false), Some(HotkeyEvent::Stop));
+    }
 }

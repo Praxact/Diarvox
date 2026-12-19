@@ -48,6 +48,10 @@ fn default_meeting_echo_threshold() -> f32 {
     0.02
 }
 
+fn default_dictation_echo_cancellation() -> bool {
+    true
+}
+
 fn default_gradient_colors() -> [String; 4] {
     ["#00ccb1", "#7b61ff", "#ffc414", "#1ca0fb"].map(String::from)
 }
@@ -166,6 +170,9 @@ pub struct DictationSettings {
     /// System RMS above which an overlapping mic segment is treated as echo.
     #[serde(default = "default_meeting_echo_threshold")]
     pub meeting_echo_threshold: f32,
+    /// Reduce speaker playback picked up by the microphone during dictation.
+    #[serde(default = "default_dictation_echo_cancellation")]
+    pub dictation_echo_cancellation: bool,
     /// GPU self-test verdict (see `run_gpu_probe`). Absent on legacy installs
     /// → deserializes to fail-closed default via the struct-level `default`.
     pub gpu_probe: GpuProbeVerdict,
@@ -317,6 +324,7 @@ impl Default for DictationSettings {
             meeting_consent_ack: false,
             meeting_echo_gate: default_meeting_echo_gate(),
             meeting_echo_threshold: default_meeting_echo_threshold(),
+            dictation_echo_cancellation: default_dictation_echo_cancellation(),
             gpu_probe: GpuProbeVerdict::default(),
             host_calibration: HostCalibration::default(),
         }
@@ -396,6 +404,16 @@ mod tests {
         assert!(!settings.meeting_consent_ack);
         assert!(settings.meeting_echo_gate);
         assert_eq!(settings.meeting_echo_threshold, 0.02);
+    }
+
+    #[test]
+    fn missing_dictation_echo_cancellation_should_default_to_true() {
+        let settings: DictationSettings = serde_json::from_str("{}").unwrap();
+
+        assert!(settings.dictation_echo_cancellation);
+
+        let json = serde_json::to_string(&settings).unwrap();
+        assert!(json.contains(r#""dictationEchoCancellation":true"#));
     }
 
     #[test]

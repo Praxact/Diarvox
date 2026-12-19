@@ -16,6 +16,7 @@ mod session;
 mod spool;
 
 pub(crate) use session::MeetingSession;
+pub(crate) use spool::read_samples;
 
 use anyhow::{Context, Result};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};

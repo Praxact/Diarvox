@@ -102,6 +102,7 @@ export interface DictationSettings {
   speakerLabels: boolean; // workspace imports: diarize + Speaker N: lines
   meetingSpeakers: MeetingSpeakerMode; // meeting page: diarized speakers or one Participant label
   meetingConsentAck: boolean; // persisted acknowledgement; each meeting still requires the checkbox
+  dictationEchoCancellation: boolean; // reduce speaker echo picked up during dictation
 }
 
 export const DEFAULT_SETTINGS: DictationSettings = {
@@ -131,6 +132,7 @@ export const DEFAULT_SETTINGS: DictationSettings = {
   speakerLabels: false,
   meetingSpeakers: 'diarized',
   meetingConsentAck: false,
+  dictationEchoCancellation: true,
 };
 
 /** Matches the Rust `DictationSettings` (serde camelCase over invoke). */
@@ -162,6 +164,7 @@ export type DictationSettingsPayload = {
   speakerLabels: boolean;
   meetingSpeakers: MeetingSpeakerMode;
   meetingConsentAck: boolean;
+  dictationEchoCancellation: boolean;
 };
 
 // Derived from DEFAULT_SETTINGS: the wire format differs only in micDeviceId
