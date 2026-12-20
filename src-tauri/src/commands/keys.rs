@@ -119,6 +119,7 @@ pub(crate) async fn test_whisper_key(
         run_keyring(move || provider_keys::get_provider_key(&provider)).await?
     }
     .ok_or_else(|| format!("No API key for {provider} — set it first"))?;
+    // Diagnostic probe: intentionally sends silence to validate the API key; bypass the speech gate.
     let samples = vec![0.0f32; 8000];
     // Use the model the user actually selected in Settings (falls back to provider default if empty/invalid)
     let model_from_settings = state.settings.lock().whisper_model.clone();

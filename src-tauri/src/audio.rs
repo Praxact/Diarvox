@@ -17,6 +17,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 mod aec;
+mod speech_gate;
+
+pub(crate) use speech_gate::{contains_speech, speech_regions};
 
 use crate::meeting::{read_samples, MeetingSession};
 use crate::now_unix_ms;
@@ -65,6 +68,20 @@ impl DictationTempDir {
 impl Drop for DictationTempDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+/// Captured 16 kHz mono audio plus the pre-normalization speech decision.
+#[derive(Debug)]
+pub(crate) struct CapturedAudio {
+    pub(crate) samples: Vec<f32>,
+    pub(crate) has_speech: bool,
+}
+
+impl CapturedAudio {
+    /// True when the capture contains speech and can be sent to a provider.
+    pub(crate) fn should_transcribe(&self) -> bool {
+        self.has_speech && !self.samples.is_empty()
     }
 }
 
@@ -190,7 +207,7 @@ pub(crate) fn capture_until_stopped(
     stop: Arc<AtomicBool>,
     mic_device_id: Option<String>,
     on_level: impl Fn(f32),
-) -> Result<Vec<f32>> {
+) -> Result<CapturedAudio> {
     capture_stream_until(mic_device_id, |_| stop.load(Ordering::Relaxed), on_level)
 }
 
@@ -200,7 +217,7 @@ pub(crate) fn capture_for(
     duration: Duration,
     mic_device_id: Option<String>,
     on_level: impl Fn(f32),
-) -> Result<Vec<f32>> {
+) -> Result<CapturedAudio> {
     capture_stream_until(mic_device_id, |elapsed| elapsed >= duration, on_level)
 }
 
@@ -208,7 +225,7 @@ fn capture_stream_until<F>(
     mic_device_id: Option<String>,
     mut should_stop: F,
     on_level: impl Fn(f32),
-) -> Result<Vec<f32>>
+) -> Result<CapturedAudio>
 where
     F: FnMut(Duration) -> bool,
 {
@@ -271,19 +288,17 @@ where
         raw.len() as f32 / sample_rate as f32 / channels as f32
     );
 
-    let mut resampled = resample_to_16k_mono(raw, sample_rate, channels)?;
-    // Autogain: peak-normalize to -3dBFS so quiet/distant speech gets full level
-    // before whisper. Single pass, SIMD, 0 alloc — cheapest loudness fix.
-    peak_normalize(&mut resampled, -3.0);
+    let resampled = resample_to_16k_mono(raw, sample_rate, channels)?;
+    let captured = finalize_captured_audio(resampled);
     println!(
         "Resampled to 16kHz mono: {} samples ({:.1}s) — ready for Whisper",
-        resampled.len(),
-        resampled.len() as f32 / 16000.0
+        captured.samples.len(),
+        captured.samples.len() as f32 / 16000.0
     );
-    if resampled.len() < 1600 {
+    if captured.samples.len() < 1600 {
         anyhow::bail!("utterance too short (<0.1s at 16kHz) — hold longer");
     }
-    Ok(resampled)
+    Ok(captured)
 }
 
 /// Captures dictation with a system-reference channel for AEC. A failed
@@ -293,7 +308,7 @@ pub(crate) fn capture_until_stopped_with_echo_cancellation(
     stop: Arc<AtomicBool>,
     mic_device_id: Option<String>,
     on_level: impl Fn(f32),
-) -> Result<Vec<f32>> {
+) -> Result<CapturedAudio> {
     let temp_dir = DictationTempDir::new()?;
     match MeetingSession::start(mic_device_id.clone(), temp_dir.path()) {
         Ok(mut session) => capture_started_session(&mut session, stop.as_ref(), on_level),
@@ -318,7 +333,7 @@ pub(crate) fn capture_for_with_echo_cancellation(
     duration: Duration,
     mic_device_id: Option<String>,
     on_level: impl Fn(f32),
-) -> Result<Vec<f32>> {
+) -> Result<CapturedAudio> {
     let temp_dir = DictationTempDir::new()?;
     match MeetingSession::start(mic_device_id.clone(), temp_dir.path()) {
         Ok(mut session) => capture_started_session_for(&mut session, duration, on_level),
@@ -337,7 +352,7 @@ fn capture_started_session(
     session: &mut MeetingSession,
     stop: &AtomicBool,
     on_level: impl Fn(f32),
-) -> Result<Vec<f32>> {
+) -> Result<CapturedAudio> {
     capture_started_session_until(
         session,
         |elapsed| stop.load(Ordering::Relaxed) || elapsed >= MAX_CAPTURE_SECS as f64,
@@ -349,7 +364,7 @@ fn capture_started_session_for(
     session: &mut MeetingSession,
     duration: Duration,
     on_level: impl Fn(f32),
-) -> Result<Vec<f32>> {
+) -> Result<CapturedAudio> {
     let started = Instant::now();
     capture_started_session_until(
         session,
@@ -362,7 +377,7 @@ fn capture_started_session_until(
     session: &mut MeetingSession,
     mut should_stop: impl FnMut(f64) -> bool,
     on_level: impl Fn(f32),
-) -> Result<Vec<f32>> {
+) -> Result<CapturedAudio> {
     const POLL_INTERVAL: Duration = Duration::from_millis(50);
 
     while !should_stop(session.elapsed_secs()) {
@@ -387,7 +402,7 @@ fn finish_dictation_capture(
     mic_path: &Path,
     join_error: Option<anyhow::Error>,
     system_lead_secs: f64,
-) -> Result<Vec<f32>> {
+) -> Result<CapturedAudio> {
     let mic = read_samples(mic_path).context("failed to read dictation microphone spool")?;
 
     if join_error.is_some() {
@@ -400,22 +415,28 @@ fn finish_dictation_capture(
     };
 
     match aec::cancel_echo(&mic, &system, system_lead_secs) {
-        Ok(cleaned) if !cleaned.is_empty() => {
-            let mut cleaned = cleaned;
-            peak_normalize(&mut cleaned, -3.0);
-            Ok(cleaned)
-        }
+        Ok(cleaned) if !cleaned.is_empty() => Ok(finalize_captured_audio(cleaned)),
         Ok(_) => Ok(microphone_only_fallback(mic, "AEC returned empty audio")),
         Err(_) => Ok(microphone_only_fallback(mic, "AEC failed")),
     }
 }
 
-fn microphone_only_fallback(mut mic: Vec<f32>, category: &str) -> Vec<f32> {
+fn microphone_only_fallback(mic: Vec<f32>, category: &str) -> CapturedAudio {
     eprintln!(
         "warning: [AEC] post-capture fallback ({category}); returning captured microphone audio"
     );
-    peak_normalize(&mut mic, -3.0);
-    mic
+    finalize_captured_audio(mic)
+}
+
+/// Records speech presence before gain so low-level noise is not normalized
+/// into apparent speech, then peak-normalizes for Whisper.
+fn finalize_captured_audio(mut samples: Vec<f32>) -> CapturedAudio {
+    let has_speech = contains_speech(&samples);
+    peak_normalize(&mut samples, -3.0);
+    CapturedAudio {
+        samples,
+        has_speech,
+    }
 }
 
 /// Meter gain applied to the smoothed RMS before reporting. Raw mic RMS for
@@ -712,9 +733,10 @@ mod tests {
 
         let out = finish_dictation_capture(&system_path, &mic_path, None, 0.02).unwrap();
 
-        assert_eq!(out.len(), 48_000);
-        assert!(out.len() >= 1600);
-        assert!(out.iter().all(|sample| sample.is_finite()));
+        assert_eq!(out.samples.len(), 48_000);
+        assert!(out.samples.len() >= 1600);
+        assert!(out.samples.iter().all(|sample| sample.is_finite()));
+        assert!(out.has_speech);
     }
 
     #[test]
@@ -733,10 +755,15 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(out.len(), mic.len());
-        let peak = out.iter().map(|sample| sample.abs()).fold(0.0, f32::max);
+        assert_eq!(out.samples.len(), mic.len());
+        let peak = out
+            .samples
+            .iter()
+            .map(|sample| sample.abs())
+            .fold(0.0, f32::max);
         let target = 10.0f32.powf(-3.0 / 20.0);
         assert!((peak - target).abs() < 1e-4);
+        assert!(out.has_speech);
     }
 
     #[test]
@@ -749,7 +776,71 @@ mod tests {
 
         let out = finish_dictation_capture(&system_path, &mic_path, None, 0.02).unwrap();
 
-        assert_eq!(out.len(), mic.len());
+        assert_eq!(out.samples.len(), mic.len());
+        assert!(out.has_speech);
+    }
+
+    #[test]
+    fn dictation_finish_should_mark_digital_silence_as_no_speech() {
+        let dir = DictationTempDir::new().unwrap();
+        let system_path = dir.path().join("meeting-system.pcm");
+        let mic_path = dir.path().join("meeting-mic.pcm");
+        let system = tone(220.0, 0.4, 4_800);
+        write_spool(&system_path, &system);
+        write_spool(&mic_path, &vec![0.0; 4_800]);
+
+        let out = finish_dictation_capture(&system_path, &mic_path, None, 0.02).unwrap();
+
+        assert!(!out.has_speech);
+        assert!(!out.should_transcribe());
+    }
+
+    #[test]
+    fn dictation_finish_should_mark_speech_as_present() {
+        let dir = DictationTempDir::new().unwrap();
+        let system_path = dir.path().join("meeting-system.pcm");
+        let mic_path = dir.path().join("meeting-mic.pcm");
+        let mic = tone(440.0, 0.25, 4_800);
+        write_spool(&mic_path, &mic);
+
+        let out = finish_dictation_capture(&system_path, &mic_path, None, 0.02).unwrap();
+
+        assert!(out.has_speech);
+        assert!(out.should_transcribe());
+    }
+
+    #[test]
+    fn finalize_captured_audio_should_gate_before_peak_normalization() {
+        let captured = finalize_captured_audio(vec![0.001; 16_000]);
+
+        assert!(!captured.has_speech);
+        let peak = captured
+            .samples
+            .iter()
+            .map(|sample| sample.abs())
+            .fold(0.0, f32::max);
+        assert!(peak > 0.5);
+        assert!(!captured.should_transcribe());
+    }
+
+    #[test]
+    fn captured_audio_should_require_speech_flag_and_samples() {
+        let flagged = CapturedAudio {
+            samples: vec![0.1; 1_600],
+            has_speech: false,
+        };
+        let empty = CapturedAudio {
+            samples: Vec::new(),
+            has_speech: true,
+        };
+        let audible = CapturedAudio {
+            samples: vec![0.1; 1_600],
+            has_speech: true,
+        };
+
+        assert!(!flagged.should_transcribe());
+        assert!(!empty.should_transcribe());
+        assert!(audible.should_transcribe());
     }
 
     #[test]

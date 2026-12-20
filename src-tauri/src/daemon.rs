@@ -1,4 +1,6 @@
-use crate::audio::{capture_until_stopped, capture_until_stopped_with_echo_cancellation};
+use crate::audio::{
+    capture_until_stopped, capture_until_stopped_with_echo_cancellation, CapturedAudio,
+};
 use crate::history;
 use crate::history::HistoryEntry;
 use crate::hotkey::{parse_combo, start_hotkey, HotkeyEvent, HotkeyMode};
@@ -128,7 +130,7 @@ pub(crate) fn run_daemon(
     });
 
     let mut capture_stop: Option<Arc<AtomicBool>> = None;
-    let mut capture_join: Option<std::thread::JoinHandle<Result<Vec<f32>>>> = None;
+    let mut capture_join: Option<std::thread::JoinHandle<Result<CapturedAudio>>> = None;
     // Window that had focus when the hotkey was pressed — restored before paste
     // so the shortcut lands in the app the user was typing in, not the overlay.
     let mut prev_foreground: Option<crate::platform::ForegroundWindow> = None;
@@ -182,7 +184,7 @@ pub(crate) fn run_daemon(
                 let _ = tray_status.set_text("Status: ⏳ Processing…");
                 let _ = app.emit(STATUS_EVENT, "processing");
 
-                let samples = match join
+                let captured = match join
                     .join()
                     .map_err(|_| anyhow::anyhow!("capture thread panicked"))
                 {
@@ -204,6 +206,18 @@ pub(crate) fn run_daemon(
                         continue;
                     }
                 };
+                if !captured.should_transcribe() {
+                    eprintln!("(empty transcript — try speaking louder/longer)");
+                    set_last_error(
+                        &state,
+                        "(empty transcript — try speaking louder/longer)".to_string(),
+                    );
+                    let _ = app.emit(STATUS_EVENT, "idle");
+                    let _ = overlay.hide();
+                    let _ = tray_status.set_text("Status: Idle");
+                    continue;
+                }
+                let samples = captured.samples;
 
                 // Provider + model + initial prompt come from persisted settings per utterance.
                 // Language is auto-detected: no `-l` hint (local) and no `language`

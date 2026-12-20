@@ -28,6 +28,18 @@ pub struct TestDictationResult {
     pub cleanup_latency_ms: u64,
 }
 
+fn empty_test_dictation(cleanup_enabled: bool) -> TestDictationResult {
+    TestDictationResult {
+        raw_transcript: String::new(),
+        transcript: String::new(),
+        cleanup_enabled,
+        cleanup_applied: false,
+        cleanup_warning: None,
+        stt_latency_ms: 0,
+        cleanup_latency_ms: 0,
+    }
+}
+
 /// Records 3s on the configured mic once capture is live, transcribes without
 /// pasting, then runs cleanup when enabled. Touches nothing else: no overlay,
 /// tray, history, or clipboard changes.
@@ -48,18 +60,21 @@ pub(crate) async fn test_dictation(
     // A plain bool is Copy + 'static, so it crosses freely.
     let use_gpu = state.local_gpu_allowed();
     let result = tokio::task::spawn_blocking(move || -> anyhow::Result<TestDictationResult> {
-        let samples = if echo_cancellation {
+        let captured = if echo_cancellation {
             println!("[AEC] enabled");
             capture_for_with_echo_cancellation(TEST_DICTATION_DURATION, mic, |_| {})?
         } else {
             println!("[AEC] disabled");
             capture_for(TEST_DICTATION_DURATION, mic, |_| {})?
         };
+        let cleanup_enabled = cleanup_settings.llm_cleanup_enabled;
+        if !captured.should_transcribe() {
+            return Ok(empty_test_dictation(cleanup_enabled));
+        }
         let p = whisper::provider_for(&provider, &model_file, use_gpu)?;
         let stt_started = Instant::now();
-        let raw_transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;
+        let raw_transcript = p.transcribe(&captured.samples, None, initial_prompt.as_deref())?;
         let stt_latency_ms = stt_started.elapsed().as_millis() as u64;
-        let cleanup_enabled = cleanup_settings.llm_cleanup_enabled;
         let cleanup_started = Instant::now();
         let cleanup = llm::clean_or_raw(raw_transcript.trim(), &cleanup_settings);
         let cleanup_latency_ms = if cleanup_enabled {
@@ -121,7 +136,12 @@ pub(crate) async fn transcribe_samples(
         tokio::task::spawn_blocking(move || -> anyhow::Result<(String, u64)> {
             let t0 = Instant::now();
             let p = whisper::provider_for(&provider, &model_file, use_gpu)?;
-            let transcript = p.transcribe(&samples, None, initial_prompt.as_deref())?;
+            let transcript = whisper::transcribe_if_speech(
+                p.as_ref(),
+                &samples,
+                None,
+                initial_prompt.as_deref(),
+            )?;
             let cleanup = llm::clean_or_raw(transcript.trim(), &cleanup_settings);
             if let Some(warning) = &cleanup.warning {
                 eprintln!(
@@ -165,6 +185,19 @@ pub(crate) async fn transcribe_samples(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn empty_test_dictation_should_report_no_transcript_or_cleanup() {
+        let result = empty_test_dictation(true);
+
+        assert_eq!(result.raw_transcript, "");
+        assert_eq!(result.transcript, "");
+        assert!(result.cleanup_enabled);
+        assert!(!result.cleanup_applied);
+        assert_eq!(result.cleanup_warning, None);
+        assert_eq!(result.stt_latency_ms, 0);
+        assert_eq!(result.cleanup_latency_ms, 0);
+    }
 
     /// The quick-action result is an unchecked `invoke` contract; keep its
     /// fields snake_case to match the TypeScript interface.

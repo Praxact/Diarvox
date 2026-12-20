@@ -8,6 +8,7 @@ use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use crate::audio;
 use crate::history::{self, HistoryEntry};
 use crate::meeting::merge::{self, ChannelTranscript, MergeOptions};
 use crate::meeting::session::MeetingRecording;
@@ -132,19 +133,26 @@ fn transcribe_channel(
     let mut all_timestamped = true;
 
     for (index, chunk) in chunks.iter().enumerate() {
-        match provider.transcribe_segments(chunk, None, prompt)? {
-            Some((part, mut chunk_segments)) => {
-                let offset = index as f32 * workspace::CHUNK_SECS as f32;
-                for segment in chunk_segments.iter_mut() {
-                    segment.start_secs += offset;
-                    segment.end_secs += offset;
+        for region in audio::speech_regions(chunk) {
+            match whisper::transcribe_segments_if_speech(provider, region.samples, None, prompt)? {
+                Some((part, mut chunk_segments)) => {
+                    let offset = index as f32 * workspace::CHUNK_SECS as f32 + region.start_secs;
+                    for segment in chunk_segments.iter_mut() {
+                        segment.start_secs += offset;
+                        segment.end_secs += offset;
+                    }
+                    parts.push(part);
+                    segments.extend(chunk_segments);
                 }
-                parts.push(part);
-                segments.extend(chunk_segments);
-            }
-            None => {
-                all_timestamped = false;
-                parts.push(provider.transcribe(chunk, None, prompt)?);
+                None => {
+                    all_timestamped = false;
+                    parts.push(whisper::transcribe_if_speech(
+                        provider,
+                        region.samples,
+                        None,
+                        prompt,
+                    )?);
+                }
             }
         }
     }
@@ -225,6 +233,80 @@ mod tests {
     use super::*;
     use crate::meeting::spool::Spool;
     use crate::meeting::test_support::temp_dir;
+    use std::sync::Mutex;
+
+    struct RegionRecordingProvider {
+        calls: Mutex<Vec<usize>>,
+    }
+
+    impl WhisperProvider for RegionRecordingProvider {
+        fn transcribe(
+            &self,
+            samples: &[f32],
+            _language: Option<&str>,
+            _prompt: Option<&str>,
+        ) -> Result<String> {
+            self.calls.lock().unwrap().push(samples.len());
+            Ok("cloud".into())
+        }
+
+        fn transcribe_segments(
+            &self,
+            samples: &[f32],
+            _language: Option<&str>,
+            _prompt: Option<&str>,
+        ) -> Result<Option<(String, Vec<whisper::WhisperSegment>)>> {
+            self.calls.lock().unwrap().push(samples.len());
+            Ok(Some((
+                "segment".into(),
+                vec![whisper::WhisperSegment {
+                    start_secs: 0.0,
+                    end_secs: 0.5,
+                    text: "segment".into(),
+                }],
+            )))
+        }
+    }
+
+    #[test]
+    fn transcribe_channel_should_transcribe_sparse_speech_in_long_chunk() {
+        let mut samples = vec![0.0_f32; 16_000 * 300];
+        let speech_start = 30 * 16_000;
+        let speech_samples = 100 * 480;
+        samples[speech_start..speech_start + speech_samples].fill(0.02);
+        assert!(crate::audio::rms_level(&samples) <= 0.01);
+        let provider = RegionRecordingProvider {
+            calls: Mutex::new(Vec::new()),
+        };
+
+        let result = transcribe_channel(&provider, &samples, None).unwrap();
+
+        assert_eq!(result.segments.len(), 1);
+        assert!((result.segments[0].start_secs - 29.75).abs() < f32::EPSILON);
+        let calls = provider.calls.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        assert!((calls[0] as f32 / 16_000.0 - 3.5).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn transcribe_channel_should_trim_silence_and_preserve_region_offsets() {
+        let mut samples = vec![0.0_f32; 16_000 * 10];
+        let frame = 480;
+        samples[20 * frame..40 * frame].fill(0.1);
+        samples[150 * frame..170 * frame].fill(0.1);
+        let provider = RegionRecordingProvider {
+            calls: Mutex::new(Vec::new()),
+        };
+
+        let result = transcribe_channel(&provider, &samples, None).unwrap();
+
+        assert_eq!(result.segments.len(), 2);
+        assert!((result.segments[0].start_secs - 0.35).abs() < f32::EPSILON);
+        assert!((result.segments[1].start_secs - 4.25).abs() < f32::EPSILON);
+        let calls = provider.calls.lock().unwrap();
+        assert_eq!(calls.len(), 2);
+        assert!(calls.iter().all(|&len| len < samples.len()));
+    }
 
     #[test]
     fn spool_cleanup_should_delete_both_spools_and_the_directory() {

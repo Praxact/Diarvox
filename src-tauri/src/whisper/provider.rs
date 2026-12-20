@@ -11,6 +11,7 @@ use super::cloud::cloud_transcribe;
 use super::process::probed_gpu_mode;
 use super::process::transcribe_via_cli;
 use super::WhisperSegment;
+use crate::audio::contains_speech;
 use crate::provider_keys::get_provider_key;
 use crate::settings::GpuProbeMode;
 
@@ -34,6 +35,32 @@ pub(crate) trait WhisperProvider: Send + Sync {
         let _ = (samples, language, prompt);
         Ok(None)
     }
+}
+
+/// Transcribes `samples` only when they contain speech.
+pub(crate) fn transcribe_if_speech(
+    provider: &dyn WhisperProvider,
+    samples: &[f32],
+    language: Option<&str>,
+    prompt: Option<&str>,
+) -> Result<String> {
+    if !contains_speech(samples) {
+        return Ok(String::new());
+    }
+    provider.transcribe(samples, language, prompt)
+}
+
+/// Returns empty segments for silence so callers do not fall back to text-only transcription.
+pub(crate) fn transcribe_segments_if_speech(
+    provider: &dyn WhisperProvider,
+    samples: &[f32],
+    language: Option<&str>,
+    prompt: Option<&str>,
+) -> Result<Option<(String, Vec<WhisperSegment>)>> {
+    if !contains_speech(samples) {
+        return Ok(Some((String::new(), Vec::new())));
+    }
+    provider.transcribe_segments(samples, language, prompt)
 }
 
 pub(crate) struct LocalProvider {
@@ -145,6 +172,98 @@ pub(crate) fn provider_for(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct CountingProvider {
+        transcribe_calls: AtomicUsize,
+        segment_calls: AtomicUsize,
+    }
+
+    impl CountingProvider {
+        fn new() -> Self {
+            Self {
+                transcribe_calls: AtomicUsize::new(0),
+                segment_calls: AtomicUsize::new(0),
+            }
+        }
+    }
+
+    impl WhisperProvider for CountingProvider {
+        fn transcribe(
+            &self,
+            _samples: &[f32],
+            _language: Option<&str>,
+            _prompt: Option<&str>,
+        ) -> Result<String> {
+            self.transcribe_calls.fetch_add(1, Ordering::Relaxed);
+            Ok("transcript".into())
+        }
+
+        fn transcribe_segments(
+            &self,
+            _samples: &[f32],
+            _language: Option<&str>,
+            _prompt: Option<&str>,
+        ) -> Result<Option<(String, Vec<WhisperSegment>)>> {
+            self.segment_calls.fetch_add(1, Ordering::Relaxed);
+            Ok(Some(("transcript".into(), Vec::new())))
+        }
+    }
+
+    const SILENT_SAMPLES: [f32; 1_600] = [0.0; 1_600];
+    const AUDIBLE_SAMPLES: [f32; 1_600] = [0.1; 1_600];
+
+    #[test]
+    fn transcribe_if_speech_should_skip_silent_audio() {
+        let provider = CountingProvider::new();
+        let transcript = transcribe_if_speech(&provider, &SILENT_SAMPLES, None, None).unwrap();
+        assert!(
+            transcript.is_empty(),
+            "silent audio should yield an empty transcript"
+        );
+        assert_eq!(
+            provider.transcribe_calls.load(Ordering::Relaxed),
+            0,
+            "silent audio must not dispatch to the provider"
+        );
+    }
+
+    #[test]
+    fn transcribe_if_speech_should_call_provider_for_audible_audio() {
+        let provider = CountingProvider::new();
+        let transcript = transcribe_if_speech(&provider, &AUDIBLE_SAMPLES, None, None).unwrap();
+        assert_eq!(transcript, "transcript");
+        assert_eq!(provider.transcribe_calls.load(Ordering::Relaxed), 1);
+    }
+
+    #[test]
+    fn transcribe_segments_if_speech_should_skip_silent_audio() {
+        let provider = CountingProvider::new();
+        let result = transcribe_segments_if_speech(&provider, &SILENT_SAMPLES, None, None)
+            .unwrap()
+            .expect("silence should return an empty segment result, not None");
+        assert!(
+            result.0.is_empty() && result.1.is_empty(),
+            "silent audio should yield an empty text and segment list"
+        );
+        assert_eq!(
+            provider.segment_calls.load(Ordering::Relaxed),
+            0,
+            "silent audio must not dispatch to the provider"
+        );
+        assert_eq!(provider.transcribe_calls.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn transcribe_segments_if_speech_should_delegate_for_audible_audio() {
+        let provider = CountingProvider::new();
+        let result = transcribe_segments_if_speech(&provider, &AUDIBLE_SAMPLES, None, None)
+            .unwrap()
+            .expect("audible audio should delegate to the provider");
+        assert_eq!(result.0, "transcript");
+        assert_eq!(provider.segment_calls.load(Ordering::Relaxed), 1);
+        assert_eq!(provider.transcribe_calls.load(Ordering::Relaxed), 0);
+    }
 
     #[test]
     fn provider_for_should_reject_an_unknown_provider_and_name_it() {

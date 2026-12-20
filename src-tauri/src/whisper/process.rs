@@ -114,9 +114,6 @@ const COVERAGE_MIN_AUDIO_SECS: f32 = 6.0;
 /// Segment-coverage floor: retry on CPU when timestamped segments cover less
 /// than half of a long clip (observed failure: 2.0s of segments from 6.5s).
 const COVERAGE_MIN_RATIO: f32 = 0.5;
-/// RMS below this counts as digital silence (skip the coverage retry — an
-/// empty transcript is the correct answer for silence).
-const SILENCE_RMS_THRESHOLD: f32 = 0.01;
 
 /// Lowercase alphanumeric-word normalization for transcript comparison.
 pub(crate) fn normalize_for_match(text: &str) -> String {
@@ -192,15 +189,6 @@ fn segment_coverage(stdout: &str, audio_secs: f32) -> f32 {
         .filter_map(parse_segment_end)
         .fold(0.0f32, f32::max);
     (max_end / audio_secs).min(1.0)
-}
-
-/// True when the samples carry real signal (not digital silence).
-fn audio_is_audible(samples: &[f32]) -> bool {
-    if samples.is_empty() {
-        return false;
-    }
-    let mean_sq = samples.iter().map(|s| s * s).sum::<f32>() / samples.len() as f32;
-    mean_sq.sqrt() > SILENCE_RMS_THRESHOLD
 }
 
 /// whisper-cli is a console-subsystem binary on Windows: spawned plainly, every
@@ -284,6 +272,8 @@ pub(crate) fn run_gpu_probe() -> bool {
         eprintln!("gpu probe: {GPU_PROBE_MODEL} missing — GPU denied (nothing to verify against)");
         return false;
     }
+    // Diagnostic probe: fixed clip and raw inner CLI calls bypass the speech
+    // gate; this verifies GPU correctness, not user audio.
     // Decode through the real preprocessing path so the probe exercises what
     // production transcriptions exercise.
     let samples = match probe_samples() {
@@ -640,7 +630,8 @@ pub(crate) fn transcribe_via_cli(
     // retry once on CPU. False positives cost one extra CLI call and still
     // return a transcript; they never corrupt output (the retry calls the
     // inner function directly, so it cannot recurse).
-    if coverage_retry_needed(use_gpu, clip_secs, coverage) && audio_is_audible(samples) {
+    if coverage_retry_needed(use_gpu, clip_secs, coverage) && crate::audio::contains_speech(samples)
+    {
         eprintln!("whisper-cli: low segment coverage on GPU path — retrying once on CPU");
         let (cpu_transcript, _, cpu_segments) = transcribe_via_cli_inner(
             samples,
@@ -808,7 +799,7 @@ mod tests {
         // whisper, so a broken embed or decoder must fail here, not at runtime.
         let samples = probe_samples().expect("bundled probe clip should decode");
         assert!(
-            audio_is_audible(&samples),
+            crate::audio::contains_speech(&samples),
             "the probe clip must carry real speech"
         );
         let secs = samples.len() as f32 / 16_000.0;
@@ -816,14 +807,6 @@ mod tests {
             (1.0..20.0).contains(&secs),
             "unexpected probe length: {secs}s"
         );
-    }
-
-    #[test]
-    fn audio_is_audible_should_reject_silence_and_empty() {
-        assert!(!audio_is_audible(&[]));
-        assert!(!audio_is_audible(&vec![0.0f32; 16000]));
-        assert!(!audio_is_audible(&vec![0.001f32; 16000]));
-        assert!(audio_is_audible(&vec![0.1f32; 16000]));
     }
 
     #[test]

@@ -1,3 +1,4 @@
+use crate::audio;
 use crate::audio_decode;
 use crate::history;
 use crate::history::HistoryEntry;
@@ -164,18 +165,31 @@ async fn transcribe_file_job(
                 );
                 // Local CLI output carries `[START --> END]` times for the
                 // speaker merge; cloud providers return text only (None).
-                match provider.transcribe_segments(chunk, None, initial_prompt.as_deref())? {
-                    Some((part, mut chunk_segments)) => {
-                        let offset = index as f32 * workspace::CHUNK_SECS as f32;
-                        for seg in chunk_segments.iter_mut() {
-                            seg.start_secs += offset;
-                            seg.end_secs += offset;
+                for region in audio::speech_regions(chunk) {
+                    match whisper::transcribe_segments_if_speech(
+                        provider.as_ref(),
+                        region.samples,
+                        None,
+                        initial_prompt.as_deref(),
+                    )? {
+                        Some((part, mut chunk_segments)) => {
+                            let offset =
+                                index as f32 * workspace::CHUNK_SECS as f32 + region.start_secs;
+                            for seg in chunk_segments.iter_mut() {
+                                seg.start_secs += offset;
+                                seg.end_secs += offset;
+                            }
+                            parts.push(part);
+                            segments_all.extend(chunk_segments);
                         }
-                        parts.push(part);
-                        segments_all.extend(chunk_segments);
-                    }
-                    None => {
-                        parts.push(provider.transcribe(chunk, None, initial_prompt.as_deref())?);
+                        None => {
+                            parts.push(whisper::transcribe_if_speech(
+                                provider.as_ref(),
+                                region.samples,
+                                None,
+                                initial_prompt.as_deref(),
+                            )?);
+                        }
                     }
                 }
             }

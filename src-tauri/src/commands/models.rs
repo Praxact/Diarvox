@@ -194,6 +194,7 @@ pub(crate) async fn test_local_model(
     // blocking closure, which requires 'static values.
     let use_gpu = state.local_gpu_allowed();
     tokio::task::spawn_blocking(move || {
+        // Diagnostic probe: fixed bundled clip; bypass the speech gate.
         let samples = whisper::probe_samples().map_err(|e| e.to_string())?;
         let provider = whisper::provider_for("local", &file, use_gpu).map_err(|e| e.to_string())?;
         let started = Instant::now();

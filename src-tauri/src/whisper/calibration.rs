@@ -145,6 +145,7 @@ pub(crate) fn calibrate_host() -> Option<crate::settings::HostCalibration> {
     }
 
     let started = std::time::Instant::now();
+    // Diagnostic probe: fixed calibration clip; bypass the speech gate.
     // The inner call bypasses the coverage retry so the timing reflects one run.
     if let Err(e) = transcribe_via_cli_inner(
         &samples,
