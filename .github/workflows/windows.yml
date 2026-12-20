@@ -2,9 +2,6 @@ name: Windows build
 
 on:
   pull_request:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -92,7 +89,6 @@ jobs:
   installer:
     name: Build Windows installer
     needs: checks
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
