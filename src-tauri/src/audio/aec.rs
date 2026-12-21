@@ -12,6 +12,13 @@ use anyhow::{Context, Result};
 pub(crate) const AEC_SAMPLE_RATE: u32 = 16_000;
 pub(crate) const AEC_FRAME_SAMPLES: usize = 160;
 
+/// Prefer AEC3's linear-filter output when the residual suppressor preserves
+/// at least this fraction of the linear output's RMS. Heavy suppression means
+/// the clip was predominantly speaker echo, where the suppressed output is safer.
+// yagni: fixed threshold calibrated from real double-talk captures; make it
+// adaptive if quiet speech over loud playback is misclassified.
+const LINEAR_OUTPUT_MIN_SUPPRESSED_RATIO: f32 = 0.4;
+
 pub(crate) fn cancel_echo(mic: &[f32], system: &[f32], system_lead_secs: f64) -> Result<Vec<f32>> {
     if mic.is_empty() {
         return Ok(Vec::new());
@@ -23,6 +30,7 @@ pub(crate) fn cancel_echo(mic: &[f32], system: &[f32], system_lead_secs: f64) ->
         .enable_noise_suppression(false)
         .enable_gain_controller2(false)
         .enable_post_filter(false)
+        .export_linear_output(true)
         .build()
         .context("failed to build AEC pipeline")?;
 
@@ -37,7 +45,8 @@ pub(crate) fn cancel_echo(mic: &[f32], system: &[f32], system_lead_secs: f64) ->
             .context("failed to feed AEC lead render frame")?;
     }
 
-    let mut output = Vec::with_capacity(mic.len());
+    let mut suppressed = Vec::with_capacity(mic.len());
+    let mut linear = Vec::with_capacity(mic.len());
     let system_tail = &system[lead_samples..];
     for offset in (0..mic.len()).step_by(AEC_FRAME_SAMPLES) {
         let frame_len = (mic.len() - offset).min(AEC_FRAME_SAMPLES);
@@ -54,10 +63,25 @@ pub(crate) fn cancel_echo(mic: &[f32], system: &[f32], system_lead_secs: f64) ->
         if !produced {
             processed.fill(0.0);
         }
-        output.extend_from_slice(&processed[..frame_len]);
+        suppressed.extend_from_slice(&processed[..frame_len]);
+
+        match pipeline
+            .try_pull_linear_output()
+            .context("failed to pull AEC linear output")?
+        {
+            Some(packet) => linear.extend_from_slice(&packet.payload().samples()[..frame_len]),
+            None => linear.extend(std::iter::repeat_n(0.0, frame_len)),
+        }
     }
 
-    Ok(output)
+    let linear_rms = super::rms_level(&linear);
+    if linear_rms > 0.0
+        && super::rms_level(&suppressed) >= linear_rms * LINEAR_OUTPUT_MIN_SUPPRESSED_RATIO
+    {
+        Ok(linear)
+    } else {
+        Ok(suppressed)
+    }
 }
 
 fn lead_sample_count(system_len: usize, system_lead_secs: f64) -> usize {
@@ -180,6 +204,27 @@ mod tests {
                 "{delay_ms} ms echo only attenuated by {attenuation:.2} dB"
             );
         }
+    }
+
+    #[test]
+    fn near_end_speech_over_echo_is_not_suppressed() {
+        let system = speech_like_noise(AEC_SAMPLE_RATE as usize * 2);
+        let echo = delayed_echo(&system, 20, 0.4);
+        let near_end: Vec<f32> = (0..system.len())
+            .map(|index| {
+                0.3 * (std::f32::consts::TAU * 220.0 * index as f32 / AEC_SAMPLE_RATE as f32).sin()
+            })
+            .collect();
+        let mic: Vec<f32> = echo.iter().zip(&near_end).map(|(e, n)| e + n).collect();
+
+        let output = cancel_echo(&mic, &system, 0.0).unwrap();
+
+        assert_eq!(output.len(), mic.len());
+        let loss = energy_db(&mic) - energy_db(&output);
+        assert!(
+            loss < 1.0,
+            "near-end speech over echo was attenuated by {loss:.2} dB"
+        );
     }
 
     #[test]
