@@ -1,10 +1,17 @@
 "use client"
 
 import { useState } from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy, RefreshCw } from 'lucide-react'
 import {
   Tooltip,
   TooltipContent,
@@ -43,9 +50,13 @@ function isDiarized(transcript: string): boolean {
 
 export function History({
   entries,
+  refreshing,
+  onRefresh,
   onClear,
 }: {
   entries: HistoryEntry[]
+  refreshing: boolean
+  onRefresh: () => Promise<void>
   onClear: () => Promise<void>
 }) {
   const [copiedId, setCopiedId] = useState<number | null>(null)
@@ -85,6 +96,15 @@ export function History({
     URL.revokeObjectURL(url)
   }
 
+  const handleRefresh = async () => {
+    setActionError(null)
+    try {
+      await onRefresh()
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : String(error))
+    }
+  }
+
   const handleClear = async () => {
     if (!confirmingClear) {
       setConfirmingClear(true)
@@ -104,6 +124,22 @@ export function History({
       <CardHeader className="pb-4">
         <CardTitle className="text-base">History</CardTitle>
         <CardDescription>Recent utterances, newest first.</CardDescription>
+        <CardAction>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={refreshing}
+            onClick={() => void handleRefresh()}
+          >
+            <RefreshCw
+              aria-hidden
+              data-icon="inline-start"
+              className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined}
+            />
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </Button>
+        </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {entries.length > 0 && (
