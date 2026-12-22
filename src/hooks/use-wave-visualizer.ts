@@ -110,7 +110,7 @@ export function useWaveVisualizer({
 
   useEffect(() => {
     if (state === 'speaking' && !shouldReduceMotion) {
-      animateAmplitude(0.015 + 0.4 * resolvedVolume, { duration: 0 });
+      animateAmplitude(0.015 + 0.1 * resolvedVolume, { duration: 0 });
       animateFrequency(20 + 60 * resolvedVolume, { duration: 0 });
     } else if (shouldReduceMotion) {
       // No volume-driven animation when user prefers reduced motion

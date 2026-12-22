@@ -38,6 +38,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { copyText, type HistoryEntry } from '@/lib/tauri'
+import { cn } from '@/lib/utils'
 
 const SPEAKER_LINE = /^Speaker \d+:/m
 
@@ -251,7 +252,16 @@ export function History({
             <Button type="button" variant="outline" size="sm" onClick={handleExport}>
               Export JSON
             </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => void handleClear()}>
+            <Button
+              type="button"
+              variant={confirmingClear ? 'default' : 'outline'}
+              size="sm"
+              className={cn(
+                confirmingClear &&
+                  'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:text-destructive-foreground'
+              )}
+              onClick={() => void handleClear()}
+            >
               {confirmingClear ? 'Confirm clear?' : 'Clear history'}
             </Button>
           </div>

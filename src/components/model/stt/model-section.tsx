@@ -281,17 +281,21 @@ function ModelHeader({
       {!isLocal && (
         <Button
           type="button"
-          variant="ghost"
-          size="icon-xs"
+          variant="outline"
+          size="sm"
           aria-label="Refresh available models"
+          title="Refresh available models"
+          aria-busy={refreshing}
           disabled={refreshing}
           onClick={onRefresh}
-          className="text-muted-foreground"
+          className="ml-auto"
         >
           <RotateCw
             aria-hidden
+            data-icon="inline-start"
             className={refreshing ? 'animate-spin motion-reduce:animate-none' : undefined}
           />
+          Refresh
         </Button>
       )}
     </div>

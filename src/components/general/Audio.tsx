@@ -61,33 +61,38 @@ function Audio({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="grid gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <Label htmlFor="mic">Input device (microphone)</Label>
-            <TooltipTip label="Only recording devices appear here. Works with any mic sample rate. Live audio is never rejected.">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label="About input device"
-                className="text-muted-foreground"
-              >
-                <Info aria-hidden />
-              </Button>
-            </TooltipTip>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Label htmlFor="mic">Input device (microphone)</Label>
+              <TooltipTip label="Only recording devices appear here. Works with any mic sample rate. Live audio is never rejected.">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="About input device"
+                  className="text-muted-foreground"
+                >
+                  <Info aria-hidden />
+                </Button>
+              </TooltipTip>
+            </div>
             <Button
               type="button"
-              variant="ghost"
-              size="icon-xs"
+              variant="outline"
+              size="sm"
               aria-label="Refresh microphone list"
               title="Refresh microphone list"
+              aria-busy={isRefreshingMicDevices}
               disabled={isRefreshingMicDevices}
               onClick={() => onRefreshMicDevices?.()}
-              className="text-muted-foreground"
+              className="ml-auto"
             >
               <RefreshCw
                 aria-hidden
+                data-icon="inline-start"
                 className={isRefreshingMicDevices ? 'animate-spin motion-reduce:animate-none' : undefined}
               />
+              Refresh
             </Button>
           </div>
           <DropdownMenu>
@@ -127,29 +132,23 @@ function Audio({
           )}
         </div>
 
-        <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex min-w-0 items-center gap-2">
-              <Label htmlFor="echo-cancellation">Echo cancellation</Label>
-              <TooltipTip label="Reduces audio playing through your speakers from being picked up by the microphone during dictation.">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="About echo cancellation"
-                  className="text-muted-foreground"
-                >
-                  <Info aria-hidden />
-                </Button>
-              </TooltipTip>
-            </div>
-            <p id="echo-cancellation-description" className="text-xs text-muted-foreground">
-              Reduces speaker echo while you dictate. Use headphones for the best result; software cannot remove every trace of speaker audio.
-            </p>
+        <div className="flex items-center justify-between gap-3 rounded-lg border p-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <Label htmlFor="echo-cancellation">Echo cancellation</Label>
+            <TooltipTip label="Reduces speaker echo while you dictate. Use headphones for the best result; software cannot remove every trace of speaker audio.">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="About echo cancellation"
+                className="text-muted-foreground"
+              >
+                <Info aria-hidden />
+              </Button>
+            </TooltipTip>
           </div>
           <Switch
             id="echo-cancellation"
-            aria-describedby="echo-cancellation-description"
             checked={echoCancellation}
             onCheckedChange={(v) => onEchoCancellationChange?.(Boolean(v))}
           />
