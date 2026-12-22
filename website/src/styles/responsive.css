@@ -1,4 +1,4 @@
-﻿/* Responsive layout adjustments. */
+/* Responsive layout adjustments. */
 
 @media (max-width: 920px) {
   .nav-pill {
@@ -38,10 +38,6 @@
     font-size: 0.74rem;
   }
 
-  .site-nav li:last-child {
-    display: none;
-  }
-
   .site-main {
     padding-block: 3.75rem;
   }
@@ -61,17 +57,14 @@
     gap: 2rem;
   }
 
-  .policy-layout {
+  .story-section {
     grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
   }
 
-  .policy-boundary {
-    min-height: 15rem;
-  }
-
-  .privacy-check {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.15rem;
+  .story-section.is-reversed > .story-copy,
+  .story-section.is-reversed > .story-visual {
+    order: initial;
   }
 
   .capability-ribbon {
@@ -103,10 +96,6 @@
     font-size: 0.72rem;
   }
 
-  .site-nav li:nth-child(2) {
-    display: none;
-  }
-
   .feature-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -123,24 +112,13 @@
     margin-top: 1rem;
   }
 
-  .policy-entry {
-    grid-template-columns: 2.35rem minmax(0, 1fr);
-    align-items: start;
-    gap: 0.75rem;
-    padding-block: 1rem;
+  .privacy-routes {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .policy-entry-status {
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  .privacy-check-steps {
-    gap: 0.35rem;
-  }
-
-  .privacy-check-steps li {
-    align-items: flex-start;
+  .history-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.3rem;
   }
 
   .changelog-entry {
@@ -180,15 +158,5 @@
   .feature-queue-track .feature-progress {
     animation: none !important;
     width: 68%;
-  }
-
-  .feature-speaker-row {
-    border-color: transparent;
-    background: transparent;
-  }
-
-  .privacy-connector i {
-    animation: none !important;
-    left: calc(100% - 0.28rem);
   }
 }

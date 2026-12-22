@@ -16,6 +16,9 @@ env:
   MODEL_URL: https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin
   MODEL_SHA256: 60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe
   MODEL_SIZE: "147951465"
+  DIARIZATION_MODEL_URL: https://huggingface.co/nvidia/Nemotron-3-Diarization/resolve/main/Nemotron-3-Diarization.q8_0.gguf
+  DIARIZATION_MODEL_SHA256: 08456d9e22cd9a323c0364d98375f3746d6e68507ebb705cd46438c534c7a3a1
+  DIARIZATION_MODEL_SIZE: "107012128"
 
 jobs:
   checks:
@@ -71,6 +74,25 @@ jobs:
             throw "Base model SHA-256 $hash does not match $env:MODEL_SHA256."
           }
 
+      - name: Fetch the diarization model
+        run: |
+          New-Item -ItemType Directory -Force -Path models | Out-Null
+          curl.exe --fail --location --retry 3 --retry-delay 2 `
+            --output models/Nemotron-3-Diarization.q8_0.gguf $env:DIARIZATION_MODEL_URL
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not download the diarization model."
+          }
+
+          $model = Get-Item -LiteralPath models/Nemotron-3-Diarization.q8_0.gguf
+          if ($model.Length -ne [long]$env:DIARIZATION_MODEL_SIZE) {
+            throw "Diarization model size $($model.Length) does not match $env:DIARIZATION_MODEL_SIZE."
+          }
+
+          $hash = (Get-FileHash -LiteralPath $model.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne $env:DIARIZATION_MODEL_SHA256) {
+            throw "Diarization model SHA-256 $hash does not match $env:DIARIZATION_MODEL_SHA256."
+          }
+
       - name: Frontend checks
         run: |
           npm run typecheck
@@ -85,6 +107,7 @@ jobs:
           cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
           cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
           cargo test --manifest-path src-tauri/Cargo.toml
+          cargo test --manifest-path src-tauri/Cargo.toml nemotron::tests::diarize_file_should_label_fixture_wav -- --ignored --nocapture
 
   installer:
     name: Build Windows installer
@@ -148,19 +171,38 @@ jobs:
             "vendor/whisper/ggml-cpu.dll",
             "vendor/whisper/ggml-vulkan.dll",
             "vendor/nemo/nemo-speech.exe",
-            "vendor/nemo/ggml.dll",
+            "vendor/nemo/concrt140.dll",
             "vendor/nemo/ggml-base.dll",
             "vendor/nemo/ggml-cpu.dll",
+            "vendor/nemo/ggml.dll",
+            "vendor/nemo/llama-common.dll",
             "vendor/nemo/llama.dll",
+            "vendor/nemo/msvcp140.dll",
+            "vendor/nemo/msvcp140_1.dll",
+            "vendor/nemo/msvcp140_2.dll",
+            "vendor/nemo/msvcp140_atomic_wait.dll",
+            "vendor/nemo/msvcp140_codecvt_ids.dll",
             "vendor/nemo/nemo_speech_asr.dll",
             "vendor/nemo/nemo_speech_asr_c.dll",
             "vendor/nemo/nemo_speech_nmt.dll",
             "vendor/nemo/nemo_speech_nmt_c.dll",
+            "vendor/nemo/nemo_speech_speechlm.dll",
             "vendor/nemo/nemo_speech_tts.dll",
+            "vendor/nemo/vcomp140.dll",
+            "vendor/nemo/vcruntime140.dll",
+            "vendor/nemo/vcruntime140_1.dll",
             "vendor/nemo/LICENSE.apache-2.0",
             "vendor/nemo/NOTICE",
             "vendor/nemo/THIRD_PARTY_NOTICES.md",
-            "vendor/nemo/LICENSE.openmdw-1.1"
+            "vendor/nemo/LICENSE.openmdw-1.1",
+            "vendor/nemo/third_party/cpp-httplib/LICENSE",
+            "vendor/nemo/third_party/ggml/LICENSE",
+            "vendor/nemo/third_party/llama.cpp/LICENSE",
+            "vendor/nemo/third_party/miniaudio/LICENSE",
+            "vendor/nemo/third_party/vcpkg/abseil/LICENSE",
+            "vendor/nemo/third_party/vcpkg/protobuf/LICENSE",
+            "vendor/nemo/third_party/vcpkg/sentencepiece/LICENSE",
+            "vendor/nemo/third_party/vcpkg/utf8-range/LICENSE"
           )
 
           $missing = $required | Where-Object {
@@ -168,6 +210,11 @@ jobs:
           }
           if ($missing) {
             throw "Missing bundled Windows resources:`n$($missing -join "`n")"
+          }
+
+          $versionOutput = (& .\vendor\nemo\nemo-speech.exe --version | Out-String).Trim()
+          if ($versionOutput -ne "nemo-speech 0.3.1") {
+            throw "Expected vendored nemo-speech 0.3.1, got '$versionOutput'."
           }
 
       - name: Verify installer icon

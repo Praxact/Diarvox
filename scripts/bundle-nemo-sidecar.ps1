@@ -1,7 +1,9 @@
-# Stages nemo-speech.exe + its required DLLs next to Diarvox.exe
+# Stages nemo-speech.exe + all 20 required 0.3.1 DLLs next to Diarvox.exe
 # inside the repo's own src-tauri/target/release (NOT an external C:/ dir).
 # Twin of bundle-whisper-cli.ps1 for the diarization sidecar.
 # Run after `cargo build --release --manifest-path src-tauri/Cargo.toml`.
+# The wildcard copies every vendor/nemo/*.dll, including the MSVC runtime DLLs
+# and llama-common.dll / nemo_speech_speechlm.dll required by 0.3.1.
 # NOTE: the GGUF weights are NOT staged here — they download on demand
 # via the `download_diarization_model` command (see models.rs).
 # NOTE: nemo's ggml.dll/ggml-base.dll/ggml-cpu.dll share filenames with
@@ -13,13 +15,12 @@ $ErrorActionPreference = "Stop"
 
 # Resolve repo root = parent of this script's directory (scripts/ lives in the repo root).
 $repo = Split-Path -Parent $PSScriptRoot
-# Runtime binary is vendored in-repo (source-built per the speaker
-# diarization plan, Phase 1; the repo copy is the canonical one).
+# Runtime payload is vendored in-repo (the repo copy is the canonical one).
 $src = "$repo/vendor/nemo"
 $dst = "$repo/src-tauri/target/release"
 
 if (-not (Test-Path "$src/nemo-speech.exe")) {
-    Write-Error "nemo-speech.exe not found at $src - build it per .project/plans/workspace-speaker-diarization-plan.md Phase 1 first"
+    Write-Error "nemo-speech.exe not found at $src - restore the vendored NeMo-Speech.cpp 0.3.1 payload under vendor/nemo/ first"
 }
 
 foreach ($f in Get-ChildItem "$src/nemo-speech.exe", "$src/*.dll") {

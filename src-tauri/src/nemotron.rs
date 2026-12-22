@@ -1,8 +1,11 @@
 //! Nemotron-3 speaker diarization sidecar — spec: workspace speaker labels.
 //!
-//! Mirrors the `whisper-cli.exe` integration: a vendored native binary
-//! (`vendor/nemo/nemo-speech.exe`) spawned per job with file-redirected
+//! Mirrors the `whisper-cli` integration: Windows x64 and Linux x86_64 ship
+//! vendored native sidecars (`vendor/nemo/nemo-speech.exe` and
+//! `vendor/nemo-linux/bin/nemo-speech`) spawned per job with file-redirected
 //! output, a clip-scaled hang-safety timeout, and plain-language errors.
+//! Unsupported targets report speaker labeling unavailable.
+//!
 //! Diarization always runs whole-file (never per Whisper chunk): speaker
 //! channels are arrival-ordered, so chunking would reset identities
 //! mid-meeting. Callers add Whisper chunk offsets to segments themselves.
@@ -19,11 +22,36 @@ use crate::whisper;
 /// GGUF weights filename for the vendored diarization model.
 pub(crate) const NEMO_MODEL_FILE: &str = "Nemotron-3-Diarization.q8_0.gguf";
 
-/// Whether this build has a platform-native diarization sidecar. Linux has no
-/// prebuilt `nemo-speech` yet, so the UI reports labels as unavailable instead
-/// of trying to spawn a Windows binary.
+/// Vendor directory for the current target's diarization payload.
+#[cfg(target_os = "linux")]
+const NEMO_VENDOR_DIR: &str = "vendor/nemo-linux";
+#[cfg(not(target_os = "linux"))]
+const NEMO_VENDOR_DIR: &str = "vendor/nemo";
+
+/// Error returned when this target has no native diarization sidecar.
+pub(crate) const UNSUPPORTED_PLATFORM_ERROR: &str =
+    "Speaker labeling is unavailable on this platform.";
+
+/// Whether this build ships a native diarization sidecar. Windows x64 and
+/// Linux x86_64 ship sidecars; other targets report speaker labeling as
+/// unavailable.
 pub(crate) fn diarization_supported() -> bool {
-    !cfg!(target_os = "linux")
+    cfg!(all(
+        target_arch = "x86_64",
+        any(target_os = "windows", target_os = "linux")
+    ))
+}
+
+/// Platform-relative path to a vendored sidecar executable filename.
+fn nemo_cli_relative_path(name: &str) -> String {
+    #[cfg(target_os = "linux")]
+    {
+        format!("{NEMO_VENDOR_DIR}/bin/{name}")
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        format!("{NEMO_VENDOR_DIR}/{name}")
+    }
 }
 
 /// One `nemo-speech diarize --format json` segment: speaker activity window.
@@ -62,26 +90,30 @@ fn nemo_unique_temp_path(ext: &str) -> PathBuf {
     ))
 }
 
-/// Resolves the native nemo-speech name at runtime. Order: installed resource
-/// dir (set once from setup via [`whisper::set_resource_dir`]), alongside the
-/// app executable (placed there by the nemo staging script); dev fallback walks
-/// up from the exe to find the repo's vendored `vendor/nemo/` copy.
-/// Returns a path even if it doesn't exist — caller decides how to report.
+/// Resolves the native nemo-speech binary at runtime. Order: installed resource
+/// dir (set once from setup via [`whisper::set_resource_dir`]), Windows
+/// exe-adjacent staging copy, then a repo walk-up from the exe to the platform
+/// vendor path. Returns a path even if it doesn't exist — caller decides how
+/// to report.
 pub(crate) fn find_nemo_cli_path() -> PathBuf {
     let name = crate::platform::executable_name("nemo-speech");
-    if let Some(p) = whisper::resource_candidate(&format!("vendor/nemo/{name}")) {
+    let relative = nemo_cli_relative_path(&name);
+    if let Some(p) = whisper::resource_candidate(&relative) {
         return p;
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let p = dir.join(&name);
-            if p.exists() {
-                return p;
+            #[cfg(windows)]
+            {
+                let p = dir.join(&name);
+                if p.exists() {
+                    return p;
+                }
             }
             // When exe is in `target/release` (or `target/release/deps` for tests),
-            // walk up to the repo root and check the vendored copy.
+            // walk up to the repo root and check the platform vendor path.
             for ancestor in dir.ancestors() {
-                let candidate = ancestor.join("vendor/nemo").join(&name);
+                let candidate = ancestor.join(&relative);
                 if candidate.exists() {
                     return candidate;
                 }
@@ -114,12 +146,12 @@ fn nemo_timeout(audio_secs: f32) -> Duration {
 /// thread — the workspace wraps job work in `spawn_blocking` already.
 pub(crate) fn diarize_file(path: &Path, audio_secs: f32) -> Result<Vec<SpeakerSegment>> {
     if !diarization_supported() {
-        anyhow::bail!("Speaker labeling is unavailable on Linux in this release");
+        anyhow::bail!(UNSUPPORTED_PLATFORM_ERROR);
     }
     let cli = find_nemo_cli_path();
     if !cli.exists() {
         anyhow::bail!(
-            "Speaker labeling unavailable: nemo-speech not found at {} — see vendor/nemo/ in the repo or reinstall the app",
+            "Speaker labeling unavailable: nemo-speech not found at {} — see {NEMO_VENDOR_DIR}/ in the repo or reinstall the app",
             cli.display()
         );
     }
@@ -356,12 +388,50 @@ mod tests {
         assert_eq!(overlap(0.0, 1.0, 2.0, 3.0), 0.0);
         assert_eq!(overlap(1.0, 1.0, 0.0, 2.0), 0.0);
     }
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn diarize_file_should_report_unavailable_on_linux() {
-        let error = diarize_file(Path::new("unused.wav"), 1.0).expect_err("Linux has no sidecar");
 
-        assert!(error.to_string().contains("unavailable on Linux"));
+    #[test]
+    fn nemo_cli_relative_path_should_match_the_platform_layout() {
+        let name = crate::platform::executable_name("nemo-speech");
+        let expected = if cfg!(target_os = "linux") {
+            format!("vendor/nemo-linux/bin/{name}")
+        } else {
+            format!("vendor/nemo/{name}")
+        };
+
+        assert_eq!(nemo_cli_relative_path(&name), expected);
+    }
+
+    #[cfg(all(
+        target_arch = "x86_64",
+        any(target_os = "windows", target_os = "linux")
+    ))]
+    #[test]
+    fn diarization_supported_should_be_true_on_supported_x86_64_targets() {
+        assert!(diarization_supported());
+    }
+
+    #[cfg(not(all(
+        target_arch = "x86_64",
+        any(target_os = "windows", target_os = "linux")
+    )))]
+    #[test]
+    fn diarization_supported_should_be_false_on_other_targets() {
+        assert!(!diarization_supported());
+    }
+
+    #[test]
+    fn find_nemo_cli_should_resolve_the_vendored_sidecar() {
+        let name = crate::platform::executable_name("nemo-speech");
+        let expected = PathBuf::from(nemo_cli_relative_path(&name));
+        let resolved = find_nemo_cli_path();
+
+        assert!(
+            resolved.ends_with(&expected),
+            "expected {} to end with {}",
+            resolved.display(),
+            expected.display()
+        );
+        assert!(resolved.exists(), "missing sidecar: {}", resolved.display());
     }
 
     #[test]

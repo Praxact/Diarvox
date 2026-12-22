@@ -4,8 +4,8 @@
   position: relative;
   isolation: isolate;
   display: flex;
-  min-height: clamp(34rem, 68vh, 50rem);
-  min-height: clamp(34rem, 68svh, 50rem);
+  min-height: clamp(30rem, 64vh, 48rem);
+  min-height: clamp(30rem, 64svh, 48rem);
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -68,37 +68,12 @@
   line-height: 1.75;
 }
 
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.8rem;
-  margin-top: 1.7rem;
-}
-
-.hero-platforms {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 0.35rem 0.7rem;
-  margin: 0.85rem 0 0;
-  color: var(--text-faint);
-  font-size: 0.7rem;
-}
-
-.hero-platforms a {
-  color: var(--text-soft);
-  text-decoration: underline;
-  text-decoration-color: var(--line);
-  text-underline-offset: 0.18em;
-  transition: color 160ms ease, text-decoration-color 160ms ease;
-}
-
-.hero-platforms a:hover {
-  color: var(--paper);
-  text-decoration-color: currentColor;
+.hero-downloads {
+  display: grid;
+  width: min(100%, 46rem);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1.8rem auto 0;
 }
 
 .ui-button {
@@ -135,18 +110,32 @@
 }
 
 .ui-button.hero-download {
+  width: 100%;
   min-height: 4.05rem;
+  justify-content: flex-start;
   gap: 0.8rem;
   border-radius: 0.9rem;
   padding: 0.5rem 0.9rem 0.5rem 0.55rem;
   box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 18%);
   text-align: left;
-  transition: transform 180ms ease, box-shadow 180ms ease;
+  transition: transform 180ms ease, box-shadow 180ms ease, background 160ms ease, border-color 160ms ease;
 }
 
 .ui-button.hero-download:hover {
   transform: translateY(-2px);
   box-shadow: 0 1rem 2.3rem rgb(0 0 0 / 24%);
+}
+
+.ui-button.hero-download-secondary {
+  border-color: var(--line-strong);
+  background: rgb(var(--tint-rgb) / 5%);
+  color: var(--paper);
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 10%);
+}
+
+.ui-button.hero-download-secondary:hover {
+  background: rgb(var(--tint-rgb) / 9%);
+  box-shadow: 0 1rem 2.3rem rgb(0 0 0 / 16%);
 }
 
 .hero-download-mark {
@@ -158,6 +147,11 @@
   border-radius: 0.65rem;
   background: var(--primary-foreground);
   color: var(--primary);
+}
+
+.hero-download-secondary .hero-download-mark {
+  background: var(--paper);
+  color: var(--background);
 }
 
 .hero-download-mark svg {
@@ -186,7 +180,8 @@
 .hero-download-arrow {
   width: 1.1rem !important;
   height: 1.1rem !important;
-  margin-left: 0.65rem;
+  flex: 0 0 auto;
+  margin-left: auto;
   opacity: 0.8;
 }
 
@@ -239,6 +234,12 @@
   .hero-description {
     max-width: 34rem;
     font-size: 1rem;
+  }
+
+  .hero-downloads {
+    max-width: 26rem;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1.5rem;
   }
 }
 

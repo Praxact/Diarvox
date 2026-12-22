@@ -5,30 +5,29 @@ const features = [
   {
     visual: 'dictation',
     title: 'Dictate in any app',
-    body: 'Hold the hotkey while you speak, or press once to start and again to stop. Diarvox pastes the transcript at your cursor.',
+    body: 'Hold the hotkey, speak, release. Diarvox pastes the transcript at your cursor and puts your clipboard back. Use hold-to-talk or toggle mode in email, chat, docs, or forms.',
     note: 'Global hotkey',
   },
   {
     visual: 'queue',
     title: 'Transcribe files, recordings, and links',
-    body: 'Drop in audio, record from your mic, or paste a link. Work through a queue and retry any item.',
+    body: 'Drop in audio or video files, record from your microphone, or queue direct links to media files. Diarvox works through the queue one item at a time with progress, retry, and cleanup. Running queues keep going when you switch pages.',
     note: 'Files, microphone, links',
   },
   {
-    visual: 'speakers',
-    title: 'Label the speakers',
-    body: 'Add optional on-device speaker labels to file and link transcripts, including transcripts made with a cloud speech provider.',
-    note: 'Optional, on-device',
+    visual: 'meeting',
+    title: 'Capture meetings without a bot',
+    body: 'Record your microphone and your computer’s audio as separate channels, then merge them into one transcript when you stop. No bot joins the call. Meeting audio is deleted after transcription; only the transcript is kept.',
+    note: 'No bot joins the call',
   },
 ];
 ---
 <section aria-labelledby="features-title">
   <div class="section-heading">
     <div>
-      <p class="page-kicker">Dictation and transcription</p>
-      <h2 id="features-title">Dictate a line or transcribe an hour.</h2>
+      <p class="page-kicker">Ways to use Diarvox</p>
+      <h2 id="features-title">Three ways to turn speech into text</h2>
     </div>
-    <p>Use a hotkey for quick notes, transcribe longer audio, then add speaker labels.</p>
   </div>
   <div class="feature-grid">
     {features.map((feature) => (
@@ -88,27 +87,34 @@ const features = [
           </div>
         )}
 
-        {feature.visual === 'speakers' && (
-          <div class="feature-visual feature-visual-speakers" aria-hidden="true">
-            <div class="feature-speaker-heading">
-              <span>TRANSCRIPT</span>
-              <span class="feature-local-mark">EXAMPLE</span>
+        {feature.visual === 'meeting' && (
+          <div class="feature-visual feature-visual-meeting" aria-hidden="true">
+            <div class="feature-meeting-heading">
+              <span>MEETING CAPTURE</span>
+              <span class="feature-meeting-badge">NO BOT</span>
             </div>
-            <div class="feature-speaker-list">
-              <div class="feature-speaker-row">
-                <span class="feature-speaker-tag">Speaker 1</span>
-                <span class="feature-speaker-words">Let’s start with the launch date.</span>
+            <div class="feature-meeting-channels">
+              <div class="feature-channel">
+                <span class="feature-channel-label">MIC</span>
+                <span class="feature-channel-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
               </div>
-              <div class="feature-speaker-row">
-                <span class="feature-speaker-tag is-second">Speaker 2</span>
-                <span class="feature-speaker-words">The second week works for me.</span>
-              </div>
-              <div class="feature-speaker-row">
-                <span class="feature-speaker-tag">Speaker 1</span>
-                <span class="feature-speaker-words">I’ll send the invite today.</span>
+              <div class="feature-channel">
+                <span class="feature-channel-label">SYSTEM</span>
+                <span class="feature-channel-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
               </div>
             </div>
-            <div class="feature-speaker-footer"><span>3 turns labeled</span><span>↗</span></div>
+            <div class="feature-meeting-result">
+              <span class="feature-meeting-result-mark">
+                <svg viewBox="0 0 16 16" fill="none">
+                  <path d="M3.5 2.5v2.1c0 1.6 1 2.6 2.5 2.6h4c1.5 0 2.5-1 2.5-2.6V2.5M8 7.2v6M5.8 11.2 8 13.4l2.2-2.2" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </span>
+              <span class="feature-meeting-result-copy">
+                <strong>One merged transcript</strong>
+                <span>From microphone and computer audio</span>
+              </span>
+            </div>
+            <div class="feature-meeting-footer">Audio deleted after transcription</div>
           </div>
         )}
 

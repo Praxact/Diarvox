@@ -1,79 +1,85 @@
-<section class="privacy-panel" aria-labelledby="privacy-title">
-  <div class="privacy-copy">
-    <p class="page-kicker">Processing options</p>
-    <h2 id="privacy-title">You choose where transcription runs.</h2>
-    <p>
-      With a model installed, local Whisper processes audio on your PC and can work offline. Cloud transcription sends audio to Groq, OpenAI, or OpenRouter using the API key you provide.
-    </p>
-    <ul class="privacy-assurance" aria-label="Transcription options">
-      <li>
-        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="m3.5 8.2 2.8 2.6 6.2-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-        Local Whisper: on-device
-      </li>
-      <li>
-        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M8 2.1v2M8 11.9v2M13.9 8h-2M4.1 8h-2m10.05-4.05-1.4 1.4m-5.5 5.5-1.4 1.4m8.3 0-1.4-1.4m-5.5-5.5-1.4-1.4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" />
-          <circle cx="8" cy="8" r="2.1" stroke="currentColor" stroke-width="1.25" />
-        </svg>
-        Cloud providers: network required
-      </li>
-    </ul>
-  </div>
-
-  <div class="privacy-visual" aria-hidden="true">
-    <div class="privacy-visual-top">
-      <span>Processing path</span>
-      <span class="privacy-ready">Example routes</span>
+<section aria-labelledby="privacy-title">
+  <div class="privacy-panel">
+    <div class="privacy-copy">
+      <p class="page-kicker">Processing options</p>
+      <h2 id="privacy-title">Your audio, your processing choice</h2>
+      <p>
+        Choose <strong>Local</strong> to run Whisper on your PC. After installing a model, dictation and Workspace transcription can work offline. Choose <strong>Groq</strong>, <strong>OpenAI</strong>, or <strong>OpenRouter</strong> to transcribe with your own API key. Diarvox does not require an account, and API keys are stored in Windows Credential Manager or Linux Secret Service.
+      </p>
+      <p>
+        Local mode keeps audio on your PC. Cloud mode sends audio to the provider you select. Optional LLM cleanup is separate: it runs only when enabled, and self-hosted endpoints are supported.
+      </p>
     </div>
 
-    <div class="privacy-route">
-      <div class="privacy-route-node">
+    <div class="privacy-visual" aria-hidden="true">
+      <div class="privacy-visual-top">
+        <span>Processing routes</span>
+        <span class="privacy-ready">Example</span>
+      </div>
+
+      <div class="privacy-audio">
         <span class="privacy-node-icon">
           <svg viewBox="0 0 24 24" fill="none">
             <rect x="9" y="3.5" width="6" height="11" rx="3" stroke="currentColor" stroke-width="1.4" />
             <path d="M6.5 11a5.5 5.5 0 0 0 11 0M12 16.5v4m-3 0h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
           </svg>
         </span>
-        <span class="privacy-node-copy"><strong>Audio</strong><small>Mic or file</small></span>
+        <span class="privacy-node-copy">
+          <strong>Your audio</strong>
+          <small>Dictation, files, recordings, or links</small>
+        </span>
       </div>
 
-      <span class="privacy-connector is-first"><i></i></span>
+      <div class="privacy-routes">
+        <div class="privacy-route">
+          <div class="privacy-route-top">
+            <span class="privacy-route-name">Local</span>
+            <span class="privacy-route-tag">On this PC</span>
+          </div>
+          <div class="privacy-route-body">
+            <span class="privacy-route-icon">
+              <svg viewBox="0 0 24 24" fill="none">
+                <rect x="5" y="5" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.4" />
+                <path d="M9 9h6v6H9zM9 2.5v2m6-2v2m-6 15v2m6-2v2m6-12.5h2m-2 6h2m-18-6h2m-2 6h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span class="privacy-node-copy">
+              <strong>Whisper</strong>
+              <small>Works offline after model install</small>
+            </span>
+          </div>
+        </div>
 
-      <div class="privacy-route-node is-local">
-        <span class="privacy-node-icon">
-          <svg viewBox="0 0 24 24" fill="none">
-            <rect x="5" y="5" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.4" />
-            <path d="M9 9h6v6H9zM9 2.5v2m6-2v2m-6 15v2m6-2v2m6-12.5h2m-2 6h2m-18-6h2m-2 6h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+        <div class="privacy-route">
+          <div class="privacy-route-top">
+            <span class="privacy-route-name">Cloud</span>
+            <span class="privacy-route-tag">With your API key</span>
+          </div>
+          <div class="privacy-route-body">
+            <span class="privacy-route-icon">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M7.2 18.5h9.7a3.8 3.8 0 0 0 .4-7.58 5.5 5.5 0 0 0-10.5-1.3A4.45 4.45 0 0 0 7.2 18.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+              </svg>
+            </span>
+            <span class="privacy-node-copy">
+              <strong>Your provider</strong>
+              <small>Groq, OpenAI, or OpenRouter</small>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="privacy-device-line">
+        <span class="privacy-device-mark">
+          <svg viewBox="0 0 16 16" fill="none">
+            <rect x="3.25" y="7" width="9.5" height="7" rx="1.5" stroke="currentColor" stroke-width="1.2" />
+            <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+            <circle cx="8" cy="10.5" r="0.7" fill="currentColor" />
           </svg>
         </span>
-        <span class="privacy-node-copy"><strong>Transcribe</strong><small>Local or cloud</small></span>
+        <span>API keys stay in your operating system’s credential store</span>
+        <span class="privacy-device-name">Windows / Linux</span>
       </div>
-
-      <span class="privacy-connector is-second"><i></i></span>
-
-      <div class="privacy-route-node">
-        <span class="privacy-node-icon">
-          <svg viewBox="0 0 24 24" fill="none">
-            <path d="M7 4.5h7l4 4v11H7v-15Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
-            <path d="M14 4.8v4h3.7M10 13h5m-5 3h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
-          </svg>
-        </span>
-        <span class="privacy-node-copy"><strong>Transcript</strong><small>At your cursor</small></span>
-      </div>
-    </div>
-
-    <div class="privacy-device-line">
-      <span class="privacy-device-mark">
-        <svg viewBox="0 0 16 16" fill="none">
-          <rect x="3.25" y="7" width="9.5" height="7" rx="1.5" stroke="currentColor" stroke-width="1.2" />
-          <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
-          <circle cx="8" cy="10.5" r="0.7" fill="currentColor" />
-        </svg>
-      </span>
-      <span>Cloud mode sends audio to your selected provider</span>
-      <span class="privacy-device-name">Your choice</span>
     </div>
   </div>
 </section>

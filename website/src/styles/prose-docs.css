@@ -13,6 +13,29 @@
   margin-bottom: 0;
 }
 
+.prose-docs h1,
+.prose-docs h2,
+.prose-docs h3 {
+  color: var(--text-bright);
+  font-weight: 590;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+  margin-top: 1.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.prose-docs h1 {
+  font-size: 1.15rem;
+}
+
+.prose-docs h2 {
+  font-size: 1.02rem;
+}
+
+.prose-docs h3 {
+  font-size: 0.94rem;
+}
+
 .prose-docs p + p {
   margin-top: 0.8rem;
 }

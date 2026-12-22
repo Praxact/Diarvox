@@ -123,9 +123,9 @@ server is unavailable; it never records a silent system channel. Headless
 sessions have no PipeWire/PulseAudio server, so meeting capture requires a
 desktop login.
 
-Speaker labels are Windows-only in this release. The Linux app reports
-`Speaker labeling is unavailable on Linux in this release` instead of shipping
-a sidecar built for another OS.
+Speaker labels run on Windows x64 and Linux x86_64 through the bundled
+NeMo-Speech.cpp 0.3.1 sidecar. The diarization model downloads once from the
+Models page; Linux packages include the required sidecar libraries.
 
 Autostart writes `~/.config/autostart/diarvox.desktop` and passes
 `--minimized`. A second launch focuses the running instance's settings window,
@@ -177,6 +177,7 @@ src-tauri/target/release/   # build output (ignored): Diarvox.exe + NSIS bundle
 vendor/whisper/             # committed whisper engine binaries (Windows)
 vendor/whisper-linux/       # committed whisper engine binaries (Linux CPU/Vulkan)
 vendor/nemo/                # committed diarization sidecar binaries (Windows)
+vendor/nemo-linux/          # committed diarization sidecar and libraries (Linux)
 models/                     # downloaded weights (ignored, on-device)
 ```
 
@@ -187,5 +188,5 @@ Linux desktop support is in progress (evdev hotkey, paste, autostart, single-ins
 ## Third-party components
 
 * Speech recognition: whisper.cpp ([ggml-org/whisper.cpp](https://github.com/ggerganov/whisper.cpp)).
-* Speaker diarization: Nemotron-3-Diarization weights © NVIDIA, licensed under [openmdw-1.1](https://openmdw.ai/license/1-1/), via the [NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp) runtime (Apache-2.0). Full license texts ship with the app under `vendor/nemo/`.
+* Speaker diarization: Nemotron-3-Diarization weights © NVIDIA, licensed under [openmdw-1.1](https://openmdw.ai/license/1-1/), via the [NeMo-Speech.cpp](https://github.com/NVIDIA/NeMo-Speech.cpp) runtime (Apache-2.0). Full license texts ship with the app under `vendor/nemo/` and `vendor/nemo-linux/`.
 * Linux system-audio capture: uses `parec` and `pactl` from PulseAudio (LGPL-2.1+). The AppImage bundles the tools; the `.deb` depends on `pulseaudio-utils`.

@@ -6,7 +6,14 @@
       "../vendor/whisper-linux/whisper-cli",
       "../vendor/whisper-linux/whisper-cli-vulkan",
       "../vendor/linux/linux-key-listener",
-      "../models/ggml-base.bin"
+      "../models/ggml-base.bin",
+      "../vendor/nemo-linux/bin/nemo-speech",
+      "../vendor/nemo-linux/lib/*",
+      "../vendor/nemo-linux/LICENSE.apache-2.0",
+      "../vendor/nemo-linux/NOTICE",
+      "../vendor/nemo-linux/THIRD_PARTY_NOTICES.md",
+      "../vendor/nemo-linux/LICENSE.openmdw-1.1",
+      "../vendor/nemo-linux/third_party/**/*"
     ],
     "linux": {
       "appimage": {

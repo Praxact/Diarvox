@@ -741,7 +741,7 @@ export async function relabelTranscription(
 }
 
 /** Whether this build has a native diarization sidecar. False in browser dev
- * and on platforms without one (currently Linux). */
+ * and builds without a native sidecar. */
 export async function diarizationSupported(): Promise<boolean> {
   if (!isTauri()) return false;
   return invoke<boolean>('diarization_supported');

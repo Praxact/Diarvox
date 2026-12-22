@@ -1,0 +1,130 @@
+/* Home: local speaker labels for transcripts. */
+
+.speaker-visual {
+  min-height: 20rem;
+  justify-content: center;
+}
+
+.speaker-source {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.72rem;
+  background: var(--surface);
+  padding: 0.6rem 0.65rem;
+}
+
+.speaker-file-icon {
+  display: grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 0.58rem;
+  background: var(--panel-c);
+  color: var(--highlight);
+}
+
+.speaker-file-icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.speaker-source-copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+
+.speaker-source-copy strong {
+  color: var(--text-bright);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.speaker-source-copy small {
+  color: var(--quiet);
+  font-size: 0.55rem;
+  line-height: 1.35;
+}
+
+.speaker-source-tag {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.speaker-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.72rem;
+  background: var(--surface);
+  padding: 0.75rem;
+}
+
+.speaker-line {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.55rem;
+  color: var(--text-strong);
+  font-size: 0.66rem;
+  line-height: 1.45;
+}
+
+.speaker-chip {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(var(--tint-rgb) / 14%);
+  border-radius: 0.4rem;
+  background: rgb(var(--tint-rgb) / 4%);
+  padding: 0.14rem 0.35rem;
+  color: var(--text-bright);
+  font-size: 0.48rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.speaker-chip.is-second {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--quiet);
+}
+
+.speaker-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.7rem;
+  color: var(--quiet);
+  font-size: 0.55rem;
+}
+
+.speaker-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 0.26rem 0.5rem;
+  color: var(--text-bright);
+  font-size: 0.55rem;
+  font-weight: 550;
+}
+
+.speaker-retry svg {
+  width: 0.78rem;
+  height: 0.78rem;
+  color: var(--highlight);
+}

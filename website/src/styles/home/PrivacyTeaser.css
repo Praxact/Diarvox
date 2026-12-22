@@ -1,10 +1,10 @@
-/* Home: local privacy and on-device processing path. */
+/* Home: processing choice panel. */
 
 .privacy-panel {
   display: grid;
   align-items: center;
-  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
-  gap: clamp(2.25rem, 6vw, 6rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: clamp(2rem, 5vw, 5rem);
   border: 1px solid rgb(var(--tint-rgb) / 12%);
   border-radius: 1.15rem;
   background: var(--panel-c);
@@ -12,56 +12,38 @@
 }
 
 .privacy-copy {
-  max-width: 31rem;
+  min-width: 0;
+  max-width: 34rem;
 }
 
 .privacy-copy h2 {
-  max-width: 10ch;
-  margin: 0.9rem 0 0;
-  font-size: clamp(2.35rem, 4.2vw, 3.75rem);
-  font-weight: 490;
-  letter-spacing: -0.075em;
-  line-height: 0.98;
+  max-width: 12ch;
 }
 
 .privacy-copy > p:not(.page-kicker) {
-  max-width: 38ch;
-  margin: 1.15rem 0 0;
+  max-width: 46ch;
+  margin: 1.05rem 0 0;
   color: var(--text-soft);
   font-size: 0.9rem;
-  line-height: 1.75;
+  line-height: 1.72;
 }
 
-.privacy-assurance {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem 1.2rem;
-  margin: 1.65rem 0 0;
-  border-top: 1px solid rgb(var(--tint-rgb) / 12%);
-  padding: 0.9rem 0 0;
-  color: var(--text-strong);
-  font-size: 0.68rem;
-  list-style: none;
+.privacy-copy > p + p {
+  margin-top: 0.8rem;
 }
 
-.privacy-assurance li {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.privacy-assurance svg {
-  width: 0.9rem;
-  height: 0.9rem;
-  color: var(--highlight);
+.privacy-copy > p strong {
+  color: var(--text-bright);
+  font-weight: 600;
 }
 
 .privacy-visual {
   display: flex;
   min-width: 0;
-  min-height: 17rem;
+  min-height: 20rem;
   flex-direction: column;
   justify-content: space-between;
+  gap: 0.7rem;
   border: 1px solid rgb(var(--tint-rgb) / 11%);
   border-radius: 0.9rem;
   background-color: var(--background);
@@ -70,7 +52,7 @@
     linear-gradient(90deg, rgb(var(--tint-rgb) / 3%) 1px, transparent 1px);
   background-position: center;
   background-size: 2rem 2rem;
-  padding: 1rem;
+  padding: 0.95rem;
 }
 
 .privacy-visual-top {
@@ -78,138 +60,176 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.8rem;
-  color: var(--text-soft);
-  font-size: 0.66rem;
+  color: var(--quiet);
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
 }
 
 .privacy-ready {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 0.38rem;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
-  padding: 0.32rem 0.55rem;
-  color: var(--text-strong);
-  font-size: 0.58rem;
+  padding: 0.24rem 0.48rem;
+  color: var(--text-soft);
+  font-size: 0.52rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
-.privacy-route {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) 1.25rem minmax(0, 1.12fr) 1.25rem minmax(0, 1fr);
-  gap: 0.3rem;
-  padding-block: 1.2rem;
-}
-
-.privacy-route-node {
+.privacy-audio {
   display: flex;
   min-width: 0;
-  min-height: 7.2rem;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
+  gap: 0.65rem;
   border: 1px solid var(--line);
-  border-radius: 0.7rem;
-  background: rgb(var(--tint-rgb) / 3%);
-  padding: 0.7rem 0.35rem;
-  text-align: center;
-}
-
-.privacy-route-node.is-local {
-  border-color: rgb(var(--tint-rgb) / 24%);
-  background: rgb(var(--tint-rgb) / 7%);
+  border-radius: 0.72rem;
+  background: var(--surface);
+  padding: 0.6rem 0.65rem;
 }
 
 .privacy-node-icon {
   display: grid;
-  width: 2.1rem;
-  height: 2.1rem;
+  width: 1.9rem;
+  height: 1.9rem;
   flex: 0 0 auto;
   place-items: center;
   border: 1px solid var(--line);
-  border-radius: 0.65rem;
-  background: var(--surface);
-  color: var(--text-strong);
+  border-radius: 0.58rem;
+  background: var(--panel-c);
+  color: var(--highlight);
 }
 
 .privacy-node-icon svg {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-
-.privacy-route-node.is-local .privacy-node-icon {
-  border-color: transparent;
-  background: var(--highlight);
-  color: var(--background);
+  width: 1rem;
+  height: 1rem;
 }
 
 .privacy-node-copy {
   display: grid;
   min-width: 0;
-  gap: 0.22rem;
+  gap: 0.16rem;
 }
 
 .privacy-node-copy strong {
-  overflow: hidden;
   color: var(--text-bright);
-  font-size: 0.67rem;
+  font-size: 0.68rem;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.privacy-audio .privacy-node-copy strong {
+  font-size: 0.74rem;
 }
 
 .privacy-node-copy small {
   color: var(--quiet);
-  font-size: 0.53rem;
-  line-height: 1.35;
+  font-size: 0.56rem;
+  line-height: 1.4;
 }
 
-.privacy-connector {
-  position: relative;
-  height: 1px;
-  background: var(--line-strong);
+.privacy-routes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
 }
 
-.privacy-connector i {
-  position: absolute;
-  top: -0.14rem;
-  width: 0.28rem;
-  height: 0.28rem;
-  border-radius: 50%;
-  background: var(--highlight);
-  box-shadow: 0 0 0.7rem rgb(var(--tint-rgb) / 35%);
-  left: calc(50% - 0.14rem);
+.privacy-route {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.6rem;
+  border: 1px solid rgb(var(--tint-rgb) / 13%);
+  border-radius: 0.72rem;
+  background: rgb(var(--tint-rgb) / 3%);
+  padding: 0.65rem;
 }
-.privacy-device-line {
+
+.privacy-route-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.privacy-route-name {
+  color: var(--text-strong);
+  font-size: 0.56rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.privacy-route-tag {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.14rem 0.36rem;
+  color: var(--quiet);
+  font-size: 0.48rem;
+  white-space: nowrap;
+}
+
+.privacy-route-body {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 0.48rem;
+  gap: 0.5rem;
   border-top: 1px solid var(--line);
-  padding-top: 0.8rem;
+  padding-top: 0.6rem;
+}
+
+.privacy-route-icon {
+  display: grid;
+  width: 1.65rem;
+  height: 1.65rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--highlight);
+}
+
+.privacy-route-icon svg {
+  width: 0.92rem;
+  height: 0.92rem;
+}
+
+.privacy-device-line {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.7rem;
   color: var(--text-strong);
-  font-size: 0.64rem;
+  font-size: 0.6rem;
+  line-height: 1.4;
 }
 
 .privacy-device-mark {
   display: grid;
-  width: 1.2rem;
-  height: 1.2rem;
+  width: 1rem;
+  height: 1rem;
   flex: 0 0 auto;
   place-items: center;
   color: var(--highlight);
 }
 
 .privacy-device-mark svg {
-  width: 1rem;
-  height: 1rem;
+  width: 0.95rem;
+  height: 0.95rem;
 }
 
 .privacy-device-name {
   margin-left: auto;
   color: var(--quiet);
-  font-size: 0.59rem;
+  font-size: 0.55rem;
+  white-space: nowrap;
 }

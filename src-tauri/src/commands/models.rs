@@ -213,9 +213,9 @@ pub(crate) async fn test_local_model(
     .map_err(|e| format!("model test task failed: {e}"))?
 }
 
-/// Whether this build can diarize at all. Linux has no native sidecar, so the
-/// Models page shows the feature as unavailable instead of offering a download
-/// that cannot succeed.
+/// Whether this build has a native diarization sidecar. Targets without one
+/// show the feature as unavailable instead of offering a download that cannot
+/// succeed.
 #[tauri::command]
 pub(crate) fn diarization_supported() -> bool {
     nemotron::diarization_supported()
@@ -240,7 +240,7 @@ pub(crate) async fn download_diarization_model(window: tauri::Window) -> Result<
     use std::io::Write;
 
     if !nemotron::diarization_supported() {
-        return Err("Speaker labeling is unavailable on Linux in this release.".into());
+        return Err(nemotron::UNSUPPORTED_PLATFORM_ERROR.into());
     }
 
     // Pinned 2026-09-24: `Nemotron-3-Diarization.q8_0.gguf` (107,012,128 bytes).

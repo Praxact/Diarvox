@@ -3,14 +3,15 @@ import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Hero from '../components/home/Hero.astro';
 import FeatureGrid from '../components/home/FeatureGrid.astro';
-import MeetingFeature from '../components/home/MeetingFeature.astro';
 import GuideList from '../components/home/GuideList.astro';
 import PrivacyTeaser from '../components/home/PrivacyTeaser.astro';
-import PolicySections from '../components/home/PolicySections.astro';
+import SpeakerLabels from '../components/home/SpeakerLabels.astro';
+import Cleanup from '../components/home/Cleanup.astro';
+import History from '../components/home/History.astro';
 
 const guides = await getCollection('docs');
 ---
-<BaseLayout title="Diarvox: Voice Dictation & Audio Transcription" description="Dictate anywhere and transcribe files, recordings, or direct audio links on Windows and Linux. Choose local Whisper for offline processing or a cloud provider with your own API key.">
+<BaseLayout title="Diarvox: Dictate in Any App, Transcribe Audio, Capture Meetings" description="Hold a hotkey to dictate in any app, transcribe audio files and links, or record meetings without a bot on Windows and Linux. Local or cloud transcription.">
   <div class="home-flow">
     <Hero />
     <div class="capability-ribbon" aria-label="Audio workflows">
@@ -32,17 +33,10 @@ const guides = await getCollection('docs');
       </span>
     </div>
     <FeatureGrid />
-    <MeetingFeature />
     <PrivacyTeaser />
-    <section aria-labelledby="privacy-detail-title">
-      <div class="section-heading">
-        <div>
-          <h2 id="privacy-detail-title">What stays on your PC</h2>
-        </div>
-        <p>Local transcription keeps audio on your PC. Cloud transcription sends it to the provider you select.</p>
-      </div>
-      <PolicySections />
-    </section>
+    <SpeakerLabels />
+    <Cleanup />
+    <History />
     <section aria-labelledby="guides-title">
       <div class="section-heading">
         <div>

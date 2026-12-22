@@ -28,7 +28,7 @@
 }
 
 .feature-card p {
-  max-width: 30ch;
+  max-width: 36ch;
   margin: 0;
   color: var(--quiet);
   font-size: 0.83rem;
@@ -69,8 +69,8 @@
 .feature-queue-heading,
 .feature-queue-meta,
 .feature-queue-footer,
-.feature-speaker-heading,
-.feature-speaker-footer {
+.feature-meeting-heading,
+.feature-meeting-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -123,7 +123,7 @@
 
 .feature-editor-label,
 .feature-queue-heading,
-.feature-speaker-heading {
+.feature-meeting-heading {
   color: var(--quiet);
   font-size: 0.52rem;
   font-weight: 650;
@@ -300,14 +300,13 @@
   font-size: 0.52rem;
 }
 
-.feature-speaker-heading {
+.feature-meeting-heading {
   min-height: 1rem;
 }
 
-.feature-local-mark {
+.feature-meeting-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 0.12rem 0.35rem;
@@ -316,63 +315,111 @@
   letter-spacing: 0.04em;
 }
 
-.feature-local-mark i {
-  width: 0.26rem;
-  height: 0.26rem;
-  flex-basis: 0.26rem;
-}
-
-.feature-speaker-list {
+.feature-meeting-channels {
   display: grid;
   flex: 1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: center;
-  gap: 0.28rem;
-  padding-block: 0.38rem;
+  gap: 0.4rem;
+  padding-block: 0.4rem;
 }
 
-.feature-speaker-row {
+.feature-channel {
   display: grid;
   min-width: 0;
-  grid-template-columns: 3.2rem minmax(0, 1fr);
+  gap: 0.32rem;
+  border: 1px solid var(--line);
+  border-radius: 0.42rem;
+  background: var(--surface);
+  padding: 0.38rem 0.42rem;
+  color: var(--text-soft);
+  font-size: 0.5rem;
+}
+
+.feature-channel-label {
+  font-weight: 650;
+  letter-spacing: 0.07em;
+}
+
+.feature-channel-wave {
+  display: flex;
+  height: 0.8rem;
+  align-items: center;
+  gap: 0.14rem;
+}
+
+.feature-channel-wave i {
+  display: block;
+  width: 0.12rem;
+  height: 40%;
+  flex: 0 0 0.12rem;
+  border-radius: 999px;
+  background: var(--text-soft);
+  opacity: 0.72;
+}
+
+.feature-channel-wave i:nth-child(1) { height: 34%; }
+.feature-channel-wave i:nth-child(2) { height: 68%; }
+.feature-channel-wave i:nth-child(3) { height: 96%; }
+.feature-channel-wave i:nth-child(4) { height: 56%; }
+.feature-channel-wave i:nth-child(5) { height: 82%; }
+.feature-channel-wave i:nth-child(6) { height: 44%; }
+.feature-channel-wave i:nth-child(7) { height: 62%; }
+.feature-channel-wave i:nth-child(8) { height: 28%; }
+
+.feature-channel:nth-child(2) .feature-channel-wave {
+  transform: scaleY(0.78);
+}
+
+.feature-meeting-result {
+  display: flex;
   align-items: center;
   gap: 0.45rem;
-  border: 1px solid transparent;
-  border-radius: 0.38rem;
-  padding: 0.25rem 0.3rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.4rem;
 }
 
-.feature-speaker-tag {
-  width: max-content;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
+.feature-meeting-result-mark {
+  display: grid;
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 0.32rem;
   background: var(--surface);
-  padding: 0.14rem 0.32rem;
+  color: var(--signal);
+}
+
+.feature-meeting-result-mark svg {
+  width: 0.72rem;
+  height: 0.72rem;
+}
+
+.feature-meeting-result-copy {
+  display: grid;
+  min-width: 0;
+  gap: 0.12rem;
+}
+
+.feature-meeting-result-copy strong {
   color: var(--text-strong);
-  font-size: 0.45rem;
-  white-space: nowrap;
-}
-
-.feature-speaker-tag.is-second {
-  background: var(--secondary);
-  color: var(--text-soft);
-}
-
-.feature-speaker-words {
-  overflow: hidden;
-  color: var(--text-soft);
   font-size: 0.53rem;
+  font-weight: 600;
+}
+
+.feature-meeting-result-copy > span {
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 0.48rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.feature-speaker-footer {
+.feature-meeting-footer {
   min-height: 1rem;
+  justify-content: flex-start;
   border-top: 1px solid var(--line);
   color: var(--quiet);
-  font-size: 0.52rem;
-}
-
-.feature-speaker-footer > span:last-child {
-  color: var(--text-soft);
-  font-size: 0.62rem;
+  font-size: 0.48rem;
 }

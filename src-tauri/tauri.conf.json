@@ -74,19 +74,31 @@
       "../vendor/whisper/ggml-vulkan.dll",
       "../models/ggml-base.bin",
       "../vendor/nemo/nemo-speech.exe",
-      "../vendor/nemo/ggml.dll",
+      "../vendor/nemo/concrt140.dll",
       "../vendor/nemo/ggml-base.dll",
       "../vendor/nemo/ggml-cpu.dll",
+      "../vendor/nemo/ggml.dll",
+      "../vendor/nemo/llama-common.dll",
       "../vendor/nemo/llama.dll",
+      "../vendor/nemo/msvcp140.dll",
+      "../vendor/nemo/msvcp140_1.dll",
+      "../vendor/nemo/msvcp140_2.dll",
+      "../vendor/nemo/msvcp140_atomic_wait.dll",
+      "../vendor/nemo/msvcp140_codecvt_ids.dll",
       "../vendor/nemo/nemo_speech_asr.dll",
       "../vendor/nemo/nemo_speech_asr_c.dll",
       "../vendor/nemo/nemo_speech_nmt.dll",
       "../vendor/nemo/nemo_speech_nmt_c.dll",
+      "../vendor/nemo/nemo_speech_speechlm.dll",
       "../vendor/nemo/nemo_speech_tts.dll",
+      "../vendor/nemo/vcomp140.dll",
+      "../vendor/nemo/vcruntime140.dll",
+      "../vendor/nemo/vcruntime140_1.dll",
       "../vendor/nemo/LICENSE.apache-2.0",
       "../vendor/nemo/NOTICE",
       "../vendor/nemo/THIRD_PARTY_NOTICES.md",
-      "../vendor/nemo/LICENSE.openmdw-1.1"
+      "../vendor/nemo/LICENSE.openmdw-1.1",
+      "../vendor/nemo/third_party/**/*"
     ]
   }
 }

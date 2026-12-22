@@ -1,0 +1,95 @@
+/* Home: optional LLM cleanup before-and-after example. */
+
+.cleanup-visual {
+  min-height: 20rem;
+  justify-content: center;
+}
+
+.cleanup-block {
+  display: grid;
+  gap: 0.42rem;
+  border: 1px solid var(--line);
+  border-radius: 0.72rem;
+  background: var(--surface);
+  padding: 0.72rem 0.78rem;
+}
+
+.cleanup-label {
+  color: var(--quiet);
+  font-size: 0.5rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.cleanup-block p {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 0.68rem;
+  line-height: 1.55;
+}
+
+.cleanup-block:not(.is-cleaned) p {
+  color: var(--quiet);
+}
+
+.cleanup-block.is-cleaned {
+  border-color: rgb(var(--tint-rgb) / 20%);
+}
+
+.cleanup-block.is-cleaned .cleanup-label {
+  color: var(--highlight);
+}
+
+.cleanup-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--quiet);
+  font-size: 0.5rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cleanup-divider-line {
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+
+.cleanup-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.32rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 0.2rem 0.48rem;
+  color: var(--text-bright);
+  font-size: 0.52rem;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.cleanup-switch::before {
+  width: 0.36rem;
+  height: 0.36rem;
+  border-radius: 50%;
+  background: var(--highlight);
+  content: "";
+}
+
+.cleanup-visual-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.65rem;
+  color: var(--quiet);
+  font-size: 0.55rem;
+}

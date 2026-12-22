@@ -15,6 +15,9 @@ env:
   CARGO_TERM_COLOR: always
   CFLAGS: "-march=x86-64 -mtune=generic"
   APPIMAGE_EXTRACT_AND_RUN: "1"
+  DIARIZATION_MODEL_URL: https://huggingface.co/nvidia/Nemotron-3-Diarization/resolve/main/Nemotron-3-Diarization.q8_0.gguf
+  DIARIZATION_MODEL_SHA256: 08456d9e22cd9a323c0364d98375f3746d6e68507ebb705cd46438c534c7a3a1
+  DIARIZATION_MODEL_SIZE: "107012128"
 
 jobs:
   build:
@@ -93,6 +96,16 @@ jobs:
           echo "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe  models/ggml-base.bin" \
             | sha256sum --check --strict -
 
+      - name: Fetch the diarization model
+        run: |
+          mkdir -p models
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --output models/Nemotron-3-Diarization.q8_0.gguf \
+            "$DIARIZATION_MODEL_URL"
+          echo "$DIARIZATION_MODEL_SHA256  models/Nemotron-3-Diarization.q8_0.gguf" \
+            | sha256sum --check --strict -
+          test "$(stat -c%s models/Nemotron-3-Diarization.q8_0.gguf)" -eq "$DIARIZATION_MODEL_SIZE"
+
       - name: Verify helpers before packaging
         run: |
           key_helper=vendor/linux/linux-key-listener
@@ -117,11 +130,41 @@ jobs:
           test -f "$pulse_dir/THIRD_PARTY_NOTICES.md"
           test -f "$pulse_dir/LICENSE.LGPL-2.1"
 
+          nemo_cli=vendor/nemo-linux/bin/nemo-speech
+          test -x "$nemo_cli"
+          if ldd "$nemo_cli" | grep -q "not found"; then
+            ldd "$nemo_cli"
+            exit 1
+          fi
+          test "$("$nemo_cli" --version)" = "nemo-speech 0.3.1"
+          test -d vendor/nemo-linux/lib
+          test "$(find vendor/nemo-linux/lib -maxdepth 1 -type f | wc -l)" -eq 29
+          for license in LICENSE.apache-2.0 NOTICE THIRD_PARTY_NOTICES.md LICENSE.openmdw-1.1; do
+            test -f "vendor/nemo-linux/$license"
+          done
+          for license in \
+            third_party/cpp-httplib/LICENSE \
+            third_party/gcc-runtime/copyright \
+            third_party/ggml/LICENSE \
+            third_party/llama.cpp/LICENSE \
+            third_party/miniaudio/LICENSE \
+            third_party/openfst/COPYING \
+            third_party/protobuf/LICENSE \
+            third_party/re2/LICENSE \
+            third_party/sparrowhawk/LICENSE \
+            third_party/sentencepiece/absl-LICENSE \
+            third_party/sentencepiece/darts-clone-LICENSE \
+            third_party/sentencepiece/LICENSE \
+            third_party/sentencepiece/protobuf-lite-LICENSE; do
+            test -f "vendor/nemo-linux/$license"
+          done
+
       - name: Rust checks
         run: |
           cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
           cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
           cargo test --manifest-path src-tauri/Cargo.toml
+          cargo test --manifest-path src-tauri/Cargo.toml nemotron::tests::diarize_file_should_label_fixture_wav -- --ignored --nocapture
           cargo fmt --manifest-path src-tauri/linux-key-listener/Cargo.toml --all -- --check
           cargo clippy --manifest-path src-tauri/linux-key-listener/Cargo.toml --all-targets -- -D warnings
           cargo test --manifest-path src-tauri/linux-key-listener/Cargo.toml
@@ -130,6 +173,7 @@ jobs:
       - name: Build Linux bundles
         run: |
           chmod +x vendor/whisper-linux/whisper-cli vendor/whisper-linux/whisper-cli-vulkan
+          chmod +x vendor/nemo-linux/bin/nemo-speech
           npx --no-install tauri build --bundles appimage,deb
 
       - name: Collect bundles and checksums
@@ -153,6 +197,53 @@ jobs:
 
       - name: Verify packaged helpers
         run: |
+          verify_nemo_bundle() {
+            local root="$1"
+            local cli vendor smoke_dir smoke_out
+            cli=$(find "$root" -type f -path '*/vendor/nemo-linux/bin/nemo-speech' | head -n 1)
+            test -n "$cli"
+            test -x "$cli"
+            vendor=$(dirname "$(dirname "$cli")")
+            test -d "$vendor/lib"
+            test "$(find "$vendor/lib" -maxdepth 1 -type f | wc -l)" -eq 29
+
+            for license in LICENSE.apache-2.0 NOTICE THIRD_PARTY_NOTICES.md LICENSE.openmdw-1.1; do
+              test -f "$vendor/$license"
+            done
+            for license in \
+              third_party/cpp-httplib/LICENSE \
+              third_party/gcc-runtime/copyright \
+              third_party/ggml/LICENSE \
+              third_party/llama.cpp/LICENSE \
+              third_party/miniaudio/LICENSE \
+              third_party/openfst/COPYING \
+              third_party/protobuf/LICENSE \
+              third_party/re2/LICENSE \
+              third_party/sparrowhawk/LICENSE \
+              third_party/sentencepiece/absl-LICENSE \
+              third_party/sentencepiece/darts-clone-LICENSE \
+              third_party/sentencepiece/LICENSE \
+              third_party/sentencepiece/protobuf-lite-LICENSE; do
+              test -f "$vendor/$license"
+            done
+
+            if ldd "$cli" | grep -q "not found"; then
+              ldd "$cli"
+              exit 1
+            fi
+            test "$("$cli" --version)" = "nemo-speech 0.3.1"
+
+            smoke_dir=$(mktemp -d)
+            smoke_out="$smoke_dir/smoke.json"
+            "$cli" diarize src-tauri/assets/probes/speech_test.wav \
+              --model models/Nemotron-3-Diarization.q8_0.gguf \
+              --format json -o "$smoke_out" > /dev/null
+            jq -e '.segments | length == 2' "$smoke_out" > /dev/null
+            jq -e '.segments | all(.[]; (.start | type) == "number" and (.end | type) == "number" and (.speaker | type) == "number")' "$smoke_out" > /dev/null
+            jq -e '.segments[0].speaker == 1' "$smoke_out" > /dev/null
+            rm -rf "$smoke_dir"
+          }
+
           appimage=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' | head -n 1)
           test -n "$appimage"
           chmod +x "$appimage"
@@ -180,6 +271,7 @@ jobs:
               exit 1
             fi
           done
+          verify_nemo_bundle squashfs-root
 
           test -f squashfs-root/.DirIcon
           test -L squashfs-root/.DirIcon
@@ -206,6 +298,7 @@ jobs:
           grep -q "^StartupWMClass=Diarvox$" "$extracted/usr/share/applications/Diarvox.desktop"
           test -f "$extracted/usr/share/icons/hicolor/256x256/apps/Diarvox.png"
           test -f "$extracted/usr/share/icons/hicolor/512x512/apps/Diarvox.png"
+          verify_nemo_bundle "$extracted"
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v7
