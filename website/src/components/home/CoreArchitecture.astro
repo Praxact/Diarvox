@@ -1,0 +1,162 @@
+---
+import TiltCard from '../ui/TiltCard.astro';
+---
+
+<section class="core-architecture" aria-labelledby="core-architecture-title">
+  <div class="core-architecture-heading">
+    <p class="page-kicker">Core architecture</p>
+    <h2 id="core-architecture-title">Private by default, flexible when you want it</h2>
+  </div>
+
+  <div class="architecture-grid">
+    <article class="architecture-card architecture-privacy">
+      <div class="architecture-card-copy">
+        <p class="architecture-kicker">Processing options</p>
+        <h3>Your audio, your choice</h3>
+        <p>Pick <strong>Local</strong> to run Whisper 100% offline on your PC, or <strong>Cloud</strong> to connect your own cloud provider. You never need a Diarvox account</p>
+      </div>
+
+      <TiltCard class="architecture-processing-stage">
+      <div class="architecture-processing-figure">
+      <div class="architecture-processing-diagram">
+        <div class="architecture-route-stack">
+          <div class="privacy-route architecture-route-local">
+            <div class="privacy-route-body">
+              <span class="privacy-route-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="5" width="14" height="14" rx="3" stroke="currentColor" stroke-width="1.4" /><path d="M9 9h6v6H9zM9 2.5v2m6-2v2m-6 15v2m6-2v2m6-12.5h2m-2 6h2m-18-6h2m-2 6h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </span>
+              <span class="privacy-node-copy"><strong>Local</strong></span>
+            </div>
+          </div>
+          <div class="privacy-route architecture-route-cloud">
+            <div class="privacy-route-body">
+              <span class="privacy-route-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M7.2 18.5h9.7a3.8 3.8 0 0 0 .4-7.58 5.5 5.5 0 0 0-10.5-1.3A4.45 4.45 0 0 0 7.2 18.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" /></svg>
+              </span>
+              <span class="privacy-node-copy"><strong>Cloud</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="architecture-route-arrows" aria-hidden="true">
+          <svg class="architecture-route-merge" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none">
+            <path class="route-merge-desktop" d="M0 22.84H22.67A16.55 11.34 0 0 1 39.22 34.18V38.66A16.55 11.34 0 0 0 55.78 50H100M0 77.16H22.67A16.55 11.34 0 0 0 39.22 65.82V61.34A16.55 11.34 0 0 1 55.78 50H100" />
+            <path class="route-merge-mobile" d="M25 0V42H75V0M50 42V100" />
+          </svg>
+          <i class="architecture-route-dot architecture-route-dot-local"></i>
+          <i class="architecture-route-dot architecture-route-dot-cloud"></i>
+        </div>
+
+        <div class="architecture-processing-workflow" aria-hidden="true">
+          <div class="architecture-flow-canvas">
+            <span class="privacy-workflow-step architecture-flow-node architecture-flow-audio">Audio</span>
+            <span class="privacy-workflow-step architecture-flow-node architecture-flow-local">Local Whisper</span>
+            <span class="privacy-workflow-step architecture-flow-node architecture-flow-cloud">Cloud provider</span>
+            <span class="privacy-workflow-step architecture-flow-node architecture-flow-cleanup">Cleanup</span>
+            <span class="privacy-workflow-step architecture-flow-node architecture-flow-transcript">Transcript</span>
+
+            <div class="architecture-flow-connector architecture-flow-connector-split">
+              <svg class="architecture-flow-wires" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none">
+                <path class="architecture-flow-wire" d="M0 50H26C34.79 50 34.79 21.13 43.58 21.13H100M0 50H26C34.79 50 34.79 78.87 43.58 78.87H100" />
+              </svg>
+              <i class="architecture-flow-dot architecture-flow-dot-local"></i>
+              <i class="architecture-flow-dot architecture-flow-dot-cloud"></i>
+            </div>
+
+            <div class="architecture-flow-connector architecture-flow-connector-merge">
+              <svg class="architecture-flow-wires" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none">
+                <path class="architecture-flow-wire" d="M0 21.13H26C34.79 21.13 34.79 50 43.58 50H100M0 78.87H26C34.79 78.87 34.79 50 43.58 50H100" />
+              </svg>
+              <i class="architecture-flow-dot architecture-flow-dot-local"></i>
+              <i class="architecture-flow-dot architecture-flow-dot-cloud"></i>
+            </div>
+
+            <div class="architecture-flow-connector architecture-flow-connector-output">
+              <i class="architecture-flow-dot architecture-flow-dot-output"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="privacy-device-line architecture-processing-footer">
+        <span class="privacy-device-mark" aria-hidden="true">
+          <svg viewBox="0 0 16 16" fill="none"><rect x="3.25" y="7" width="9.5" height="7" rx="1.5" stroke="currentColor" stroke-width="1.2" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" /><circle cx="8" cy="10.5" r="0.7" fill="currentColor" /></svg>
+        </span>
+        <span>API keys stay in your operating system’s credential store</span>
+        <span class="privacy-device-name">Windows / Linux</span>
+      </div>
+      </div>
+      </TiltCard>
+    </article>
+
+    <article class="architecture-card architecture-cleanup">
+      <div class="architecture-card-copy">
+        <div class="architecture-card-heading-row">
+          <p class="architecture-kicker">LLM cleanup</p>
+        </div>
+        <h3>From raw speech to readable text</h3>
+        <p>Optional cleanup removes filler words and fixes punctuation while keeping your meaning, names, and numbers. Runs via your cloud key or a local AI server.</p>
+      </div>
+
+      <TiltCard class="architecture-cleanup-stage">
+      <div class="architecture-cleanup-example">
+        <div class="cleanup-scan-stage" aria-live="off">
+          <div class="cleanup-block cleanup-scan-raw">
+            <span class="cleanup-label">Raw transcript</span>
+            <p>um so I think we should, we should move the launch to Friday.</p>
+            <span class="cleanup-scan-line" aria-hidden="true"></span>
+          </div>
+          <div class="cleanup-block is-cleaned cleanup-scan-cleaned">
+            <span class="cleanup-label">Cleaned transcript</span>
+            <p>I think we should move the launch to Friday.</p>
+          </div>
+        </div>
+        <div class="cleanup-visual-footer">
+          <span>Meaning, names, and numbers kept</span>
+          <span>Optional</span>
+        </div>
+      </div>
+      </TiltCard>
+    </article>
+
+    <article class="architecture-card architecture-speakers">
+      <div class="architecture-card-copy">
+        <p class="architecture-kicker">Speaker labels</p>
+        <h3>Add speaker labels on your PC</h3>
+        <p>Automatically separate who is talking in an audio file, link, or meeting. Update labels anytime without transcribing the audio again.</p>
+      </div>
+
+      <TiltCard class="architecture-speaker-stage">
+        <div class="story-visual speaker-visual" aria-hidden="true">
+          <div class="speaker-flow">
+            <div class="speaker-source">
+              <span class="visual-icon">
+                <svg viewBox="0 0 20 20" fill="none">
+                  <path d="M5 3.5h7l3 3v10H5v-13Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round" />
+                  <path d="M12 3.8v3h2.8M7.5 10h5m-5 2.8h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                </svg>
+              </span>
+              <span class="speaker-source-copy"><strong>interview.mp3</strong></span>
+            </div>
+            <span class="speaker-flow-link" aria-hidden="true"><i></i></span>
+            <div class="speaker-lines">
+              <div class="speaker-line"><span class="speaker-chip">You</span><span>Good morning, thanks for joining.</span></div>
+              <div class="speaker-line"><span class="speaker-chip">Speaker 1</span><span>Thanks for having me.</span></div>
+              <div class="speaker-line"><span class="speaker-chip">Speaker 2</span><span>Let’s start with the launch date.</span></div>
+            </div>
+          </div>
+          <div class="speaker-footer">
+            <span class="speaker-retry">
+              <svg viewBox="0 0 16 16" fill="none">
+                <path d="M3.2 6.7A5 5 0 0 1 12.5 5M12.8 9.3A5 5 0 0 1 3.5 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                <path d="M12.6 2.6v2.7H9.9M3.4 13.4v-2.7h2.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              Retry labels
+            </span>
+            <span>No re-transcription</span>
+          </div>
+        </div>
+      </TiltCard>
+    </article>
+  </div>
+</section>

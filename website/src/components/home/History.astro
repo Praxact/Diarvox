@@ -1,16 +1,21 @@
+---
+import TiltCard from '../ui/TiltCard.astro';
+---
+
 <section aria-labelledby="history-title">
   <div class="section-heading">
     <div>
       <p class="page-kicker">History</p>
       <h2 id="history-title">Find it again later</h2>
     </div>
-    <p>History stores recent dictations and meeting transcripts inside the app. Search by text, filter by diarized, plain, or failed, copy a transcript, export everything as JSON, or clear the list.</p>
+    <p>History stores recent dictations and meeting transcripts inside the app. Search by text, filter by diarized, plain, or failed, copy a transcript, export everything as JSON.</p>
   </div>
 
+  <TiltCard>
   <div class="story-visual history-visual" aria-hidden="true">
     <div class="story-visual-top">
       <span>History</span>
-      <span class="story-visual-badge">Example</span>
+      <span class="visual-badge">Example</span>
     </div>
 
     <div class="history-toolbar">
@@ -55,4 +60,5 @@
       </div>
     </div>
   </div>
+  </TiltCard>
 </section>

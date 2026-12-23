@@ -1,0 +1,88 @@
+/* Home: combined overview of local/cloud processing, cleanup, and diarization. */
+
+.core-architecture-heading {
+  margin-bottom: 1.6rem;
+}
+
+.core-architecture-heading .page-kicker {
+  margin: 0;
+  color: var(--signal);
+  font-size: 0.69rem;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.core-architecture-heading h2 {
+  max-width: 32ch;
+  margin: 0.7rem 0 0;
+  font-size: clamp(1.8rem, 3.1vw, 2.65rem);
+  font-weight: 520;
+  letter-spacing: -0.055em;
+  line-height: 1.08;
+}
+
+.architecture-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.85fr);
+  gap: 1.1rem;
+}
+
+.architecture-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  border: 1px solid rgb(var(--tint-rgb) / 13%);
+  border-radius: 1.1rem;
+  background: var(--panel-c);
+  padding: clamp(1.1rem, 2.1vw, 1.65rem);
+}
+
+.architecture-card-copy {
+  min-width: 0;
+}
+
+.architecture-kicker {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.62rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.architecture-card h3 {
+  margin: 0.7rem 0 0;
+  color: var(--text-bright);
+  font-size: clamp(1.1rem, 1.6vw, 1.35rem);
+  font-weight: 580;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.architecture-card-copy > p:last-child {
+  max-width: 62ch;
+  margin: 0.6rem 0 0;
+  color: var(--text-soft);
+  font-size: 0.79rem;
+  line-height: 1.6;
+}
+
+.architecture-card-copy strong {
+  color: var(--text-bright);
+  font-weight: 650;
+}
+
+
+.architecture-card-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+@media (max-width: 900px) {
+  .architecture-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -67,7 +67,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="site-header">
+    <header class="site-header" data-site-header>
       <div class="site-shell">
         <nav class="nav-pill" aria-label="Main navigation">
           <a href={withBase('/')} class="brand-lockup" aria-label="Diarvox home">
@@ -101,5 +101,64 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
         </nav>
       </div>
     </footer>
+    <script>
+      const header = document.querySelector<HTMLElement>('[data-site-header]');
+
+      if (header) {
+        const TOP_ZONE = 96;
+        const HIDE_THRESHOLD = 20;
+        const SHOW_THRESHOLD = 12;
+        const getClampedY = () => {
+          const maxY = Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
+          return Math.min(Math.max(window.scrollY, 0), maxY);
+        };
+        const hasKeyboardFocus = () => header.querySelector(':focus-visible') !== null;
+        let lastY = getClampedY();
+        let travel = 0;
+        let hidden = false;
+        let ticking = false;
+
+        const setHidden = (nextHidden: boolean) => {
+          if (hidden === nextHidden) return;
+          hidden = nextHidden;
+          header.classList.toggle('is-hidden', hidden);
+        };
+
+        const update = () => {
+          ticking = false;
+          const y = getClampedY();
+          const delta = y - lastY;
+          lastY = y;
+
+          if (y <= TOP_ZONE || hasKeyboardFocus()) {
+            travel = 0;
+            setHidden(false);
+            return;
+          }
+
+          if (delta === 0) return;
+
+          travel = Math.sign(delta) === Math.sign(travel) ? travel + delta : delta;
+
+          if (travel >= HIDE_THRESHOLD && !hidden) {
+            setHidden(true);
+            travel = 0;
+          } else if (travel <= -SHOW_THRESHOLD && hidden) {
+            setHidden(false);
+            travel = 0;
+          }
+        };
+
+        window.addEventListener(
+          'scroll',
+          () => {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(update);
+          },
+          { passive: true },
+        );
+      }
+    </script>
   </body>
 </html>

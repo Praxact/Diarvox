@@ -1,0 +1,63 @@
+/* TiltCard: reusable pointer-driven 3D tilt wrapper with optional soft glare. */
+
+.tilt-stage {
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  perspective: 1100px;
+}
+
+.tilt-card {
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+  --glare-x: 50%;
+  --glare-y: 50%;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  width: 100%;
+  border-radius: var(--tilt-radius, 0.9rem);
+  overflow: hidden;
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition:
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.tilt-card > * {
+  width: 100%;
+  border-radius: inherit;
+  transition: border-color 300ms ease;
+}
+
+.tilt-card.has-glare::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at var(--glare-x) var(--glare-y),
+    rgb(var(--tint-rgb) / 3%),
+    transparent 46%
+  );
+  opacity: 0;
+  pointer-events: none;
+  content: "";
+  transition: opacity 280ms ease;
+}
+
+.tilt-card.is-tilting {
+  box-shadow: 0 1.4rem 3rem -1.2rem rgb(0 0 0 / 48%);
+  transition:
+    transform 90ms ease-out,
+    box-shadow 260ms ease;
+}
+
+.tilt-card.is-tilting > * {
+  border-color: rgb(var(--tint-rgb) / 18%);
+  transition: border-color 220ms ease;
+}
+
+.tilt-card.has-glare.is-tilting::after {
+  opacity: 1;
+}

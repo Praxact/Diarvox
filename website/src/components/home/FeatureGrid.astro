@@ -1,127 +1,239 @@
 ---
 import Card from '../ui/Card.astro';
+import TiltCard from '../ui/TiltCard.astro';
 
 const features = [
   {
-    visual: 'dictation',
-    title: 'Dictate in any app',
-    body: 'Hold the hotkey, speak, release. Diarvox pastes the transcript at your cursor and puts your clipboard back. Use hold-to-talk or toggle mode in email, chat, docs, or forms.',
-    note: 'Global hotkey',
+    id: 'dictation',
+    label: 'Dictation',
+    icon: '<rect x="7" y="2.5" width="6" height="10.5" rx="3" stroke="currentColor" stroke-width="1.4" /><path d="M4.5 9a5.5 5.5 0 0 0 11 0M10 14.5v3M7 17.5h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />',
+    title: 'Type with your voice',
+    body: 'Hold your shortcut key, speak, and let go. Diarvox types your words right where your cursor is without wiping out what you copied earlier. Use hold to talk for quick notes, or switch to hands free mode for longer voice typing.',
   },
   {
-    visual: 'queue',
+    id: 'transcribe',
+    label: 'Transcribe',
+    icon: '<path d="M4 10h1.25M7 6.5v7M10 3.5v13M13 7v6M16 9v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />',
     title: 'Transcribe files, recordings, and links',
-    body: 'Drop in audio or video files, record from your microphone, or queue direct links to media files. Diarvox works through the queue one item at a time with progress, retry, and cleanup. Running queues keep going when you switch pages.',
-    note: 'Files, microphone, links',
+    body: 'Drop in audio or video files, record from your mic, or paste direct media links. Diarvox transcribes them one by one in a background queue so you can switch pages while it finishes and track progress',
   },
   {
-    visual: 'meeting',
-    title: 'Capture meetings without a bot',
-    body: 'Record your microphone and your computer’s audio as separate channels, then merge them into one transcript when you stop. No bot joins the call. Meeting audio is deleted after transcription; only the transcript is kept.',
-    note: 'No bot joins the call',
+    id: 'meetings',
+    label: 'Meetings',
+    icon: '<circle cx="7" cy="7" r="2.2" stroke="currentColor" stroke-width="1.3" /><circle cx="13.6" cy="8" r="1.8" stroke="currentColor" stroke-width="1.3" /><path d="M3.5 15a3.5 3.5 0 0 1 7 0m1.1-2a2.8 2.8 0 0 1 4.9 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />',
+    title: 'Record meetings without a bot',
+    body: 'Record your mic and computer audio as separate channels, then combine them into one transcript when you stop. Speaker labels show what you said versus other participants. No bot joins the call. Meeting audio is deleted right after and only the transcript is kept.',
   },
 ];
+
+const transcribeQueue = [
+  { icon: 'WAV', name: 'interview.wav', rowClass: 'is-row-1' },
+  { icon: 'MIC', name: 'Voice recording', rowClass: 'is-row-2' },
+  { icon: 'URL', name: 'Episode link', rowClass: 'is-row-3' },
+];
 ---
-<section aria-labelledby="features-title">
+<section class="feature-tabs" data-feature-tabs aria-labelledby="features-title">
   <div class="section-heading">
     <div>
       <p class="page-kicker">Ways to use Diarvox</p>
-      <h2 id="features-title">Three ways to turn speech into text</h2>
+      <h2 id="features-title">Turn speech into text</h2>
     </div>
   </div>
-  <div class="feature-grid">
-    {features.map((feature) => (
-      <Card class="feature-card">
-        {feature.visual === 'dictation' && (
+
+  <div class="feature-tablist" role="tablist" aria-label="Ways to use Diarvox">
+    {features.map((feature, index) => (
+      <button
+        type="button"
+        class="feature-tab"
+        role="tab"
+        id={`feature-tab-${feature.id}`}
+        aria-selected={index === 0 ? 'true' : 'false'}
+        aria-controls={`feature-panel-${feature.id}`}
+        tabindex={index === 0 ? 0 : -1}
+      >
+        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" set:html={feature.icon} />
+        {feature.label}
+      </button>
+    ))}
+  </div>
+
+  {features.map((feature, index) => (
+    <Card
+      class="feature-panel"
+      id={`feature-panel-${feature.id}`}
+      role="tabpanel"
+      aria-labelledby={`feature-tab-${feature.id}`}
+      tabindex="0"
+      hidden={index !== 0}
+    >
+      <div class="feature-panel-copy">
+        <h3>{feature.title}</h3>
+        <p>{feature.body}</p>
+      </div>
+
+      {feature.id === 'dictation' && (
+        <TiltCard>
           <div class="feature-visual feature-visual-dictation" aria-hidden="true">
             <div class="feature-window-bar">
               <span class="feature-window-dots"><i></i><i></i><i></i></span>
-              <span class="feature-window-title">New message</span>
-              <span class="feature-app-mark">M</span>
+              <span class="feature-window-title">Quick note</span>
+              <span class="feature-app-mark">
+                <svg viewBox="0 0 16 16" fill="none">
+                  <path d="M4.2 2.4h5.3l2.3 2.3v8.9H4.2V2.4Z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+                  <path d="M6.2 7.2h3.6M6.2 9.8h2.6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+                </svg>
+              </span>
             </div>
             <div class="feature-editor">
-              <span class="feature-editor-label">EMAIL DRAFT</span>
-              <div class="feature-editor-line">
-                <span class="feature-typing-text">Moved to Thursday.</span>
-                <span class="feature-caret"></span>
+              <div class="feature-note-meta">
+                <span class="feature-editor-label">PRODUCT NOTES</span>
+                <span class="feature-note-date">Today, 2:14 PM</span>
               </div>
+              <div class="feature-note-title">Weekly sync</div>
+              <p class="feature-note-body">
+                <span class="feature-note-sentence">Finalize the onboarding checklist before Friday’s review.</span>{' '}
+                <span class="feature-note-sentence">Move the beta test session to Thursday afternoon so QA can join.</span>{' '}
+                <span class="feature-note-sentence">Share the updated pricing notes in the shared folder after lunch.</span>{' '}
+                <span class="feature-note-sentence">Follow up with Sam on the mobile layout tweaks next Monday.</span>
+              </p>
             </div>
             <div class="feature-demo-footer">
               <span class="feature-hotkey"><kbd>Ctrl</kbd><kbd>Alt</kbd></span>
               <span>Hold to dictate</span>
+              <span class="feature-mic-bars"><i></i><i></i><i></i></span>
               <span class="feature-footer-check">↵</span>
             </div>
           </div>
-        )}
+        </TiltCard>
+      )}
 
-        {feature.visual === 'queue' && (
-          <div class="feature-visual feature-visual-queue" aria-hidden="true">
-            <div class="feature-queue-heading">
-              <span>TRANSCRIPTION QUEUE</span>
-              <span class="feature-queue-count">Example</span>
-            </div>
-            <div class="feature-queue-list">
-              <div class="feature-queue-row">
-                <span class="feature-source-icon">WAV</span>
+      {feature.id === 'transcribe' && (
+        <TiltCard>
+        <div class="feature-visual feature-visual-queue" aria-hidden="true">
+          <div class="feature-queue-heading">
+            <span>TRANSCRIPTION QUEUE</span>
+          </div>
+          <div class="feature-queue-list">
+            {transcribeQueue.map((item) => (
+              <div class={`feature-queue-row ${item.rowClass}`}>
+                <span class="feature-source-icon">{item.icon}</span>
                 <div class="feature-queue-main">
-                  <div class="feature-queue-meta"><span>interview.wav</span><span>Complete</span></div>
-                  <div class="feature-queue-track"><i class="is-complete"></i></div>
-                </div>
-              </div>
-              <div class="feature-queue-row is-active">
-                <span class="feature-source-icon">MIC</span>
-                <div class="feature-queue-main">
-                  <div class="feature-queue-meta"><span>Voice recording</span><span>Transcribing</span></div>
-                  <div class="feature-queue-track"><i class="feature-progress"></i></div>
-                </div>
-              </div>
-              <div class="feature-queue-row is-waiting">
-                <span class="feature-source-icon">URL</span>
-                <div class="feature-queue-main">
-                  <div class="feature-queue-meta"><span>Episode link</span><span>Queued</span></div>
+                  <div class="feature-queue-meta">
+                    <span>{item.name}</span>
+                    <span class="feature-queue-status">
+                      <span class="status-queued">Queued</span>
+                      <span class="status-transcribing">Transcribing</span>
+                      <span class="status-complete">Complete</span>
+                    </span>
+                  </div>
                   <div class="feature-queue-track"><i></i></div>
                 </div>
               </div>
-            </div>
-            <div class="feature-queue-footer">Queue example</div>
+            ))}
           </div>
-        )}
+          <div class="feature-queue-footer">Runs one item at a time</div>
+        </div>
+        </TiltCard>
+      )}
 
-        {feature.visual === 'meeting' && (
-          <div class="feature-visual feature-visual-meeting" aria-hidden="true">
-            <div class="feature-meeting-heading">
-              <span>MEETING CAPTURE</span>
-              <span class="feature-meeting-badge">NO BOT</span>
-            </div>
-            <div class="feature-meeting-channels">
-              <div class="feature-channel">
-                <span class="feature-channel-label">MIC</span>
-                <span class="feature-channel-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-              </div>
-              <div class="feature-channel">
-                <span class="feature-channel-label">SYSTEM</span>
-                <span class="feature-channel-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-              </div>
-            </div>
-            <div class="feature-meeting-result">
-              <span class="feature-meeting-result-mark">
-                <svg viewBox="0 0 16 16" fill="none">
-                  <path d="M3.5 2.5v2.1c0 1.6 1 2.6 2.5 2.6h4c1.5 0 2.5-1 2.5-2.6V2.5M8 7.2v6M5.8 11.2 8 13.4l2.2-2.2" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-              </span>
-              <span class="feature-meeting-result-copy">
-                <strong>One merged transcript</strong>
-                <span>From microphone and computer audio</span>
-              </span>
-            </div>
-            <div class="feature-meeting-footer">Audio deleted after transcription</div>
+      {feature.id === 'meetings' && (
+        <TiltCard>
+        <div class="feature-visual feature-visual-meeting" aria-hidden="true">
+          <div class="feature-meeting-heading">
+            <span>MEETING CAPTURE</span>
+            <span class="feature-meeting-badge">NO BOT</span>
           </div>
-        )}
-
-        <h3>{feature.title}</h3>
-        <p>{feature.body}</p>
-        <span class="feature-note">{feature.note}</span>
-      </Card>
-    ))}
-  </div>
+          <div class="feature-meeting-channels">
+            <div class="feature-channel">
+              <span class="feature-channel-label">MIC</span>
+              <span class="feature-channel-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            </div>
+            <div class="feature-channel">
+              <span class="feature-channel-label">SYSTEM</span>
+              <span class="feature-channel-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            </div>
+          </div>
+          <div class="feature-meeting-transcript">
+            <div class="feature-meeting-turn is-user-turn">
+              <span class="feature-speaker-label">YOU</span>
+              <span>Let’s review the launch plan.</span>
+            </div>
+            <div class="feature-meeting-turn is-speaker-turn">
+              <span class="feature-speaker-label">SPEAKER 1</span>
+              <span>I’ll share the updated timeline and key milestones.</span>
+            </div>
+            <div class="feature-meeting-turn is-user-turn">
+              <span class="feature-speaker-label">YOU</span>
+              <span>Yes, I’ll add it to Thursday’s agenda.</span>
+            </div>
+            <div class="feature-meeting-turn is-speaker-turn">
+              <span class="feature-speaker-label">SPEAKER 1</span>
+              <span>Perfect. I’ll send the notes after this call.</span>
+            </div>
+            <div class="feature-meeting-turn is-speaker-two-turn">
+              <span class="feature-speaker-label">SPEAKER 2</span>
+              <span>I can review the feedback before Thursday.</span>
+            </div>
+            <div class="feature-meeting-turn is-user-turn">
+              <span class="feature-speaker-label">YOU</span>
+              <span>Thanks. I’ll add the final numbers to the deck.</span>
+            </div>
+          </div>
+          <div class="feature-meeting-footer">Audio deleted after transcription</div>
+        </div>
+        </TiltCard>
+      )}
+    </Card>
+  ))}
 </section>
+
+<script>
+  const featureSections = document.querySelectorAll<HTMLElement>('[data-feature-tabs]');
+
+  for (const section of featureSections) {
+    const tabs = Array.from(section.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const panels = Array.from(section.querySelectorAll<HTMLElement>('[role="tabpanel"]'));
+
+    const selectTab = (tab: HTMLButtonElement, moveFocus = false) => {
+      for (const candidate of tabs) {
+        const isSelected = candidate === tab;
+        candidate.setAttribute('aria-selected', String(isSelected));
+        candidate.tabIndex = isSelected ? 0 : -1;
+      }
+
+      for (const panel of panels) {
+        panel.hidden = panel.id !== tab.getAttribute('aria-controls');
+      }
+
+      if (moveFocus) tab.focus();
+    };
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => selectTab(tab));
+      tab.addEventListener('keydown', (event) => {
+        let nextIndex: number;
+
+        switch (event.key) {
+          case 'ArrowRight':
+            nextIndex = (index + 1) % tabs.length;
+            break;
+          case 'ArrowLeft':
+            nextIndex = (index - 1 + tabs.length) % tabs.length;
+            break;
+          case 'Home':
+            nextIndex = 0;
+            break;
+          case 'End':
+            nextIndex = tabs.length - 1;
+            break;
+          default:
+            return;
+        }
+
+        event.preventDefault();
+        const nextTab = tabs[nextIndex];
+        if (nextTab) selectTab(nextTab, true);
+      });
+    });
+  }
+</script>

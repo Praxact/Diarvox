@@ -33,15 +33,6 @@
   justify-content: center;
 }
 
-.kicker-dot {
-  width: 0.42rem;
-  height: 0.42rem;
-  flex: 0 0 auto;
-  border-radius: 999px;
-  background: var(--highlight);
-  box-shadow: 0 0 0.9rem rgb(var(--tint-rgb) / 42%);
-}
-
 .hero-title {
   max-width: none;
   margin: 1.1rem auto 1.35rem;
@@ -258,32 +249,58 @@
 
 .capability-ribbon {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem 1.5rem;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-  padding-block: 1.05rem;
   color: var(--text-soft);
   font-size: 0.72rem;
 }
 
-.ribbon-intro {
-  color: var(--text-faint);
-  font-size: 0.63rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.ribbon-viewport {
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+  container-type: inline-size;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+}
+
+.ribbon-track {
+  display: flex;
+  width: max-content;
+  animation: ribbon-marquee 24s linear infinite;
+}
+
+.ribbon-viewport:hover .ribbon-track {
+  animation-play-state: paused;
+}
+
+.ribbon-group {
+  display: flex;
+  min-width: 100cqw;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-around;
+  gap: 1rem 1.5rem;
+  padding: 1.05rem 0.75rem;
 }
 
 .ribbon-item {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 0.55rem;
+  white-space: nowrap;
 }
 
 .ribbon-item svg {
   width: 0.95rem;
   height: 0.95rem;
   color: var(--signal);
+}
+
+@keyframes ribbon-marquee {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
 }

@@ -1,0 +1,98 @@
+---
+import { cn } from '../../lib/utils';
+
+interface Props {
+  class?: string;
+  maxTiltX?: number;
+  maxTiltY?: number;
+  glare?: boolean;
+  radius?: string;
+}
+
+const {
+  class: className,
+  maxTiltX = 6,
+  maxTiltY = 7,
+  glare = true,
+  radius = '0.9rem',
+} = Astro.props;
+---
+<div
+  class={cn('tilt-stage', className)}
+  data-tilt-stage
+  data-tilt-max-x={maxTiltX}
+  data-tilt-max-y={maxTiltY}
+>
+  <div
+    class={cn('tilt-card', glare && 'has-glare')}
+    data-tilt-card
+    style={`--tilt-radius: ${radius}`}
+  >
+    <slot />
+  </div>
+</div>
+
+<script>
+  const canTilt =
+    window.matchMedia('(hover: hover) and (pointer: fine)').matches &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (canTilt) {
+    const stages = document.querySelectorAll<HTMLElement>('[data-tilt-stage]');
+
+    for (const stage of stages) {
+      if (stage.dataset.tiltBound === 'true') continue;
+      stage.dataset.tiltBound = 'true';
+
+      const card = stage.querySelector<HTMLElement>('[data-tilt-card]');
+      if (!card) continue;
+
+      const parsedX = Number(stage.dataset.tiltMaxX);
+      const parsedY = Number(stage.dataset.tiltMaxY);
+      const maxTiltX = Number.isFinite(parsedX) ? parsedX : 6;
+      const maxTiltY = Number.isFinite(parsedY) ? parsedY : 7;
+      let frame = 0;
+      let latestX = 0.5;
+      let latestY = 0.5;
+
+      const applyTilt = () => {
+        frame = 0;
+        const rotX = (0.5 - latestY) * maxTiltX * 2;
+        const rotY = (latestX - 0.5) * maxTiltY * 2;
+        card.style.setProperty('--tilt-x', `${rotX.toFixed(2)}deg`);
+        card.style.setProperty('--tilt-y', `${rotY.toFixed(2)}deg`);
+        card.style.setProperty('--glare-x', `${(latestX * 100).toFixed(1)}%`);
+        card.style.setProperty('--glare-y', `${(latestY * 100).toFixed(1)}%`);
+      };
+
+      const resetTilt = () => {
+        if (frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+        card.classList.remove('is-tilting');
+        card.style.setProperty('--tilt-x', '0deg');
+        card.style.setProperty('--tilt-y', '0deg');
+      };
+
+      stage.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'touch') return;
+        card.classList.add('is-tilting');
+      });
+
+      stage.addEventListener('pointermove', (event) => {
+        if (event.pointerType === 'touch') return;
+        const rect = stage.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        latestX = Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1);
+        latestY = Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1);
+        if (!card.classList.contains('is-tilting')) card.classList.add('is-tilting');
+        if (!frame) frame = requestAnimationFrame(applyTilt);
+      });
+
+      stage.addEventListener('pointerleave', resetTilt);
+      stage.addEventListener('pointercancel', resetTilt);
+    }
+  }
+</script>

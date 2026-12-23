@@ -1,4 +1,4 @@
-﻿@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter";
 
 @import "./styles/reset.css";
 @import "./styles/tokens.css";
@@ -6,7 +6,8 @@
 @import "./styles/layout.css";
 @import "./styles/home/Hero.css";
 @import "./styles/home/FeatureGrid.css";
-@import "./styles/home/PrivacyTeaser.css";
+@import "./styles/home/CoreArchitecture.css";
+@import "./styles/home/ProcessingOptions.css";
 @import "./styles/home/SpeakerLabels.css";
 @import "./styles/home/Cleanup.css";
 @import "./styles/home/History.css";
@@ -14,4 +15,5 @@
 @import "./styles/changelog/EntryList.css";
 @import "./styles/ui/KineticText.css";
 @import "./styles/ui/LightRays.css";
+@import "./styles/ui/TiltCard.css";
 @import "./styles/responsive.css";
