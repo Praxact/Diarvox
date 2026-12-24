@@ -263,12 +263,27 @@ pub(crate) fn best_speaker(
         .map(|(_, speaker)| speaker)
 }
 
+/// Formats a speaker turn's start offset as `[mm:ss]`, or `[h:mm:ss]` once
+/// the recording passes an hour. Fractional seconds are floored.
+fn format_turn_timestamp(start_secs: f32) -> String {
+    let total_secs = start_secs.max(0.0).floor() as u64;
+    let hours = total_secs / 3600;
+    let minutes = (total_secs % 3600) / 60;
+    let seconds = total_secs % 60;
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes:02}:{seconds:02}")
+    }
+}
+
 /// Merges speaker labels onto timestamped transcript segments (already
 /// chunk-offset by the caller). Each segment takes the speaker with the
 /// largest overlap; ties go to the lowest speaker index (arrival order).
 /// Segments with no speaker overlap stay plain. Consecutive same-speaker
-/// segments are grouped into one `Speaker N:` line; empty diarization
-/// input returns the plain space-joined transcript.
+/// segments are grouped into one `[mm:ss] Speaker N:` line stamped with the
+/// turn's first transcript segment; empty diarization input returns the plain
+/// space-joined transcript.
 pub(crate) fn apply_speaker_labels(
     transcript: &[whisper::WhisperSegment],
     speakers: &[SpeakerSegment],
@@ -296,7 +311,11 @@ pub(crate) fn apply_speaker_labels(
                 if !out.is_empty() {
                     out.push('\n');
                 }
-                out.push_str(&format!("Speaker {speaker}: {}", seg.text));
+                out.push_str(&format!(
+                    "[{}] Speaker {speaker}: {}",
+                    format_turn_timestamp(seg.start_secs),
+                    seg.text
+                ));
                 current_speaker = Some(speaker);
             }
             (None, _) => {
@@ -338,7 +357,7 @@ mod tests {
             &[w(0.0, 2.0, "hello"), w(2.0, 4.0, "hi there")],
             &[s(0.0, 2.0, 1), s(2.0, 4.0, 2)],
         );
-        assert_eq!(out, "Speaker 1: hello\nSpeaker 2: hi there");
+        assert_eq!(out, "[00:00] Speaker 1: hello\n[00:02] Speaker 2: hi there");
     }
 
     #[test]
@@ -351,7 +370,7 @@ mod tests {
             ],
             &[s(0.0, 3.0, 1)],
         );
-        assert_eq!(out, "Speaker 1: hello world hey");
+        assert_eq!(out, "[00:00] Speaker 1: hello world hey");
     }
 
     #[test]
@@ -360,14 +379,34 @@ mod tests {
             &[w(0.0, 1.0, "hello"), w(5.0, 6.0, "later")],
             &[s(0.0, 1.0, 1)],
         );
-        assert_eq!(out, "Speaker 1: hello\nlater");
+        assert_eq!(out, "[00:00] Speaker 1: hello\nlater");
     }
 
     #[test]
     fn labels_should_break_ties_toward_lowest_speaker_index() {
         // Transcript segment straddles two speakers with exactly equal overlap.
         let out = apply_speaker_labels(&[w(1.0, 3.0, "mid")], &[s(0.0, 2.0, 2), s(2.0, 4.0, 1)]);
-        assert_eq!(out, "Speaker 1: mid");
+        assert_eq!(out, "[00:01] Speaker 1: mid");
+    }
+
+    #[test]
+    fn timestamps_should_use_minutes_and_seconds_under_an_hour() {
+        assert_eq!(format_turn_timestamp(189.57), "03:09");
+    }
+
+    #[test]
+    fn timestamps_should_use_hours_once_past_an_hour() {
+        assert_eq!(format_turn_timestamp(3723.0), "1:02:03");
+    }
+
+    #[test]
+    fn timestamps_should_floor_fractional_seconds() {
+        assert_eq!(format_turn_timestamp(12.99), "00:12");
+    }
+
+    #[test]
+    fn timestamps_should_clamp_negative_offsets_to_zero() {
+        assert_eq!(format_turn_timestamp(-1.0), "00:00");
     }
 
     #[test]

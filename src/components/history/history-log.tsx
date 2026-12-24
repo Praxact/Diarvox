@@ -42,7 +42,8 @@ import { cn } from '@/lib/utils'
 
 type HistoryKind = 'all' | 'diarized' | 'plain' | 'failed'
 
-const SPEAKER_LINE = /^Speaker \d+:/m
+// Optional timestamp keeps pre-timestamp history entries detectable.
+const SPEAKER_LINE = /^(?:\[\d{1,2}:\d{2}(?::\d{2})?\]\s+)?Speaker \d+:/m
 
 /** True when the transcript went through the diarization pass (what job
  * was done: transcribed vs diarized). Detected from the `Speaker N:` lines

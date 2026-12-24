@@ -17,23 +17,29 @@ const SPEAKER_COLORS = [
 
 type SpeakerBlock = {
   speaker: number | null
+  timestamp: string | null
   text: string
 }
 
-const SPEAKER_LINE = /^Speaker (\d+):\s?(.*)$/
+// Optional timestamp keeps pre-timestamp history entries renderable.
+const SPEAKER_LINE = /^(?:\[(\d{1,2}:\d{2}(?::\d{2})?)\]\s+)?Speaker (\d+):\s?(.*)$/
 
 function parseSpeakerBlocks(transcript: string): SpeakerBlock[] {
   const blocks: SpeakerBlock[] = []
   for (const line of transcript.split('\n')) {
     const match = line.match(SPEAKER_LINE)
     if (match) {
-      blocks.push({ speaker: Number(match[1]), text: match[2] })
+      blocks.push({
+        speaker: Number(match[2]),
+        timestamp: match[1] ?? null,
+        text: match[3],
+      })
     } else if (line.trim()) {
       const last = blocks[blocks.length - 1]
       if (last) {
         last.text += `\n${line}`
       } else {
-        blocks.push({ speaker: null, text: line })
+        blocks.push({ speaker: null, timestamp: null, text: line })
       }
     }
   }
@@ -45,7 +51,9 @@ function speakerColor(speaker: number): string {
 }
 
 /** Renders a transcript with color-coded `Speaker N:` labels separated by
- * dividers. Plain transcripts (no labels) render as-is, unchanged. */
+ * dividers. Optional leading `[mm:ss]` timestamps render as muted digits so
+ * older square-bracket-free speaker lines stay compatible. Plain transcripts
+ * (no labels) render as-is, unchanged. */
 export function SpeakerTranscript({
   transcript,
   className,
@@ -67,6 +75,11 @@ export function SpeakerTranscript({
             <span>{block.text}</span>
           ) : (
             <p>
+              {block.timestamp && (
+                <span className="mr-1.5 text-xs tabular-nums text-muted-foreground">
+                  [{block.timestamp}]
+                </span>
+              )}
               <span className={cn('font-semibold', speakerColor(block.speaker))}>
                 Speaker {block.speaker}:
               </span>{' '}
