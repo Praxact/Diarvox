@@ -60,9 +60,11 @@
 }
 
 .hero-downloads {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
   width: min(100%, 46rem);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   margin: 1.8rem auto 0;
 }
@@ -101,7 +103,9 @@
 }
 
 .ui-button.hero-download {
-  width: 100%;
+  --hero-download-detail-width: 14rem;
+  width: auto;
+  max-width: 100%;
   min-height: 4.05rem;
   justify-content: flex-start;
   gap: 0.8rem;
@@ -118,6 +122,7 @@
 }
 
 .ui-button.hero-download-secondary {
+  --hero-download-detail-width: 17rem;
   border-color: var(--line-strong);
   background: rgb(var(--tint-rgb) / 5%);
   color: var(--paper);
@@ -153,7 +158,10 @@
 .hero-download-copy {
   display: grid;
   min-width: 0;
-  gap: 0.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 0fr;
+  row-gap: 0;
+  transition: grid-template-rows 180ms ease, row-gap 180ms ease;
 }
 
 .hero-download-copy strong {
@@ -162,18 +170,51 @@
   white-space: nowrap;
 }
 
-.hero-download-copy > span {
-  opacity: 0.72;
+.hero-download-detail {
+  min-height: 0;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-0.2rem);
+  transition: max-width 180ms ease, opacity 180ms ease, transform 180ms ease;
+}
+
+.hero-download-detail > span {
+  display: block;
   font-size: 0.67rem;
   font-weight: 480;
+  line-height: 1.4;
 }
 
 .hero-download-arrow {
-  width: 1.1rem !important;
+  width: 0 !important;
   height: 1.1rem !important;
   flex: 0 0 auto;
-  margin-left: auto;
+  margin-left: -0.8rem;
+  opacity: 0;
+  transform: translateX(-0.3rem);
+  transition: width 180ms ease, margin-left 180ms ease, opacity 180ms ease, transform 180ms ease;
+}
+
+.ui-button.hero-download:hover .hero-download-copy,
+.ui-button.hero-download:focus-visible .hero-download-copy {
+  grid-template-rows: auto 1fr;
+  row-gap: 0.25rem;
+}
+
+.ui-button.hero-download:hover .hero-download-detail,
+.ui-button.hero-download:focus-visible .hero-download-detail {
+  max-width: var(--hero-download-detail-width);
+  opacity: 0.72;
+  transform: none;
+}
+
+.ui-button.hero-download:hover .hero-download-arrow,
+.ui-button.hero-download:focus-visible .hero-download-arrow {
+  width: 1.1rem !important;
+  margin-left: 0;
   opacity: 0.8;
+  transform: none;
 }
 
 .hero-facts {
@@ -229,7 +270,6 @@
 
   .hero-downloads {
     max-width: 26rem;
-    grid-template-columns: minmax(0, 1fr);
     margin-top: 1.5rem;
   }
 }

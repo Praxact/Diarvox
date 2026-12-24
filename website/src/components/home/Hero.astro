@@ -13,7 +13,7 @@ import { installerUrl, linuxAppImageUrl } from '../../site';
       Let your <KineticText text="voice" /><br />do the typing.
     </h1>
     <p class="hero-description">
-      Turn your voice into text anywhere you type, convert saved recordings into text, and capture meetings with speaker labels. Run Diarvox offline on your computer using Whisper, or connect your own cloud provider.
+      Turn speech into clear, polished text in every app, powered locally offline or with your cloud provider.
     </p>
     <div class="hero-downloads" role="group" aria-label="Download Diarvox">
       <Button href={installerUrl} download class="hero-download">
@@ -27,7 +27,9 @@ import { installerUrl, linuxAppImageUrl } from '../../site';
         </span>
         <span class="hero-download-copy">
           <strong>Download for Windows</strong>
-          <span>Windows 10 or 11 (.exe installer)</span>
+          <span class="hero-download-detail">
+            <span>Windows 10 or 11 (.exe installer)</span>
+          </span>
         </span>
         <DownloadArrow class="hero-download-arrow" />
       </Button>
@@ -40,7 +42,9 @@ import { installerUrl, linuxAppImageUrl } from '../../site';
         </span>
         <span class="hero-download-copy">
           <strong>Download for Linux</strong>
-          <span>Ubuntu 22.04+ or Debian 12+ (.AppImage)</span>
+          <span class="hero-download-detail">
+            <span>Ubuntu 22.04+ or Debian 12+ (.AppImage)</span>
+          </span>
         </span>
         <DownloadArrow class="hero-download-arrow" />
       </Button>
