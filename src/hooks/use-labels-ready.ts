@@ -1,22 +1,48 @@
 import { useEffect, useState } from "react"
-import { diarizationModelStatus } from "@/lib/tauri"
+import {
+  getSettings,
+  isTauri,
+  speakerLabelAvailability,
+  type SpeakerLabelAvailability,
+} from "@/lib/tauri"
 
-/** True once the diarization weights exist on disk. Workspace tabs use it to
- * gate their per-item labels switches; the meeting page uses it to warn that
- * diarized labels need the model. Off/false by default (weights absent,
- * browser dev, or check failed). */
-export function useLabelsReady(): boolean {
-  const [ready, setReady] = useState(false)
+const CHECKING: SpeakerLabelAvailability = {
+  ready: false,
+  reason: "Checking speaker-label availability…",
+}
+
+const BROWSER_UNAVAILABLE: SpeakerLabelAvailability = {
+  ready: false,
+  reason: "Speaker labels are available in the desktop app.",
+}
+
+/** Whether speaker labels are available for the active provider/model, plus
+ * the reason when they are not. False/checking by default. */
+export function useLabelsReady(): SpeakerLabelAvailability {
+  const [availability, setAvailability] = useState<SpeakerLabelAvailability>(
+    () => (isTauri() ? CHECKING : BROWSER_UNAVAILABLE),
+  )
   useEffect(() => {
+    if (!isTauri()) return
     let cancelled = false
-    void diarizationModelStatus()
+    void getSettings()
+      .then((settings) =>
+        speakerLabelAvailability(settings.whisperProvider, settings.whisperModel),
+      )
       .then((value) => {
-        if (!cancelled) setReady(value)
+        if (!cancelled) setAvailability(value)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) {
+          setAvailability({
+            ready: false,
+            reason: "Couldn't check speaker-label availability.",
+          })
+        }
+      })
     return () => {
       cancelled = true
     }
   }, [])
-  return ready
+  return availability
 }

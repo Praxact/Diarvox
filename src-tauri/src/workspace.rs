@@ -6,7 +6,7 @@
 
 use serde::Serialize;
 
-use crate::whisper::WhisperSegment;
+use crate::whisper::{WhisperSegment, SEGMENTS_REQUIRED_ERROR};
 
 /// 16kHz mono input rate, matching `audio_decode::TARGET_SAMPLE_RATE`.
 pub(crate) const SAMPLE_RATE: u32 = 16000;
@@ -69,6 +69,25 @@ pub(crate) fn join_transcripts(parts: &[String]) -> String {
         .join(" ")
 }
 
+/// Local transcriptions always use the segment path to preserve existing
+/// chunk/merge behavior; cloud paths request segments only for labels.
+pub(crate) fn should_request_segments(provider: &str, want_labels: bool) -> bool {
+    provider == "local" || want_labels
+}
+
+/// Exact error to return when labels were requested but the transcript has no
+/// complete timestamped segments to label.
+pub(crate) fn speaker_labels_error(
+    segments: &[WhisperSegment],
+    all_timestamped: bool,
+) -> Option<String> {
+    if all_timestamped && !segments.is_empty() {
+        None
+    } else {
+        Some(SEGMENTS_REQUIRED_ERROR.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,6 +145,43 @@ mod tests {
             "next part".to_string(),
         ]);
         assert_eq!(joined, "hello world next part");
+    }
+
+    #[test]
+    fn should_request_segments_should_keep_local_path_and_gate_cloud_on_labels() {
+        assert!(should_request_segments("local", false));
+        assert!(!should_request_segments("groq", false));
+        assert!(should_request_segments("groq", true));
+    }
+
+    #[test]
+    fn speaker_labels_error_should_be_none_for_complete_timestamped_segments() {
+        let segments = vec![WhisperSegment {
+            start_secs: 0.0,
+            end_secs: 1.0,
+            text: "hello".into(),
+        }];
+
+        assert_eq!(speaker_labels_error(&segments, true), None);
+    }
+
+    #[test]
+    fn speaker_labels_error_should_report_missing_segments() {
+        let error =
+            speaker_labels_error(&[], true).expect("labels cannot be built without segments");
+
+        assert_eq!(error, crate::whisper::SEGMENTS_REQUIRED_ERROR);
+    }
+
+    #[test]
+    fn speaker_labels_error_should_report_partial_segments() {
+        let segments = vec![WhisperSegment {
+            start_secs: 0.0,
+            end_secs: 1.0,
+            text: "hello".into(),
+        }];
+
+        assert!(speaker_labels_error(&segments, false).is_some());
     }
 
     /// Full file pipeline (decode → chunk → local provider → join) on the

@@ -8,15 +8,14 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Dropzone } from '@/components/ui/dropzone'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
-import { Switch } from '@/components/ui/switch'
-import { TooltipTip } from '@/components/ui/tooltip'
 import {
   QueueCardHeader,
   QueueItemOutcome,
   QueueList,
   QueueNotice,
+  SpeakerLabelsSwitch,
 } from './queue-parts'
-import { isTauri } from '@/lib/tauri'
+import { isTauri, type SpeakerLabelAvailability } from '@/lib/tauri'
 import { useTauriSubscription } from '@/hooks/use-tauri-subscription'
 import { useLabelsReady } from '@/hooks/use-labels-ready'
 import { cn } from '@/lib/utils'
@@ -69,19 +68,21 @@ function FileQueueActions({
           Retry
         </Button>
       )}
-      {item.status === 'done' && item.result?.label_error && (
-        <Button
-          variant="outline"
-          size="sm"
-          className="shrink-0 gap-1"
-          aria-label={`Retry speaker labels for ${item.name}`}
-          onClick={() => void onRetryLabels(item.id)}
-          disabled={busy}
-        >
-          <RotateCcw />
-          Retry labels
-        </Button>
-      )}
+      {item.status === 'done' &&
+        item.result?.label_error &&
+        item.result.segments.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0 gap-1"
+            aria-label={`Retry speaker labels for ${item.name}`}
+            onClick={() => void onRetryLabels(item.id)}
+            disabled={busy}
+          >
+            <RotateCcw />
+            Retry labels
+          </Button>
+        )}
       <Button
         variant="ghost"
         size="icon-sm"
@@ -122,7 +123,7 @@ function FileQueueRow({
   item,
   activeId,
   busy,
-  labelsReady,
+  labelAvailability,
   onRemove,
   onRetry,
   onRetryLabels,
@@ -131,7 +132,7 @@ function FileQueueRow({
   item: QueueItem
   activeId: string | null
   busy: boolean
-  labelsReady: boolean
+  labelAvailability: SpeakerLabelAvailability
   onRemove: (id: string) => void
   onRetry: (id: string) => void
   onRetryLabels: (id: string) => void
@@ -143,15 +144,14 @@ function FileQueueRow({
         <FileAudio className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{item.name}</span>
         <FileQueueStatus item={item} />
-        {item.status === 'queued' && labelsReady && (
-          <TooltipTip label="Speaker labels for this file">
-            <Switch
-              checked={item.wantLabels}
-              onCheckedChange={(value) => onItemLabels(item.id, value)}
-              aria-label={`Speaker labels for ${item.name}`}
-              className="shrink-0"
-            />
-          </TooltipTip>
+        {item.status === 'queued' && (
+          <SpeakerLabelsSwitch
+            checked={item.wantLabels}
+            onCheckedChange={(value) => onItemLabels(item.id, value)}
+            ariaLabel={`Speaker labels for ${item.name}`}
+            tip="Speaker labels for this file"
+            availability={labelAvailability}
+          />
         )}
         <FileQueueActions
           item={item}
@@ -180,7 +180,7 @@ export function UploadAudio({ className }: { className?: string }) {
     busy,
   } = queue
   const [dragging, setDragging] = useState(false)
-  const labelsReady = useLabelsReady()
+  const labelAvailability = useLabelsReady()
 
   // Queue state lives in the module store so runs survive tab/page switches.
   // The progress dispatcher is app-lifetime: first mount wins.
@@ -266,7 +266,7 @@ export function UploadAudio({ className }: { className?: string }) {
                 item={item}
                 activeId={activeId}
                 busy={busy}
-                labelsReady={labelsReady}
+                labelAvailability={labelAvailability}
                 onRemove={queue.remove}
                 onRetry={(id) => void queue.retry(id)}
                 onRetryLabels={(id) => void queue.retryLabels(id)}

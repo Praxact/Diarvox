@@ -11,7 +11,7 @@
 //! mid-meeting. Callers add Whisper chunk offsets to segments themselves.
 
 use anyhow::{Context, Result};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use wait_timeout::ChildExt;
@@ -21,6 +21,10 @@ use crate::whisper;
 
 /// GGUF weights filename for the vendored diarization model.
 pub(crate) const NEMO_MODEL_FILE: &str = "Nemotron-3-Diarization.q8_0.gguf";
+
+/// User-facing reason labels are unavailable until the model is downloaded.
+pub(crate) const MODEL_MISSING_ERROR: &str =
+    "Download the speaker-labeling model in Models to enable speaker labels.";
 
 /// Vendor directory for the current target's diarization payload.
 #[cfg(target_os = "linux")]
@@ -40,6 +44,49 @@ pub(crate) fn diarization_supported() -> bool {
         target_arch = "x86_64",
         any(target_os = "windows", target_os = "linux")
     ))
+}
+
+/// Frontend gate for speaker labels: platform support, timestamped
+/// transcription for the active provider/model, and downloaded weights.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct SpeakerLabelAvailability {
+    pub ready: bool,
+    pub reason: Option<String>,
+}
+
+pub(crate) fn speaker_label_availability(provider: &str, model: &str) -> SpeakerLabelAvailability {
+    speaker_label_availability_for(
+        diarization_supported(),
+        whisper::supports_segment_timestamps(provider, model),
+        find_nemo_model_path().exists(),
+    )
+}
+
+fn speaker_label_availability_for(
+    platform_supported: bool,
+    segments_supported: bool,
+    model_downloaded: bool,
+) -> SpeakerLabelAvailability {
+    if !platform_supported {
+        return unavailable(UNSUPPORTED_PLATFORM_ERROR);
+    }
+    if !segments_supported {
+        return unavailable(whisper::SEGMENTS_REQUIRED_ERROR);
+    }
+    if !model_downloaded {
+        return unavailable(MODEL_MISSING_ERROR);
+    }
+    SpeakerLabelAvailability {
+        ready: true,
+        reason: None,
+    }
+}
+
+fn unavailable(reason: &str) -> SpeakerLabelAvailability {
+    SpeakerLabelAvailability {
+        ready: false,
+        reason: Some(reason.to_string()),
+    }
 }
 
 /// Platform-relative path to a vendored sidecar executable filename.
@@ -349,6 +396,44 @@ mod tests {
             end,
             speaker,
         }
+    }
+
+    #[test]
+    fn speaker_label_availability_should_be_ready_when_all_requirements_are_met() {
+        let availability = speaker_label_availability_for(true, true, true);
+
+        assert!(availability.ready);
+        assert_eq!(availability.reason, None);
+    }
+
+    #[test]
+    fn speaker_label_availability_should_explain_unsupported_timestamped_transcription() {
+        let availability = speaker_label_availability_for(true, false, true);
+
+        assert!(!availability.ready);
+        assert_eq!(
+            availability.reason.as_deref(),
+            Some(whisper::SEGMENTS_REQUIRED_ERROR)
+        );
+    }
+
+    #[test]
+    fn speaker_label_availability_should_explain_missing_model_after_capability_check() {
+        let availability = speaker_label_availability_for(true, true, false);
+
+        assert!(!availability.ready);
+        assert_eq!(availability.reason.as_deref(), Some(MODEL_MISSING_ERROR));
+    }
+
+    #[test]
+    fn speaker_label_availability_should_prioritize_platform_support() {
+        let availability = speaker_label_availability_for(false, false, false);
+
+        assert!(!availability.ready);
+        assert_eq!(
+            availability.reason.as_deref(),
+            Some(UNSUPPORTED_PLATFORM_ERROR)
+        );
     }
 
     #[test]

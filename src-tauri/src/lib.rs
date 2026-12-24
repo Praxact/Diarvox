@@ -252,6 +252,7 @@ pub fn run() {
             commands::models::download_diarization_model,
             commands::models::diarization_model_status,
             commands::models::diarization_supported,
+            commands::models::speaker_label_availability,
             commands::keys::get_api_key_status,
             commands::keys::set_api_key,
             commands::keys::test_whisper_key,

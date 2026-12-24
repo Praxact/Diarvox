@@ -34,6 +34,6 @@ pub(crate) use process::{
     seed_gpu_mode_from_cache, whisper_cli_version, GPU_PROBE_REV,
 };
 pub(crate) use provider::{
-    cloud_provider_for, provider_for, transcribe_if_speech, transcribe_segments_if_speech,
-    WhisperProvider,
+    cloud_provider_for, provider_for, supports_segment_timestamps, transcribe_if_speech,
+    transcribe_segments_if_speech, WhisperProvider, SEGMENTS_REQUIRED_ERROR,
 };

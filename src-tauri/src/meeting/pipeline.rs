@@ -65,19 +65,27 @@ pub(crate) fn run(
 
     on_status("transcribing", None);
     let provider = whisper::provider_for(&config.provider, &config.model, config.use_gpu)?;
+    let request_segments = workspace::should_request_segments(
+        &config.provider,
+        config.speakers == MeetingSpeakerMode::Diarized,
+    );
     let mic = transcribe_channel(
         provider.as_ref(),
         &mic_samples,
         config.initial_prompt.as_deref(),
+        request_segments,
     )?;
     let mut system = transcribe_channel(
         provider.as_ref(),
         &system_samples,
         config.initial_prompt.as_deref(),
+        request_segments,
     )?;
 
-    let label_error =
-        if config.speakers == MeetingSpeakerMode::Diarized && !system.segments.is_empty() {
+    let label_error = if config.speakers == MeetingSpeakerMode::Diarized {
+        if let Some(error) = meeting_label_error(&system) {
+            Some(error)
+        } else if !system.segments.is_empty() {
             on_status("labeling", None);
             match diarize(&system_samples, audio_secs) {
                 Ok(speakers) => {
@@ -91,7 +99,10 @@ pub(crate) fn run(
             }
         } else {
             None
-        };
+        }
+    } else {
+        None
+    };
 
     on_status("merging", None);
     let merged = merge::merge(
@@ -126,6 +137,7 @@ fn transcribe_channel(
     provider: &dyn WhisperProvider,
     samples: &[f32],
     prompt: Option<&str>,
+    request_segments: bool,
 ) -> Result<ChannelTranscript> {
     let chunks = workspace::chunk_samples(samples, workspace::CHUNK_SECS);
     let mut parts = Vec::with_capacity(chunks.len());
@@ -134,6 +146,15 @@ fn transcribe_channel(
 
     for (index, chunk) in chunks.iter().enumerate() {
         for region in audio::speech_regions(chunk) {
+            if !request_segments {
+                parts.push(whisper::transcribe_if_speech(
+                    provider,
+                    region.samples,
+                    None,
+                    prompt,
+                )?);
+                continue;
+            }
             match whisper::transcribe_segments_if_speech(provider, region.samples, None, prompt)? {
                 Some((part, mut chunk_segments)) => {
                     let offset = index as f32 * workspace::CHUNK_SECS as f32 + region.start_secs;
@@ -166,6 +187,15 @@ fn transcribe_channel(
         },
         speakers: Vec::new(),
     })
+}
+
+/// Diarized mode without timestamped segments yields an explicit error
+/// instead of silently returning an unlabeled transcript.
+fn meeting_label_error(system: &ChannelTranscript) -> Option<String> {
+    if system.text.is_empty() {
+        return None;
+    }
+    workspace::speaker_labels_error(&system.segments, true)
 }
 
 /// Diarizes the system channel through a temp WAV; the guard deletes it even
@@ -279,7 +309,7 @@ mod tests {
             calls: Mutex::new(Vec::new()),
         };
 
-        let result = transcribe_channel(&provider, &samples, None).unwrap();
+        let result = transcribe_channel(&provider, &samples, None, true).unwrap();
 
         assert_eq!(result.segments.len(), 1);
         assert!((result.segments[0].start_secs - 29.75).abs() < f32::EPSILON);
@@ -298,7 +328,7 @@ mod tests {
             calls: Mutex::new(Vec::new()),
         };
 
-        let result = transcribe_channel(&provider, &samples, None).unwrap();
+        let result = transcribe_channel(&provider, &samples, None, true).unwrap();
 
         assert_eq!(result.segments.len(), 2);
         assert!((result.segments[0].start_secs - 0.35).abs() < f32::EPSILON);
@@ -306,6 +336,44 @@ mod tests {
         let calls = provider.calls.lock().unwrap();
         assert_eq!(calls.len(), 2);
         assert!(calls.iter().all(|&len| len < samples.len()));
+    }
+
+    #[test]
+    fn transcribe_channel_should_skip_segments_when_not_requested() {
+        let samples = vec![0.1_f32; 16_000];
+        let provider = RegionRecordingProvider {
+            calls: Mutex::new(Vec::new()),
+        };
+
+        let result = transcribe_channel(&provider, &samples, None, false).unwrap();
+
+        assert_eq!(result.text, "cloud");
+        assert!(result.segments.is_empty());
+        assert_eq!(provider.calls.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn meeting_label_error_should_report_unavailable_segments_for_speech() {
+        let system = ChannelTranscript {
+            text: "remote speech".into(),
+            segments: Vec::new(),
+            speakers: Vec::new(),
+        };
+
+        let error = meeting_label_error(&system).expect("labels require segments");
+
+        assert_eq!(error, whisper::SEGMENTS_REQUIRED_ERROR);
+    }
+
+    #[test]
+    fn meeting_label_error_should_be_none_for_silent_system_channel() {
+        let system = ChannelTranscript {
+            text: String::new(),
+            segments: Vec::new(),
+            speakers: Vec::new(),
+        };
+
+        assert_eq!(meeting_label_error(&system), None);
     }
 
     #[test]

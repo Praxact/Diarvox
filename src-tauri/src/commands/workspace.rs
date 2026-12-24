@@ -125,6 +125,7 @@ async fn transcribe_file_job(
     // Explicit per-call choice wins (workspace tab switches); otherwise the
     // global Models-page default applies. Frontend tabs always pass a value.
     let want_labels = speaker_labels.unwrap_or(settings.speaker_labels);
+    let request_segments = workspace::should_request_segments(&provider_name, want_labels);
     let initial_prompt =
         (!settings.initial_prompt.trim().is_empty()).then_some(settings.initial_prompt.clone());
     // Snapshot here (see dictation.rs): the blocking closure requires 'static.
@@ -143,103 +144,117 @@ async fn transcribe_file_job(
     let label_source = source.clone();
     let path_for_diar = path.clone();
 
-    let (transcript, segments, audio_secs, latency_ms) = tokio::task::spawn_blocking(
-        move || -> anyhow::Result<(String, Vec<whisper::WhisperSegment>, f32, u64)> {
-            let t0 = Instant::now();
-            let (samples, _) = audio_decode::decode_to_16k_mono(std::path::Path::new(&path))?;
-            let chunks = workspace::chunk_samples(&samples, workspace::CHUNK_SECS);
-            let total = chunks.len();
-            let provider = whisper::provider_for(&provider_name, &model_file, use_gpu)?;
-            let mut parts: Vec<String> = Vec::with_capacity(total);
-            let mut segments_all: Vec<whisper::WhisperSegment> = Vec::new();
-            for (index, chunk) in chunks.iter().enumerate() {
-                let _ = window.emit(
-                    "workspace:transcribe-progress",
-                    TranscribeProgress {
-                        job_id: job_id.clone(),
-                        chunk: index + 1,
-                        chunks: total,
-                        status: "transcribing".to_string(),
-                        source: source.clone(),
-                    },
-                );
-                // Local CLI output carries `[START --> END]` times for the
-                // speaker merge; cloud providers return text only (None).
-                for region in audio::speech_regions(chunk) {
-                    match whisper::transcribe_segments_if_speech(
-                        provider.as_ref(),
-                        region.samples,
-                        None,
-                        initial_prompt.as_deref(),
-                    )? {
-                        Some((part, mut chunk_segments)) => {
-                            let offset =
-                                index as f32 * workspace::CHUNK_SECS as f32 + region.start_secs;
-                            for seg in chunk_segments.iter_mut() {
-                                seg.start_secs += offset;
-                                seg.end_secs += offset;
-                            }
-                            parts.push(part);
-                            segments_all.extend(chunk_segments);
-                        }
-                        None => {
+    let (transcript, segments, all_timestamped, audio_secs, latency_ms) =
+        tokio::task::spawn_blocking(
+            move || -> anyhow::Result<(String, Vec<whisper::WhisperSegment>, bool, f32, u64)> {
+                let t0 = Instant::now();
+                let (samples, _) = audio_decode::decode_to_16k_mono(std::path::Path::new(&path))?;
+                let chunks = workspace::chunk_samples(&samples, workspace::CHUNK_SECS);
+                let total = chunks.len();
+                let provider = whisper::provider_for(&provider_name, &model_file, use_gpu)?;
+                let mut parts: Vec<String> = Vec::with_capacity(total);
+                let mut segments_all: Vec<whisper::WhisperSegment> = Vec::new();
+                let mut all_timestamped = true;
+                for (index, chunk) in chunks.iter().enumerate() {
+                    let _ = window.emit(
+                        "workspace:transcribe-progress",
+                        TranscribeProgress {
+                            job_id: job_id.clone(),
+                            chunk: index + 1,
+                            chunks: total,
+                            status: "transcribing".to_string(),
+                            source: source.clone(),
+                        },
+                    );
+                    for region in audio::speech_regions(chunk) {
+                        if !request_segments {
                             parts.push(whisper::transcribe_if_speech(
                                 provider.as_ref(),
                                 region.samples,
                                 None,
                                 initial_prompt.as_deref(),
                             )?);
+                            continue;
+                        }
+                        match whisper::transcribe_segments_if_speech(
+                            provider.as_ref(),
+                            region.samples,
+                            None,
+                            initial_prompt.as_deref(),
+                        )? {
+                            Some((part, mut chunk_segments)) => {
+                                let offset =
+                                    index as f32 * workspace::CHUNK_SECS as f32 + region.start_secs;
+                                for seg in chunk_segments.iter_mut() {
+                                    seg.start_secs += offset;
+                                    seg.end_secs += offset;
+                                }
+                                parts.push(part);
+                                segments_all.extend(chunk_segments);
+                            }
+                            None => {
+                                all_timestamped = false;
+                                parts.push(whisper::transcribe_if_speech(
+                                    provider.as_ref(),
+                                    region.samples,
+                                    None,
+                                    initial_prompt.as_deref(),
+                                )?);
+                            }
                         }
                     }
                 }
-            }
-            let _ = window.emit(
-                "workspace:transcribe-progress",
-                TranscribeProgress {
-                    job_id: job_id.clone(),
-                    chunk: total,
-                    chunks: total,
-                    status: "done".to_string(),
-                    source: source.clone(),
-                },
-            );
-            let transcript = workspace::join_transcripts(&parts);
-            let audio_secs = samples.len() as f32 / workspace::SAMPLE_RATE as f32;
-            Ok((
-                transcript,
-                segments_all,
-                audio_secs,
-                t0.elapsed().as_millis() as u64,
-            ))
-        },
-    )
-    .await
-    .map_err(|e| format!("transcription task failed: {e}"))?
-    .map_err(|e| e.to_string())?;
+                let _ = window.emit(
+                    "workspace:transcribe-progress",
+                    TranscribeProgress {
+                        job_id: job_id.clone(),
+                        chunk: total,
+                        chunks: total,
+                        status: "done".to_string(),
+                        source: source.clone(),
+                    },
+                );
+                let transcript = workspace::join_transcripts(&parts);
+                let audio_secs = samples.len() as f32 / workspace::SAMPLE_RATE as f32;
+                Ok((
+                    transcript,
+                    segments_all,
+                    all_timestamped,
+                    audio_secs,
+                    t0.elapsed().as_millis() as u64,
+                ))
+            },
+        )
+        .await
+        .map_err(|e| format!("transcription task failed: {e}"))?
+        .map_err(|e| e.to_string())?;
 
     // Speaker-label pass: one whole-file diarization (never per chunk —
     // arrival-ordered channels would reset identities), then merge.
     // Labels are enrichment: any failure keeps the plain transcript.
-    let (transcript, label_error) = if want_labels && !transcript.is_empty() && !segments.is_empty()
-    {
-        let _ = label_window.emit(
-            "workspace:transcribe-progress",
-            TranscribeProgress {
-                job_id: label_job_id.clone(),
-                chunk: 0,
-                chunks: 0,
-                status: "labeling".to_string(),
-                source: label_source.clone(),
-            },
-        );
-        let diarized = tokio::task::spawn_blocking(move || {
-            nemotron::diarize_file(std::path::Path::new(&path_for_diar), audio_secs)
-        })
-        .await
-        .map_err(|e| format!("labeling task failed: {e}"))?;
-        match diarized {
-            Ok(speakers) => (nemotron::apply_speaker_labels(&segments, &speakers), None),
-            Err(error) => (transcript, Some(error.to_string())),
+    let (transcript, label_error) = if want_labels && !transcript.is_empty() {
+        if let Some(error) = workspace::speaker_labels_error(&segments, all_timestamped) {
+            (transcript, Some(error))
+        } else {
+            let _ = label_window.emit(
+                "workspace:transcribe-progress",
+                TranscribeProgress {
+                    job_id: label_job_id.clone(),
+                    chunk: 0,
+                    chunks: 0,
+                    status: "labeling".to_string(),
+                    source: label_source.clone(),
+                },
+            );
+            let diarized = tokio::task::spawn_blocking(move || {
+                nemotron::diarize_file(std::path::Path::new(&path_for_diar), audio_secs)
+            })
+            .await
+            .map_err(|e| format!("labeling task failed: {e}"))?;
+            match diarized {
+                Ok(speakers) => (nemotron::apply_speaker_labels(&segments, &speakers), None),
+                Err(error) => (transcript, Some(error.to_string())),
+            }
         }
     } else {
         (transcript, None)

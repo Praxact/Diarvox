@@ -9,8 +9,12 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Switch } from '@/components/ui/switch'
 import { TooltipTip } from '@/components/ui/tooltip'
-import type { FileTranscriptionResult } from '@/lib/tauri'
+import type {
+  FileTranscriptionResult,
+  SpeakerLabelAvailability,
+} from '@/lib/tauri'
 import { TranscriptionResultCard } from './transcription-result'
 
 /** The fields QueueItem and UrlQueueItem share for their outcome rows. */
@@ -32,13 +36,57 @@ export function QueueItemOutcome({ item }: { item: Outcome }) {
       )}
       {item.status === 'done' && item.result?.label_error && (
         <p className="text-sm text-amber-600 dark:text-amber-400">
-          Speaker labels unavailable: {item.result.label_error}
+          {item.result.label_error}
         </p>
       )}
       {item.status === 'error' && item.message && (
         <p className="text-sm text-destructive">{item.message}</p>
       )}
     </>
+  )
+}
+
+/** Per-item speaker-label switch. Stays visible but disabled with an
+ * explanatory tooltip when the active model cannot produce labels. */
+export function SpeakerLabelsSwitch({
+  checked,
+  onCheckedChange,
+  ariaLabel,
+  tip,
+  availability,
+}: {
+  checked: boolean
+  onCheckedChange: (value: boolean) => void
+  ariaLabel: string
+  tip: string
+  availability: SpeakerLabelAvailability
+}) {
+  const unavailableReason =
+    availability.reason ??
+    'Speaker labels are unavailable for the current transcription model.'
+  const control = (
+    <Switch
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+      aria-label={ariaLabel}
+      disabled={!availability.ready}
+      className="shrink-0"
+    />
+  )
+  return (
+    <TooltipTip label={availability.ready ? tip : unavailableReason}>
+      {availability.ready ? (
+        control
+      ) : (
+        <span
+          className="inline-flex shrink-0"
+          tabIndex={0}
+          aria-label={unavailableReason}
+        >
+          {control}
+        </span>
+      )}
+    </TooltipTip>
   )
 }
 

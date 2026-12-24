@@ -123,12 +123,13 @@ function SpeakerLabelsCard({ className }: { className?: string }) {
           Diarize speaker labels
           <InfoTip
             label="Diarize speaker labels"
-            description="Labels workspace and meeting transcripts with Speaker 1, Speaker 2, and so on (up to 8). Fully on-device; each workspace tab and meeting has its own labels switch. Local transcription only."
+            description="Labels workspace and meeting transcripts with Speaker 1, Speaker 2, and so on (up to 8). Local transcription runs fully on-device; cloud transcription uses a provider and model that returns timestamped segments. Each workspace tab and meeting has its own labels switch."
           />
         </CardTitle>
         <CardDescription>
-          Optional on-device speaker labeling for local transcripts. Download
-          the model once, then turn labels on per workspace tab or meeting.
+          Optional speaker labeling for local and supported cloud transcripts.
+          Download the on-device model once, then turn labels on per workspace
+          tab or meeting.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-2">

@@ -42,7 +42,7 @@ export function MeetingSpeakerModeControl({
   onChange,
 }: MeetingSpeakerModeControlProps) {
   const idPrefix = useId()
-  const labelsReady = useLabelsReady()
+  const labelAvailability = useLabelsReady()
 
   return (
     <fieldset className="flex flex-col gap-2">
@@ -57,6 +57,9 @@ export function MeetingSpeakerModeControl({
         {OPTIONS.map((option) => {
           const Icon = option.icon
           const id = `${idPrefix}-${option.value}`
+          const unavailable =
+            option.value === "diarized" && !labelAvailability.ready
+          const optionDisabled = disabled || unavailable
           return (
             <Label
               key={option.value}
@@ -64,10 +67,15 @@ export function MeetingSpeakerModeControl({
               className={cn(
                 "flex cursor-pointer items-start gap-3 rounded-lg border bg-muted/30 p-3 text-sm leading-normal font-normal transition-colors",
                 value === option.value && "border-primary bg-primary/5",
-                disabled && "cursor-not-allowed opacity-60"
+                optionDisabled && "cursor-not-allowed opacity-60"
               )}
             >
-              <RadioGroupItem id={id} value={option.value} className="mt-0.5" />
+              <RadioGroupItem
+                id={id}
+                value={option.value}
+                disabled={unavailable}
+                className="mt-0.5"
+              />
               <span className="flex flex-col gap-1">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Icon className="size-3.5 text-muted-foreground" />
@@ -77,11 +85,11 @@ export function MeetingSpeakerModeControl({
                     description={option.description}
                   />
                 </span>
-                {option.value === "diarized" && !labelsReady && (
+                {unavailable && (
                   <span className="flex items-start gap-1 text-xs text-amber-700 dark:text-amber-300">
                     <Info className="mt-0.5 size-3 shrink-0" />
-                    The diarization model may not be downloaded yet. Download it
-                    in Models for per-speaker labels.
+                    {labelAvailability.reason ??
+                      "Speaker labels are unavailable for the current transcription model."}
                   </span>
                 )}
               </span>

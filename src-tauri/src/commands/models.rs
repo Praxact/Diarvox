@@ -228,6 +228,17 @@ pub(crate) fn diarization_model_status() -> bool {
     nemotron::diarization_supported() && nemotron::find_nemo_model_path().exists()
 }
 
+/// Whether the active provider/model can produce speaker labels, plus the
+/// user-facing reason when it cannot. The frontend uses this to keep label
+/// controls visible but disabled instead of hiding them.
+#[tauri::command]
+pub(crate) fn speaker_label_availability(
+    provider: String,
+    model: String,
+) -> nemotron::SpeakerLabelAvailability {
+    nemotron::speaker_label_availability(&provider, &model)
+}
+
 /// Downloads the diarization GGUF weights from Hugging Face with progress
 /// events and SHA-256 verification against the pinned digest below.
 /// Emits `whisper:download-progress` with `{file, downloaded, total}` keyed

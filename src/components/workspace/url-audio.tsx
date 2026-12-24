@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
 import { TooltipTip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { useLabelsReady } from '@/hooks/use-labels-ready'
@@ -16,6 +15,7 @@ import {
   QueueItemOutcome,
   QueueList,
   QueueNotice,
+  SpeakerLabelsSwitch,
 } from './queue-parts'
 import {
   MAX_URLS,
@@ -27,7 +27,7 @@ export function UrlAudio({ className }: { className?: string }) {
   const queue = useUrlQueue()
   const { items, isTranscribing, notice, queuedCount, completedCount } = queue
   const [input, setInput] = useState('')
-  const labelsReady = useLabelsReady()
+  const labelAvailability = useLabelsReady()
 
   // Queue state lives in the module store so runs survive tab/page switches.
   // The progress dispatcher is app-lifetime: first mount wins.
@@ -114,15 +114,14 @@ export function UrlAudio({ className }: { className?: string }) {
                     {item.status === 'active' && <Badge variant="default">Active</Badge>}
                     {item.status === 'done' && <Badge variant="outline">Done</Badge>}
                     {item.status === 'error' && <Badge variant="destructive">Failed</Badge>}
-                    {item.status === 'queued' && labelsReady && (
-                      <TooltipTip label="Speaker labels for this link">
-                        <Switch
-                          checked={item.wantLabels}
-                          onCheckedChange={(value) => queue.setItemLabels(item.id, value)}
-                          aria-label={`Speaker labels for ${item.url}`}
-                          className="shrink-0"
-                        />
-                      </TooltipTip>
+                    {item.status === 'queued' && (
+                      <SpeakerLabelsSwitch
+                        checked={item.wantLabels}
+                        onCheckedChange={(value) => queue.setItemLabels(item.id, value)}
+                        ariaLabel={`Speaker labels for ${item.url}`}
+                        tip="Speaker labels for this link"
+                        availability={labelAvailability}
+                      />
                     )}
                     {item.status === 'error' && (
                       <Button
@@ -137,19 +136,21 @@ export function UrlAudio({ className }: { className?: string }) {
                         Retry
                       </Button>
                     )}
-                    {item.status === 'done' && item.result?.label_error && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="shrink-0 gap-1"
-                        aria-label={`Retry speaker labels for ${item.url}`}
-                        onClick={() => void queue.retry(item.id)}
-                        disabled={isTranscribing}
-                      >
-                        <RotateCcw />
-                        Retry labels
-                      </Button>
-                    )}
+                    {item.status === 'done' &&
+                      item.result?.label_error &&
+                      item.result.segments.length > 0 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="shrink-0 gap-1"
+                          aria-label={`Retry speaker labels for ${item.url}`}
+                          onClick={() => void queue.retry(item.id)}
+                          disabled={isTranscribing}
+                        >
+                          <RotateCcw />
+                          Retry labels
+                        </Button>
+                      )}
                     <Button
                       variant="ghost"
                       size="icon-sm"

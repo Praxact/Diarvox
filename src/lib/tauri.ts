@@ -753,6 +753,26 @@ export async function diarizationModelStatus(): Promise<boolean> {
   return invoke<boolean>('diarization_model_status');
 }
 
+export interface SpeakerLabelAvailability {
+  ready: boolean;
+  reason: string | null;
+}
+
+/** Whether the active provider/model can produce speaker labels, plus the
+ * user-facing reason when it cannot. Browser dev reports unavailable. */
+export async function speakerLabelAvailability(
+  provider: string,
+  model: string,
+): Promise<SpeakerLabelAvailability> {
+  if (!isTauri()) {
+    return {
+      ready: false,
+      reason: 'Speaker labels are available in the desktop app.',
+    };
+  }
+  return invoke<SpeakerLabelAvailability>('speaker_label_availability', { provider, model });
+}
+
 /** Downloads the diarization weights with SHA-256 verification. Idempotent
  * overwrite. Throws in plain browser dev. */
 export async function downloadDiarizationModel(): Promise<void> {
