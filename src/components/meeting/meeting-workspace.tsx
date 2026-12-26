@@ -30,6 +30,7 @@ export function MeetingWorkspace() {
   const [phase, setPhase] = useState<MeetingPhase>("idle")
   const [stage, setStage] = useState<MeetingStage | null>(null)
   const [consentAck, setConsentAck] = useState(false)
+  const [keepAudio, setKeepAudio] = useState(false)
   const [speakers, setSpeakers] = useState<MeetingSpeakerMode>("diarized")
   const [speakersError, setSpeakersError] = useState<string | null>(null)
   const [levels, setLevels] = useState({ system: 0, mic: 0 })
@@ -68,6 +69,7 @@ export function MeetingWorkspace() {
         if (cancelled || !status.active) return
         syncElapsed(status.elapsed_secs)
         setLevels({ system: status.system_level, mic: status.mic_level })
+        setKeepAudio(status.keep_audio)
         setPhase("capturing")
       })
       .catch(() => {
@@ -130,6 +132,7 @@ export function MeetingWorkspace() {
         setStage(null)
         setPhase("idle")
         setLevels({ system: 0, mic: 0 })
+        setKeepAudio(false)
         setError(event.message ?? "Meeting capture stopped unexpectedly.")
         break
       case "cancelled":
@@ -138,6 +141,7 @@ export function MeetingWorkspace() {
         setLevels({ system: 0, mic: 0 })
         setElapsedSecs(0)
         setConsentAck(false)
+        setKeepAudio(false)
         break
     }
   }, [])
@@ -171,9 +175,10 @@ export function MeetingWorkspace() {
     setStage(null)
     setPhase("starting")
     try {
-      const status = await meetingStart(consentAck, speakers)
+      const status = await meetingStart(consentAck, speakers, keepAudio)
       syncElapsed(status.elapsed_secs)
       setLevels({ system: status.system_level, mic: status.mic_level })
+      setKeepAudio(status.keep_audio)
       setPhase("capturing")
     } catch (startError) {
       setPhase("idle")
@@ -198,6 +203,7 @@ export function MeetingWorkspace() {
       setStage(null)
       setElapsedSecs(0)
       setConsentAck(false)
+      setKeepAudio(false)
     }
   }
 
@@ -216,6 +222,7 @@ export function MeetingWorkspace() {
       setElapsedSecs(0)
       setResult(null)
       setConsentAck(false)
+      setKeepAudio(false)
     }
   }
 
@@ -226,11 +233,13 @@ export function MeetingWorkspace() {
           phase={phase}
           elapsedSecs={elapsedSecs}
           consentAck={consentAck}
+          keepAudio={keepAudio}
           speakers={speakers}
           speakersError={speakersError}
           error={error}
           notice={notice}
           onConsentChange={setConsentAck}
+          onKeepAudioChange={setKeepAudio}
           onSpeakersChange={handleSpeakersChange}
           onStart={() => void handleStart()}
           onStop={() => void handleStop()}

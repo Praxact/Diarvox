@@ -14,6 +14,7 @@ use tauri::{Emitter, Manager, State};
 
 use crate::meeting::pipeline::{self, PipelineConfig};
 use crate::meeting::{ActiveMeeting, ChannelLevels, MeetingSession};
+use crate::recordings::SavedRecording;
 use crate::settings::MeetingSpeakerMode;
 use crate::AppState;
 
@@ -28,6 +29,8 @@ pub(crate) struct MeetingStatus {
     pub elapsed_secs: f64,
     pub system_level: f32,
     pub mic_level: f32,
+    /// Snapshot chosen at start; used when the page restores an active capture.
+    pub keep_audio: bool,
 }
 
 impl MeetingStatus {
@@ -37,6 +40,7 @@ impl MeetingStatus {
             elapsed_secs: 0.0,
             system_level: 0.0,
             mic_level: 0.0,
+            keep_audio: false,
         }
     }
 }
@@ -76,6 +80,11 @@ pub(crate) struct MeetingResult {
     pub channel_count: usize,
     pub speaker_count: usize,
     pub label_error: Option<String>,
+    /// Present when the user chose to keep audio and the WAV was saved.
+    pub recording: Option<SavedRecording>,
+    /// Present when audio retention was requested but saving failed; the
+    /// transcript is still returned.
+    pub recording_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -90,15 +99,19 @@ pub(crate) struct MeetingSegment {
 /// when consent has not been acknowledged, or when a capture device is
 /// unavailable. The backend enforces consent as well as the UI.
 ///
-/// `speakers` is the mode chosen on the meeting page; it is snapshotted onto
-/// the active session so `meeting_stop` is unaffected by later setting edits.
+/// `speakers` is the mode chosen on the meeting page and `keep_audio` is the
+/// optional retention choice; both are snapshotted onto the active session so
+/// later UI or setting changes cannot affect `meeting_stop`. Omitting
+/// `keep_audio` keeps the default deletion behavior.
 #[tauri::command]
 pub(crate) fn meeting_start(
     window: tauri::Window,
     state: State<'_, Arc<AppState>>,
     consent_ack: bool,
     speakers: MeetingSpeakerMode,
+    keep_audio: Option<bool>,
 ) -> Result<MeetingStatus, String> {
+    let keep_audio = keep_audio.unwrap_or(false);
     if !consent_ack {
         return Err("Acknowledge the recording notice before starting a meeting.".into());
     }
@@ -134,7 +147,13 @@ pub(crate) fn meeting_start(
     let levels = session.levels_handle();
     let monitor_stop = Arc::new(AtomicBool::new(false));
     let monitor = spawn_level_monitor(window.clone(), levels, Arc::clone(&monitor_stop));
-    *slot = Some(ActiveMeeting::new(session, speakers, monitor_stop, monitor));
+    *slot = Some(ActiveMeeting::new(
+        session,
+        speakers,
+        keep_audio,
+        monitor_stop,
+        monitor,
+    ));
     drop(slot);
 
     let _ = window.emit(
@@ -147,6 +166,7 @@ pub(crate) fn meeting_start(
         elapsed_secs,
         system_level,
         mic_level,
+        keep_audio,
     })
 }
 
@@ -174,6 +194,7 @@ pub(crate) async fn meeting_stop(
         echo_gate: settings.meeting_echo_gate,
         echo_threshold: settings.meeting_echo_threshold,
         consent_ack: settings.meeting_consent_ack,
+        keep_audio: active.keep_audio,
     };
     let status_window = window.clone();
 
@@ -223,6 +244,8 @@ pub(crate) async fn meeting_stop(
                 channel_count: outcome.channel_count,
                 speaker_count: outcome.speaker_count,
                 label_error: outcome.label_error,
+                recording: outcome.recording,
+                recording_error: outcome.recording_error,
             })
         }
         Err(message) => {
@@ -258,7 +281,8 @@ pub(crate) fn meeting_cancel(
     Ok(())
 }
 
-/// Returns whether a meeting is recording plus the latest levels.
+/// Returns whether a meeting is recording, the latest levels, and the
+/// retention choice snapshotted for an active capture.
 #[tauri::command]
 pub(crate) fn meeting_status(state: State<'_, Arc<AppState>>) -> MeetingStatus {
     let slot = state.meeting.lock();
@@ -271,6 +295,7 @@ pub(crate) fn meeting_status(state: State<'_, Arc<AppState>>) -> MeetingStatus {
         elapsed_secs: active.session.elapsed_secs(),
         system_level: system,
         mic_level: mic,
+        keep_audio: active.keep_audio,
     }
 }
 

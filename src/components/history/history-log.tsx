@@ -38,6 +38,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { copyText, type HistoryEntry } from '@/lib/tauri'
+import { AudioPlayer } from '@/components/history/audio-player'
 import { cn } from '@/lib/utils'
 
 type HistoryKind = 'all' | 'diarized' | 'plain' | 'failed'
@@ -265,6 +266,7 @@ function HistoryDetailDialog({
   onCopy: (entry: HistoryEntry) => void
 }) {
   const copied = openEntry !== null && copiedId === openEntry.at_unix_ms
+  const hasRecording = Boolean(openEntry?.recording_id)
 
   return (
     <Dialog
@@ -292,7 +294,18 @@ function HistoryDetailDialog({
               />
             </ScrollArea>
             {openEntry.ok && openEntry.transcript && (
-              <DialogFooter className="shrink-0">
+              <DialogFooter
+                className={cn(
+                  'shrink-0',
+                  hasRecording && 'sm:items-center sm:justify-between'
+                )}
+              >
+                {openEntry.recording_id && (
+                  <AudioPlayer
+                    key={openEntry.at_unix_ms}
+                    recordingId={openEntry.recording_id}
+                  />
+                )}
                 <Button
                   type="button"
                   variant="outline"

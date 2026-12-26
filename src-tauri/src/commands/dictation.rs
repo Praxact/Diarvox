@@ -2,6 +2,7 @@ use crate::audio::{capture_for, capture_for_with_echo_cancellation};
 use crate::history;
 use crate::history::HistoryEntry;
 use crate::llm;
+use crate::recordings::{self, SavedRecording};
 use crate::whisper;
 use crate::workspace::{FileTranscriptionResult, SAMPLE_RATE};
 use crate::AppState;
@@ -37,6 +38,33 @@ fn empty_test_dictation(cleanup_enabled: bool) -> TestDictationResult {
         cleanup_warning: None,
         stt_latency_ms: 0,
         cleanup_latency_ms: 0,
+    }
+}
+
+/// Record-tab transcription result plus any retained audio outcome.
+#[derive(Debug, Clone, Serialize)]
+pub(crate) struct RecordTranscriptionResult {
+    #[serde(flatten)]
+    pub transcription: FileTranscriptionResult,
+    pub recording: Option<SavedRecording>,
+    pub recording_error: Option<String>,
+}
+
+/// Saves opted-in Record audio without letting a storage failure discard the
+/// transcript.
+fn save_record_if_requested(
+    keep_audio: bool,
+    save: impl FnOnce() -> anyhow::Result<SavedRecording>,
+) -> (Option<SavedRecording>, Option<String>) {
+    if !keep_audio {
+        return (None, None);
+    }
+    match save() {
+        Ok(recording) => (Some(recording), None),
+        Err(error) => {
+            eprintln!("record: failed to save recording: {error:#}");
+            (None, Some(format!("Could not save recording: {error:#}")))
+        }
     }
 }
 
@@ -116,7 +144,8 @@ pub(crate) async fn test_dictation(
 pub(crate) async fn transcribe_samples(
     state: State<'_, Arc<AppState>>,
     samples: Vec<f32>,
-) -> Result<FileTranscriptionResult, String> {
+    keep_audio: Option<bool>,
+) -> Result<RecordTranscriptionResult, String> {
     if samples.is_empty() {
         return Err("no audio captured — record something first".to_string());
     }
@@ -129,6 +158,10 @@ pub(crate) async fn transcribe_samples(
     let history_provider = provider.clone();
     let history_model = model_file.clone();
     let audio_secs = samples.len() as f32 / SAMPLE_RATE as f32;
+    let (recording, recording_error) =
+        save_record_if_requested(keep_audio.unwrap_or(false), || {
+            recordings::save_record_wav(&samples)
+        });
     let cleanup_settings = settings;
     // See test_dictation: snapshot the verdict outside `spawn_blocking`.
     let use_gpu = state.local_gpu_allowed();
@@ -154,32 +187,57 @@ pub(crate) async fn transcribe_samples(
         .await
         .map_err(|e| format!("transcription task failed: {e}"))?
         .map_err(|e| e.to_string())?;
-    let entry = HistoryEntry {
-        at_unix_ms: crate::now_unix_ms(),
-        provider: history_provider,
-        model: history_model,
+    let entry = build_record_history_entry(
+        crate::now_unix_ms(),
+        &history_provider,
+        &history_model,
+        audio_secs,
+        latency_ms,
+        &transcript,
+        recording.as_ref(),
+    );
+    if let Err(error) = history::append(entry) {
+        eprintln!("record: history append failed: {error:#}");
+    }
+    Ok(RecordTranscriptionResult {
+        transcription: FileTranscriptionResult {
+            transcript: transcript.clone(),
+            audio_secs,
+            latency_ms,
+            chars: transcript.chars().count(),
+            // Record tab is single-utterance: no diarization, no segments.
+            segments: Vec::new(),
+            label_error: None,
+        },
+        recording,
+        recording_error,
+    })
+}
+
+fn build_record_history_entry(
+    at_unix_ms: i64,
+    provider: &str,
+    model: &str,
+    audio_secs: f32,
+    latency_ms: u64,
+    transcript: &str,
+    recording: Option<&SavedRecording>,
+) -> HistoryEntry {
+    HistoryEntry {
+        at_unix_ms,
+        provider: provider.to_string(),
+        model: model.to_string(),
         audio_secs,
         latency_ms,
         chars: transcript.chars().count(),
-        transcript: transcript.clone(),
+        transcript: transcript.to_string(),
         ok: !transcript.is_empty(),
         source: "record".into(),
         channel_count: 0,
         speaker_count: 0,
         consent_ack: false,
-    };
-    if let Err(error) = history::append(entry) {
-        eprintln!("record: history append failed: {error:#}");
+        recording_id: recording.map(|saved| saved.id.clone()),
     }
-    Ok(FileTranscriptionResult {
-        transcript: transcript.clone(),
-        audio_secs,
-        latency_ms,
-        chars: transcript.chars().count(),
-        // Record tab is single-utterance: no diarization, no segments.
-        segments: Vec::new(),
-        label_error: None,
-    })
 }
 
 #[cfg(test)]
@@ -240,5 +298,96 @@ mod tests {
                 "unexpected camelCase field {camel} in {json}"
             );
         }
+    }
+
+    #[test]
+    fn save_record_if_requested_should_not_run_when_unchecked() {
+        let (recording, error) = save_record_if_requested(false, || panic!("saver must not run"));
+
+        assert!(recording.is_none());
+        assert!(error.is_none());
+    }
+
+    #[test]
+    fn save_record_if_requested_should_return_saved_recording() {
+        let expected = SavedRecording {
+            id: "record-1-0".into(),
+            path: "recordings/record-1-0.wav".into(),
+            size_bytes: 44,
+        };
+
+        let (recording, error) = save_record_if_requested(true, || Ok(expected.clone()));
+
+        assert_eq!(recording, Some(expected));
+        assert!(error.is_none());
+    }
+
+    #[test]
+    fn save_record_if_requested_should_report_failure_without_panicking() {
+        let (recording, error) =
+            save_record_if_requested(true, || anyhow::bail!("simulated disk full"));
+
+        assert!(recording.is_none());
+        assert!(error
+            .unwrap()
+            .starts_with("Could not save recording: simulated disk full"));
+    }
+
+    #[test]
+    fn record_history_entry_should_attach_recording_id_only_when_saved() {
+        let saved = SavedRecording {
+            id: "record-1-0".into(),
+            path: "recordings/record-1-0.wav".into(),
+            size_bytes: 44,
+        };
+
+        let with_audio = build_record_history_entry(
+            42,
+            "local",
+            "ggml-base.en.bin",
+            1.5,
+            120,
+            "hello",
+            Some(&saved),
+        );
+        let without_audio =
+            build_record_history_entry(42, "local", "ggml-base.en.bin", 1.5, 120, "hello", None);
+
+        assert_eq!(with_audio.recording_id.as_deref(), Some("record-1-0"));
+        assert_eq!(with_audio.source, "record");
+        assert!(with_audio.ok);
+        assert!(without_audio.recording_id.is_none());
+    }
+
+    #[test]
+    fn record_transcription_result_should_flatten_transcription_fields() {
+        let result = RecordTranscriptionResult {
+            transcription: FileTranscriptionResult {
+                transcript: "hello".into(),
+                audio_secs: 1.0,
+                latency_ms: 200,
+                chars: 5,
+                segments: Vec::new(),
+                label_error: None,
+            },
+            recording: Some(SavedRecording {
+                id: "record-1-0".into(),
+                path: "recordings/record-1-0.wav".into(),
+                size_bytes: 32_044,
+            }),
+            recording_error: None,
+        };
+
+        let json = serde_json::to_value(&result).unwrap();
+
+        assert_eq!(json["transcript"], "hello");
+        assert_eq!(json["audio_secs"], 1.0);
+        assert_eq!(json["latency_ms"], 200);
+        assert_eq!(json["chars"], 5);
+        assert!(json["segments"].is_array());
+        assert!(json["label_error"].is_null());
+        assert_eq!(json["recording"]["id"], "record-1-0");
+        assert!(json["recording_error"].is_null());
+        assert!(json.get("transcription").is_none());
     }
 }

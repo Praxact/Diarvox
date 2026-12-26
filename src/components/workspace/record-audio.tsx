@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Mic, Pause, Play, RotateCcw } from "lucide-react"
+import { Check, Mic, Pause, Play, RotateCcw, TriangleAlert } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -17,10 +17,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { SaveAudioOption } from "@/components/shared/save-audio-option"
 import { cn } from "@/lib/utils"
 import {
   transcribeRecordedSamples,
-  type FileTranscriptionResult,
+  type RecordTranscriptionResult,
 } from "@/lib/tauri"
 import { TranscriptionResultCard } from "./transcription-result"
 
@@ -198,6 +199,42 @@ function RecordingStatusRow({
   )
 }
 
+function RecordingOutcome({ result }: { result: RecordTranscriptionResult }) {
+  if (result.recording_error) {
+    return (
+      <Alert variant="destructive">
+        <TriangleAlert />
+        <AlertTitle>Recording could not be saved</AlertTitle>
+        <AlertDescription className="flex flex-col gap-1">
+          <span>{result.recording_error}</span>
+          <span>Your transcript is still available.</span>
+        </AlertDescription>
+      </Alert>
+    )
+  }
+
+  if (!result.recording) return null
+
+  return (
+    <div
+      role="status"
+      className="flex items-start gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs leading-relaxed"
+    >
+      <Check
+        className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+        aria-hidden="true"
+      />
+      <p className="min-w-0 break-words text-muted-foreground">
+        <span className="font-medium text-foreground">Recording saved.</span>{" "}
+        Saved to{" "}
+        <span className="break-all text-foreground">
+          {result.recording.path}
+        </span>
+      </p>
+    </div>
+  )
+}
+
 function RecordActionButton({
   status,
   starting,
@@ -253,7 +290,8 @@ export function RecordAudio({ className }: { className?: string }) {
   )
   const [elapsedMs, setElapsedMs] = useState(0)
   const [micError, setMicError] = useState<string | null>(null)
-  const [result, setResult] = useState<FileTranscriptionResult | null>(null)
+  const [result, setResult] = useState<RecordTranscriptionResult | null>(null)
+  const [keepRecording, setKeepRecording] = useState(false)
   const [transcribeError, setTranscribeError] = useState<string | null>(null)
   const [isTranscribing, setIsTranscribing] = useState(false)
 
@@ -406,6 +444,7 @@ export function RecordAudio({ className }: { className?: string }) {
     setElapsedMs(0)
     setLevels(new Array(BAR_COUNT).fill(0))
     setResult(null)
+    setKeepRecording(false)
     setTranscribeError(null)
     setStatus("idle")
   }
@@ -439,7 +478,7 @@ export function RecordAudio({ className }: { className?: string }) {
       setStatus("idle")
       const samples = await decodeTo16kMono(blob)
       if (samples.length === 0) throw new Error("Nothing recorded yet.")
-      setResult(await transcribeRecordedSamples(samples))
+      setResult(await transcribeRecordedSamples(samples, keepRecording))
     } catch (error: unknown) {
       setTranscribeError(error instanceof Error ? error.message : String(error))
     } finally {
@@ -447,6 +486,7 @@ export function RecordAudio({ className }: { className?: string }) {
       stopGraph()
       setElapsedMs(0)
       setStatus("idle")
+      setKeepRecording(false)
       setIsTranscribing(false)
     }
   }
@@ -454,6 +494,7 @@ export function RecordAudio({ className }: { className?: string }) {
   const recording = status === "recording"
   const paused = status === "paused"
   const hasClip = (recording || paused) && elapsedMs > 0
+  const saveOptionLocked = starting || recording || paused || isTranscribing
 
   return (
     <Card className={cn(className)}>
@@ -475,6 +516,15 @@ export function RecordAudio({ className }: { className?: string }) {
             onDiscard={discardRecording}
           />
         </div>
+
+        <SaveAudioOption
+          checked={keepRecording}
+          disabled={saveOptionLocked}
+          label="Save recording"
+          infoLabel="Saving recordings"
+          description="Saves one mono WAV in Diarvox's data folder on your computer until you delete it. Saved recordings can be played from History."
+          onChange={setKeepRecording}
+        />
 
         {micError && (
           <Alert variant="destructive">
@@ -505,7 +555,12 @@ export function RecordAudio({ className }: { className?: string }) {
           <span className="text-xs text-destructive">{transcribeError}</span>
         )}
 
-        {result && <TranscriptionResultCard result={result} />}
+        {result && (
+          <>
+            <TranscriptionResultCard result={result} />
+            <RecordingOutcome result={result} />
+          </>
+        )}
       </CardContent>
     </Card>
   )

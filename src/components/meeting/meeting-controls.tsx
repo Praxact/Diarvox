@@ -22,7 +22,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Separator } from "@/components/ui/separator"
 import { InfoTip } from "@/components/shared/info-tip"
+import { SaveAudioOption } from "@/components/shared/save-audio-option"
 import type { MeetingSpeakerMode } from "@/lib/tauri"
 import { MeetingSpeakerModeControl } from "./meeting-speaker-mode"
 import { formatMeetingClock, type MeetingPhase } from "./meeting-types"
@@ -49,11 +51,13 @@ type MeetingControlsProps = {
   phase: MeetingPhase
   elapsedSecs: number
   consentAck: boolean
+  keepAudio: boolean
   speakers: MeetingSpeakerMode
   speakersError: string | null
   error: string | null
   notice: string | null
   onConsentChange: (checked: boolean) => void
+  onKeepAudioChange: (checked: boolean) => void
   onSpeakersChange: (mode: MeetingSpeakerMode) => void
   onStart: () => void
   onStop: () => void
@@ -112,10 +116,10 @@ function ConsentNotice({
         className="mt-0.5"
       />
       <span className="flex items-center gap-1.5 font-medium">
-        Everyone in this meeting knows it is being transcribed
+        Record the meeting
         <InfoTip
           label="Recording notice"
-          description="Diarvox records the computer's audio and your microphone on this device. It does not join the call or send audio anywhere before transcription."
+          description="Disclose to everyone that the meeting is going to be recorded and transcribed"
         />
       </span>
     </label>
@@ -237,8 +241,8 @@ function DiscardDialog({
         <DialogHeader>
           <DialogTitle>Discard this recording?</DialogTitle>
           <DialogDescription>
-            Both audio channels are deleted without transcription. This cannot
-            be undone.
+            Both audio channels are deleted without transcription, even if
+            keeping audio is checked. This cannot be undone.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -264,11 +268,13 @@ export function MeetingControls({
   phase,
   elapsedSecs,
   consentAck,
+  keepAudio,
   speakers,
   speakersError,
   error,
   notice,
   onConsentChange,
+  onKeepAudioChange,
   onSpeakersChange,
   onStart,
   onStop,
@@ -304,11 +310,23 @@ export function MeetingControls({
           onChange={onSpeakersChange}
         />
 
-        <ConsentNotice
-          checked={consentAck}
-          disabled={!canEditOptions}
-          onChange={onConsentChange}
-        />
+        <Separator />
+
+        <div className="grid gap-2 sm:grid-cols-2">
+          <ConsentNotice
+            checked={consentAck}
+            disabled={!canEditOptions}
+            onChange={onConsentChange}
+          />
+          <SaveAudioOption
+            checked={keepAudio}
+            disabled={!canEditOptions}
+            label="Save meeting audio"
+            infoLabel="Saving meeting audio"
+            description="Saves one stereo WAV in Diarvox's data folder on your computer until you delete it."
+            onChange={onKeepAudioChange}
+          />
+        </div>
 
         <HeadphonesNotice />
 

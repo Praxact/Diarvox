@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dropzone } from '@/components/ui/dropzone'
 import { Progress } from '@/components/ui/progress'
-import { Separator } from '@/components/ui/separator'
 import {
   QueueCardHeader,
   QueueItemOutcome,
@@ -227,31 +226,30 @@ export function UploadAudio({ className }: { className?: string }) {
               queue.setNotice('File import runs in the desktop app. Open the app to transcribe files.')
             }
           }}
-          className={cn('border-dashed p-4', dragging && 'border-primary bg-muted/40')}
+          className={cn('border-dashed px-4 py-3', dragging && 'border-primary bg-muted/40')}
         >
-          <div className="flex flex-col items-center justify-center text-center">
-            <div className="flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <Upload className="size-3" />
-            </div>
-            <p className="mt-1.5 text-sm font-semibold">Drag &amp; drop</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {AUDIO_EXTENSIONS.join(', ').toUpperCase()}
-            </p>
-            <div className="my-2 flex w-full items-center gap-3" aria-hidden="true">
-              <Separator className="flex-1" />
-              <span className="text-xs text-muted-foreground">OR</span>
-              <Separator className="flex-1" />
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-1 basis-52 items-center gap-3">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <Upload className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm leading-5 font-medium">Drag &amp; drop audio files</p>
+                <p className="mt-0.5 text-xs leading-4 text-muted-foreground">
+                  {AUDIO_EXTENSIONS.join(', ').toUpperCase()} · {MAX_FILE_LABEL}
+                </p>
+              </div>
             </div>
             <Button
               variant="outline"
+              size="sm"
               onClick={() => void queue.browse()}
               disabled={isPicking}
-              className="gap-1.5"
+              className="ml-auto shrink-0 gap-1.5"
             >
-              <FolderOpen className="h-3.5 w-3.5" />
+              <FolderOpen className="size-3.5" />
               {isPicking ? 'Picking…' : 'Browse files'}
             </Button>
-            <p className="mt-2 text-xs text-muted-foreground">{MAX_FILE_LABEL}</p>
           </div>
         </Dropzone>
 

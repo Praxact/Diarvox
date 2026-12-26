@@ -30,12 +30,13 @@ use crate::settings::MeetingSpeakerMode;
 /// A recording session plus its level-monitor thread. `AppState` stores at
 /// most one, which is how the single-session rule is enforced (TASK-009).
 ///
-/// `speakers` is snapshotted at start: `meeting_stop` reads it from here, not
-/// from settings, so changing the default mid-capture cannot alter the
-/// transcript of the meeting already running.
+/// `speakers` and `keep_audio` are snapshotted at start: `meeting_stop` reads
+/// them from here, not from settings or UI state, so later changes cannot
+/// alter the transcript or recording choice of the meeting already running.
 pub(crate) struct ActiveMeeting {
     pub(crate) session: MeetingSession,
     pub(crate) speakers: MeetingSpeakerMode,
+    pub(crate) keep_audio: bool,
     monitor_stop: Arc<AtomicBool>,
     monitor: Option<JoinHandle<()>>,
 }
@@ -44,12 +45,14 @@ impl ActiveMeeting {
     pub(crate) fn new(
         session: MeetingSession,
         speakers: MeetingSpeakerMode,
+        keep_audio: bool,
         monitor_stop: Arc<AtomicBool>,
         monitor: Option<JoinHandle<()>>,
     ) -> Self {
         Self {
             session,
             speakers,
+            keep_audio,
             monitor_stop,
             monitor,
         }

@@ -251,6 +251,7 @@ pub(crate) fn run_daemon(
                             channel_count: 0,
                             speaker_count: 0,
                             consent_ack: false,
+                            recording_id: None,
                         });
                         let _ = app.emit(STATUS_EVENT, "idle");
                         let _ = overlay.hide();
@@ -307,6 +308,7 @@ pub(crate) fn run_daemon(
                             channel_count: 0,
                             speaker_count: 0,
                             consent_ack: false,
+                            recording_id: None,
                         });
                     }
                     Err(e) => {

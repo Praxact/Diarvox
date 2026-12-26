@@ -8,6 +8,7 @@ pub mod keys;
 pub mod llm;
 pub mod meeting;
 pub mod models;
+pub mod recordings;
 pub mod settings;
 pub mod status;
 pub mod system;

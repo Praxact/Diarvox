@@ -1,8 +1,9 @@
 //! Batch transcription of a stopped meeting.
 //!
 //! Both spools are read once, transcribed channel by channel, merged, and
-//! written to history. Spools and every temp WAV are removed on success,
-//! error, and cancel (TASK-017 / DEC-004); there is no keep-audio path.
+//! written to history. When the user opted to keep audio, a stereo WAV is
+//! saved before transcription starts. Raw spools and every temp WAV are
+//! removed on success, error, and cancel.
 
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use crate::meeting::session::MeetingRecording;
 use crate::meeting::spool;
 use crate::nemotron;
 use crate::now_unix_ms;
+use crate::recordings::{self, SavedRecording};
 use crate::settings::MeetingSpeakerMode;
 use crate::temp_guard::remove_on_drop;
 use crate::whisper;
@@ -31,6 +33,7 @@ pub(crate) struct PipelineConfig {
     pub echo_gate: bool,
     pub echo_threshold: f32,
     pub consent_ack: bool,
+    pub keep_audio: bool,
 }
 
 /// What the meeting page and the history entry receive.
@@ -42,6 +45,8 @@ pub(crate) struct PipelineOutcome {
     pub channel_count: usize,
     pub speaker_count: usize,
     pub label_error: Option<String>,
+    pub recording: Option<SavedRecording>,
+    pub recording_error: Option<String>,
 }
 
 /// Transcribes both channels and returns the merged transcript. `on_status`
@@ -62,6 +67,9 @@ pub(crate) fn run(
     let mic_samples =
         spool::read_samples(&recording.mic_path).context("failed to read the mic-channel spool")?;
     let audio_secs = mic_samples.len().max(system_samples.len()) as f32 / super::SAMPLE_RATE as f32;
+    let (recording, recording_error) = save_kept_audio(config.keep_audio, || {
+        recordings::save_meeting_wav(&system_samples, &mic_samples)
+    });
 
     on_status("transcribing", None);
     let provider = whisper::provider_for(&config.provider, &config.model, config.use_gpu)?;
@@ -117,7 +125,13 @@ pub(crate) fn run(
     );
 
     let latency_ms = started.elapsed().as_millis() as u64;
-    append_history(&merged, audio_secs, latency_ms, config);
+    append_history(
+        &merged,
+        audio_secs,
+        latency_ms,
+        config,
+        recording.as_ref().map(|saved| saved.id.as_str()),
+    );
 
     Ok(PipelineOutcome {
         transcript: merged.text,
@@ -127,7 +141,29 @@ pub(crate) fn run(
         channel_count: merged.channel_count,
         speaker_count: merged.speaker_count,
         label_error,
+        recording,
+        recording_error,
     })
+}
+
+/// Saves kept audio without letting a storage failure discard the transcript.
+fn save_kept_audio(
+    keep_audio: bool,
+    save: impl FnOnce() -> Result<SavedRecording>,
+) -> (Option<SavedRecording>, Option<String>) {
+    if !keep_audio {
+        return (None, None);
+    }
+    match save() {
+        Ok(recording) => (Some(recording), None),
+        Err(error) => {
+            eprintln!("meeting: failed to keep audio: {error:#}");
+            (
+                None,
+                Some(format!("Could not save meeting audio: {error:#}")),
+            )
+        }
+    }
 }
 
 /// Chunked transcription for one channel. A provider that cannot return
@@ -211,9 +247,31 @@ fn append_history(
     audio_secs: f32,
     latency_ms: u64,
     config: &PipelineConfig,
+    recording_id: Option<&str>,
 ) {
-    let entry = HistoryEntry {
-        at_unix_ms: now_unix_ms(),
+    let entry = build_history_entry(
+        now_unix_ms(),
+        merged,
+        audio_secs,
+        latency_ms,
+        config,
+        recording_id,
+    );
+    if let Err(error) = history::append(entry) {
+        eprintln!("meeting: history append failed: {error:#}");
+    }
+}
+
+fn build_history_entry(
+    at_unix_ms: i64,
+    merged: &merge::MergedTranscript,
+    audio_secs: f32,
+    latency_ms: u64,
+    config: &PipelineConfig,
+    recording_id: Option<&str>,
+) -> HistoryEntry {
+    HistoryEntry {
+        at_unix_ms,
         provider: config.provider.clone(),
         model: config.model.clone(),
         audio_secs,
@@ -225,9 +283,7 @@ fn append_history(
         channel_count: merged.channel_count,
         speaker_count: merged.speaker_count,
         consent_ack: config.consent_ack,
-    };
-    if let Err(error) = history::append(entry) {
-        eprintln!("meeting: history append failed: {error:#}");
+        recording_id: recording_id.map(str::to_string),
     }
 }
 
@@ -264,6 +320,20 @@ mod tests {
     use crate::meeting::spool::Spool;
     use crate::meeting::test_support::temp_dir;
     use std::sync::Mutex;
+
+    fn config(keep_audio: bool) -> PipelineConfig {
+        PipelineConfig {
+            provider: "local".into(),
+            model: "unused".into(),
+            initial_prompt: None,
+            use_gpu: false,
+            speakers: MeetingSpeakerMode::Diarized,
+            echo_gate: false,
+            echo_threshold: 0.02,
+            consent_ack: false,
+            keep_audio,
+        }
+    }
 
     struct RegionRecordingProvider {
         calls: Mutex<Vec<usize>>,
@@ -411,21 +481,60 @@ mod tests {
             mic_path,
             duration_secs: 1.0,
         };
-        let config = PipelineConfig {
-            provider: "local".into(),
-            model: "unused".into(),
-            initial_prompt: None,
-            use_gpu: false,
-            speakers: MeetingSpeakerMode::Diarized,
-            echo_gate: false,
-            echo_threshold: 0.02,
-            consent_ack: false,
-        };
+        let config = config(false);
 
         let result = run(recording, &config, |_, _| {});
 
         assert!(result.is_err());
         assert!(!dir.join("meeting-mic.pcm").exists());
         assert!(!dir.exists());
+    }
+
+    #[test]
+    fn save_kept_audio_should_not_run_when_keep_audio_is_false() {
+        let (recording, error) = save_kept_audio(false, || panic!("saver must not run"));
+
+        assert!(recording.is_none());
+        assert!(error.is_none());
+    }
+
+    #[test]
+    fn save_kept_audio_should_return_saved_recording() {
+        let expected = SavedRecording {
+            id: "meeting-1-0".into(),
+            path: "recordings/meeting-1-0.wav".into(),
+            size_bytes: 44,
+        };
+
+        let (recording, error) = save_kept_audio(true, || Ok(expected.clone()));
+
+        assert_eq!(recording, Some(expected));
+        assert!(error.is_none());
+    }
+
+    #[test]
+    fn save_kept_audio_should_report_failure_without_panicking() {
+        let (recording, error) = save_kept_audio(true, || anyhow::bail!("simulated disk full"));
+
+        assert!(recording.is_none());
+        assert!(error.unwrap().contains("simulated disk full"));
+    }
+
+    #[test]
+    fn history_entry_should_attach_recording_id_only_when_saved() {
+        let merged = merge::MergedTranscript {
+            text: "hello meeting".into(),
+            segments: Vec::new(),
+            channel_count: 2,
+            speaker_count: 1,
+        };
+
+        let saved = build_history_entry(42, &merged, 3.0, 120, &config(true), Some("meeting-1-0"));
+        let skipped = build_history_entry(42, &merged, 3.0, 120, &config(false), None);
+
+        assert_eq!(saved.at_unix_ms, 42);
+        assert_eq!(saved.source, "meeting");
+        assert_eq!(saved.recording_id.as_deref(), Some("meeting-1-0"));
+        assert!(skipped.recording_id.is_none());
     }
 }

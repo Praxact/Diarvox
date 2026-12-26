@@ -280,6 +280,7 @@ async fn transcribe_file_job(
         channel_count: 0,
         speaker_count: 0,
         consent_ack: false,
+        recording_id: None,
     };
     if let Err(error) = history::append(entry) {
         eprintln!("workspace: history append failed: {error:#}");

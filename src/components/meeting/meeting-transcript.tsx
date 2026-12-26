@@ -1,7 +1,14 @@
 "use client"
 
 import { useState } from "react"
-import { Check, Copy, Download, FileText, Loader2 } from "lucide-react"
+import {
+  Check,
+  Copy,
+  Download,
+  FileText,
+  Loader2,
+  TriangleAlert,
+} from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -151,9 +158,51 @@ function EmptyTranscript() {
       <p className="text-sm font-medium">No meeting transcript yet</p>
       <p className="max-w-sm text-xs text-muted-foreground">
         Start capture above. When you stop, both channels are transcribed and
-        the merged result appears here. The audio is deleted afterwards.
+        the merged result appears here. The audio is deleted afterwards unless
+        you choose to keep it.
       </p>
     </div>
+  )
+}
+
+function RecordingOutcome({ result }: { result: MeetingResult }) {
+  if (result.recording_error) {
+    return (
+      <Alert variant="destructive">
+        <TriangleAlert />
+        <AlertTitle>Audio could not be kept</AlertTitle>
+        <AlertDescription>
+          {result.recording_error} Your transcript is still saved.
+        </AlertDescription>
+      </Alert>
+    )
+  }
+
+  if (result.recording) {
+    return (
+      <div
+        role="status"
+        className="flex items-start gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs leading-relaxed"
+      >
+        <Check
+          className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+          aria-hidden="true"
+        />
+        <p className="min-w-0 break-words text-muted-foreground">
+          <span className="font-medium text-foreground">Audio kept.</span> Saved
+          to{" "}
+          <span className="break-all text-foreground">
+            {result.recording.path}
+          </span>
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <p className="text-xs text-muted-foreground">
+      Audio is deleted after transcription. Only this text is kept.
+    </p>
   )
 }
 
@@ -217,9 +266,7 @@ export function MeetingTranscript({
                 {result.transcript || "Nothing was heard in this meeting."}
               </p>
             )}
-            <p className="text-xs text-muted-foreground">
-              Audio is deleted after transcription. Only this text is kept.
-            </p>
+            <RecordingOutcome result={result} />
           </>
         ) : (
           !processing && <EmptyTranscript />

@@ -26,6 +26,7 @@ mod whisper;
 
 mod history;
 mod migration;
+mod recordings;
 
 mod audio_decode;
 mod commands;
@@ -276,11 +277,15 @@ pub fn run() {
             commands::meeting::meeting_status,
             commands::history::list_history,
             commands::history::clear_history,
+            commands::recordings::recording_path,
             commands::system::copy_text,
             commands::system::quit_app
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
+            let recordings_dir = recordings::dir().map_err(|error| error.to_string())?;
+            app.asset_protocol_scope()
+                .allow_directory(&recordings_dir, false)?;
             // Installed layout: sidecars live in the resource dir. Dev layout
             // has no resources, so resolution falls back to exe-adjacent/vendor.
             if let Ok(dir) = handle.path().resource_dir() {

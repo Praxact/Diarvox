@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
 import defaultLlmPrompt from '../../shared/prompts/cleanup-llm-prompt.txt?raw';
@@ -553,6 +553,8 @@ export interface HistoryEntry {
   chars: number;
   transcript: string;
   ok: boolean;
+  /** Linked recording under `recordings/` when audio was kept for this entry. */
+  recording_id?: string | null;
 }
 
 /** Newest-first utterance history (Tauri only; empty in browser). */
@@ -567,6 +569,13 @@ export async function clearHistory(): Promise<void> {
   await invoke('clear_history');
 }
 
+/** Resolves a retained recording to a WebView-playable asset URL. */
+export async function recordingAssetUrl(recordingId: string): Promise<string> {
+  if (!isTauri()) throw new Error('Recording playback runs in the app, not the browser');
+  const path = await invoke<string>('recording_path', { recordingId });
+  return convertFileSrc(path);
+}
+
 /** Copies text to the OS clipboard. No-op in browser dev. */
 export async function copyText(text: string): Promise<void> {
   if (!isTauri()) return;
@@ -579,6 +588,7 @@ export interface MeetingStatus {
   elapsed_secs: number;
   system_level: number;
   mic_level: number;
+  keep_audio: boolean;
 }
 
 export interface MeetingStatusEvent {
@@ -598,6 +608,13 @@ export interface MeetingSegment {
   text: string;
 }
 
+/** Metadata for a recording retained under `recordings/`. */
+export interface SavedRecording {
+  id: string;
+  path: string;
+  size_bytes: number;
+}
+
 export interface MeetingResult {
   transcript: string;
   segments: MeetingSegment[];
@@ -606,15 +623,22 @@ export interface MeetingResult {
   channel_count: number;
   speaker_count: number;
   label_error: string | null;
+  recording?: SavedRecording | null;
+  recording_error?: string | null;
 }
 
 /** Starts dual-channel meeting capture. Throws in plain browser dev. */
 export async function meetingStart(
   consentAck: boolean,
   speakers: MeetingSpeakerMode,
+  keepAudio: boolean,
 ): Promise<MeetingStatus> {
   if (!isTauri()) throw new Error('Meeting capture runs in the app, not the browser');
-  return invoke<MeetingStatus>('meeting_start', { consentAck, speakers });
+  return invoke<MeetingStatus>('meeting_start', {
+    consentAck,
+    speakers,
+    keepAudio,
+  });
 }
 
 /** Stops capture and returns the merged transcript. Throws in plain browser dev. */
@@ -632,7 +656,13 @@ export async function meetingCancel(): Promise<void> {
 /** Current capture state; inactive in browser dev. */
 export async function meetingStatus(): Promise<MeetingStatus> {
   if (!isTauri()) {
-    return { active: false, elapsed_secs: 0, system_level: 0, mic_level: 0 };
+    return {
+      active: false,
+      elapsed_secs: 0,
+      system_level: 0,
+      mic_level: 0,
+      keep_audio: false,
+    };
   }
   return invoke<MeetingStatus>('meeting_status');
 }
@@ -674,6 +704,12 @@ export interface FileTranscriptionResult {
   label_error: string | null;
 }
 
+/** Record-tab transcription plus any retained audio outcome. */
+export interface RecordTranscriptionResult extends FileTranscriptionResult {
+  recording: SavedRecording | null;
+  recording_error: string | null;
+}
+
 export interface TranscribeProgress {
   job_id: string;
   chunk: number;
@@ -706,10 +742,13 @@ export async function transcribeAudioFile(
   });
 }
 
-/** Transcribes browser-captured 16k mono samples (Record tab). Throws in plain browser dev. */
-export async function transcribeRecordedSamples(samples: number[]): Promise<FileTranscriptionResult> {
+/** Transcribes browser-captured 16k mono samples (Record tab), optionally saving a mono WAV. Throws in plain browser dev. */
+export async function transcribeRecordedSamples(
+  samples: number[],
+  keepAudio: boolean,
+): Promise<RecordTranscriptionResult> {
   if (!isTauri()) throw new Error('Transcription runs in the app, not the browser');
-  return invoke<FileTranscriptionResult>('transcribe_samples', { samples });
+  return invoke<RecordTranscriptionResult>('transcribe_samples', { samples, keepAudio });
 }
 
 /** Downloads audio from a URL and transcribes it. Throws in plain browser dev. */
