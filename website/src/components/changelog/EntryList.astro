@@ -11,18 +11,26 @@ const { entries } = Astro.props;
 const sorted = [...entries].sort((a, b) => b.data.version.localeCompare(a.data.version, undefined, { numeric: true }));
 ---
 <div class="changelog-list">
-  {sorted.map(async (entry) => {
-    const { Content } = await render(entry);
-    return (
-      <article class="changelog-entry">
-        <div class="changelog-meta">
-          <h2>v{entry.data.version}</h2>
-          <time datetime={entry.data.date}>{new Date(`${entry.data.date}T00:00:00`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}</time>
-        </div>
-        <div class="prose-docs">
-          <Content />
-        </div>
-      </article>
-    );
-  })}
+  {sorted.length === 0 ? (
+    <p class="changelog-empty">
+      No releases have been published yet.{' '}
+      <a href="https://github.com/Praxact/Diarvox/releases" target="_blank" rel="noopener noreferrer">View releases on GitHub</a>.
+    </p>
+  ) : (
+    sorted.map(async (entry) => {
+      const { Content } = await render(entry);
+      return (
+        <article class="changelog-entry">
+          <div class="changelog-meta">
+            <h2>v{entry.data.version}</h2>
+            <time datetime={entry.data.date}>{new Date(`${entry.data.date}T00:00:00`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}</time>
+            <a class="changelog-link" href={entry.data.url} target="_blank" rel="noopener noreferrer">View on GitHub</a>
+          </div>
+          <div class="prose-docs">
+            <Content />
+          </div>
+        </article>
+      );
+    })
+  )}
 </div>

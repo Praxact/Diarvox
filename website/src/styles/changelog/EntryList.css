@@ -29,3 +29,34 @@
   color: var(--text-faint);
   font-size: 0.72rem;
 }
+
+.changelog-link,
+.changelog-empty a {
+  color: var(--text-soft);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.22em;
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+
+.changelog-link:hover,
+.changelog-empty a:hover {
+  color: var(--highlight);
+  text-decoration-color: currentColor;
+}
+
+.changelog-link {
+  display: inline-flex;
+  width: fit-content;
+  margin-top: 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 550;
+}
+
+.changelog-empty {
+  border-top: 1px solid var(--line);
+  padding-top: 1.5rem;
+  color: var(--text-soft);
+  font-size: 0.87rem;
+  line-height: 1.7;
+}
