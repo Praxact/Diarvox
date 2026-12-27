@@ -1,7 +1,7 @@
 ---
 import ExternalArrow from '../cinematic/ExternalArrow.astro';
 import { RELEASES_PAGE_URL } from '../../lib/changelog';
-import { installerUrl, linuxAppImageUrl, linuxDebUrl } from '../../site';
+import { RELEASE_TAG, installerUrl, linuxAppImageUrl, linuxDebUrl } from '../../site';
 
 const packages = [
   {
@@ -44,6 +44,7 @@ const packages = [
         <span>Desktop installers</span>
       </p>
       <h2 id="downloads-title">Download Diarvox</h2>
+      <p class="download-version">Current version <strong>{RELEASE_TAG}</strong></p>
     </div>
     <p class="section-lead">
       Choose the package for your desktop. Every release is published on GitHub with SHA-256

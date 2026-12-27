@@ -12,7 +12,7 @@ const views = [
     image: 'dictation-overlay.png',
     alt: 'Diarvox floating dictation bar over a note editor while a transcript is being dictated',
     caption:
-      'Hold your shortcut key, speak, and release. Diarvox pastes right where your cursor is without overwriting your clipboard. Hold to talk for quick notes, or toggle for longer dictation.',
+      'Use the global hotkey to dictate: hold to talk for quick notes, or toggle for longer passages. Diarvox pastes at your cursor and, with Restore clipboard on, puts any previous clipboard text back after a confirmed paste.',
   },
   {
     id: 'queue',
@@ -22,7 +22,7 @@ const views = [
     image: 'workspace-queue.png',
     alt: 'Diarvox Workspace transcription queue with completed, in-progress, and queued items',
     caption:
-      'Drop audio or video files, record from your mic, or paste direct media links. Items process one at a time in a background queue so you can keep working while they finish.',
+      'Drop audio or video files, record from your mic, or paste direct media links. The file and link queues each process one item at a time in the background; both can run while you keep working.',
   },
   {
     id: 'meetings',
@@ -32,7 +32,7 @@ const views = [
     image: 'meeting-transcript.png',
     alt: 'Diarvox Meeting capture with separate Mic and System channels and a speaker-labelled transcript',
     caption:
-      'Record your mic and computer audio as separate channels with no bot in the call, then merge them into a speaker-labelled transcript. Meeting audio is deleted after transcription; only the transcript is kept.',
+      'Record your mic and computer audio as separate channels with no bot in the call, then merge them into a speaker-labelled transcript. Captured audio is deleted after transcription by default; turn on Save meeting audio to keep a stereo WAV.',
   },
   {
     id: 'settings',
@@ -42,7 +42,7 @@ const views = [
     image: 'settings-providers.png',
     alt: 'Diarvox transcription engine settings comparing Local Whisper and Cloud Provider options',
     caption:
-      'Switch between offline Whisper models and your own cloud API key, stored in your operating system’s credential store. Optional LLM cleanup and on-device speaker labels live here too.',
+      'Switch between local Whisper models and a cloud provider using your own API key, which is stored in your operating system’s credential store. Optional LLM cleanup and on-device speaker labels live here too.',
   },
 ];
 ---

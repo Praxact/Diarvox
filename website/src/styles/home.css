@@ -516,6 +516,22 @@
   letter-spacing: -0.04em;
 }
 
+.download-version {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+}
+
+.download-version strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .section-lead {
   margin: 0;
   max-width: 44ch;
