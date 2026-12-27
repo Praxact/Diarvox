@@ -1,82 +1,45 @@
-/* Design tokens.
-   Imported first. The :root and .dark blocks stay unlayered on purpose, so
-   they always beat the component rules regardless of import order. */
+/* Cinematic theme tokens shared by every page in CinematicLayout. */
 
 :root {
   color-scheme: light;
-  --background: #eff2e8;
-  --foreground: #0c0e07;
-  --card: #eff2e8;
-  --card-foreground: #0c0e07;
-  --popover: #eff2e8;
-  --popover-foreground: #0c0e07;
-  --primary: #22241e;
-  --primary-foreground: #eff2e8;
-  --secondary: #eff2e8;
-  --secondary-foreground: #22241e;
-  --muted: #eff2e8;
-  --muted-foreground: #5a5c57;
-  --accent: #eff2e8;
-  --accent-foreground: #22241e;
-  --destructive: #e7000b;
-  --border: #e2e6d8;
-  --input: #e2e6d8;
-  --ring: #9fa393;
-  --radius: 0.8rem;
-  /* Header height: pill min-height plus its padding-block. Exposed so
-     full-bleed layers can reach the top of the document. */
-  --site-chrome: 5.1rem;
-  --ink: var(--background);
-  --surface: var(--card);
-  --paper: var(--foreground);
-  --quiet: var(--muted-foreground);
-  --signal: var(--primary);
-  --line: var(--border);
-  --line-strong: var(--input);
-  /* The one hue in an otherwise neutral scheme. Same lime family in both
-     modes, darkened for contrast on the sage page (5.0:1 vs 16.9:1). */
-  --highlight: #55700f;
-  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif;
-
-  /* Theme-aware values. --tint-rgb backs every alpha overlay, so the
-     same percentage works in both modes. */
-  --tint-rgb: 0 0 0;
-  --text-bright: #22241e;
-  --text-strong: #3b3d37;
-  --text-soft: #55574f;
-  --text-faint: #6e7066;
-  --panel-b: #e8ebdc;
-  --panel-c: #eef1e2;
+  --paper: #eaeae8;
+  --paper-rgb: 234, 234, 232;
+  --surface: #e2e2e0;
+  --surface-2: #d9d9d7;
+  --ink: #1a1a19;
+  --ink-rgb: 26, 26, 25;
+  --ink-strong: rgba(26, 26, 25, 0.86);
+  --ink-soft: rgba(26, 26, 25, 0.68);
+  --ink-faint: rgba(26, 26, 25, 0.48);
+  --line: rgba(26, 26, 25, 0.14);
+  --line-strong: rgba(26, 26, 25, 0.28);
+  --shadow-card: 0 28px 70px -28px rgba(26, 26, 25, 0.28);
+  --tab-active-sub: rgba(234, 234, 232, 0.7);
+  --font-display: 'Helvetica Neue', 'Inter Variable', Helvetica, Arial, sans-serif;
+  --font-sans: 'Inter Variable', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --header-offset: 96px;
 }
 
-.dark {
+html.dark {
   color-scheme: dark;
-  --background: #0c0e07;
-  --foreground: #eff2e8;
-  --card: #22241e;
-  --card-foreground: #eff2e8;
-  --popover: #22241e;
-  --popover-foreground: #eff2e8;
-  --primary: #e2e6d8;
-  --primary-foreground: #22241e;
-  --secondary: #262625;
-  --secondary-foreground: #eff2e8;
-  --muted: #262625;
-  --muted-foreground: #9fa393;
-  --accent: #262625;
-  --accent-foreground: #eff2e8;
-  --destructive: #ff6467;
-  --border: #f7fce81a;
-  --input: #ffffff26;
-  --ring: #73756e;
-
-  --tint-rgb: 255 255 255;
-  --highlight: #d2ff67;
-  --text-bright: #eff2e8;
-  --text-strong: #c0c3ba;
-  --text-soft: #9da096;
-  --text-faint: #83867c;
-  --panel-b: #181a13;
-  --panel-c: #232519;
+  --paper: #111110;
+  --paper-rgb: 17, 17, 16;
+  --surface: #181817;
+  --surface-2: #232321;
+  --ink: #eaeae8;
+  --ink-rgb: 234, 234, 232;
+  --ink-strong: rgba(234, 234, 232, 0.88);
+  --ink-soft: rgba(234, 234, 232, 0.68);
+  --ink-faint: rgba(234, 234, 232, 0.48);
+  --line: rgba(234, 234, 232, 0.14);
+  --line-strong: rgba(234, 234, 232, 0.28);
+  --shadow-card: 0 34px 86px -24px rgba(0, 0, 0, 0.72);
+  --tab-active-sub: rgba(17, 17, 16, 0.68);
 }
 
+@media (max-width: 820px) {
+  :root {
+    --header-offset: 84px;
+  }
+}

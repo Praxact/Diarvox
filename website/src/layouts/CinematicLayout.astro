@@ -1,0 +1,75 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/shell.css';
+import SiteHeader from '../components/cinematic/SiteHeader.astro';
+import SiteFooter from '../components/cinematic/SiteFooter.astro';
+import { withBase } from '../lib/paths';
+
+interface Props {
+  title: string;
+  description?: string;
+  mainClass?: string;
+}
+
+const {
+  title,
+  description = 'Hold a hotkey to dictate in any app, transcribe audio files and links, or record meetings without a bot on Windows and Linux. Local Whisper or your cloud provider.',
+  mainClass,
+} = Astro.props;
+
+const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#eaeae8" />
+    <link rel="icon" href={withBase('/icon.ico')} sizes="any" />
+    <link rel="icon" href={withBase('/Diarvox.svg')} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={withBase('/diarvox.png')} />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <script is:inline>
+      // Runs before paint so the stored theme never flashes the wrong mode.
+      (function () {
+        var THEMES = { dark: '#111110', light: '#eaeae8' };
+        function apply(dark) {
+          document.documentElement.classList.toggle('dark', dark);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? THEMES.dark : THEMES.light);
+        }
+        window.__applyDiarvoxTheme = apply;
+        try {
+          var stored = localStorage.getItem('theme');
+          apply(stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches);
+        } catch (e) {
+          /* keep the light default */
+        }
+      })();
+    </script>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={new URL(withBase('/diarvox.png'), Astro.site)} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={new URL(withBase('/diarvox.png'), Astro.site)} />
+    <title>{title}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <SiteHeader />
+    <main id="main-content" class:list={['cinematic-main', mainClass]} tabindex="-1">
+      <slot />
+    </main>
+    <SiteFooter />
+  </body>
+</html>

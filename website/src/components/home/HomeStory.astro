@@ -1,0 +1,103 @@
+---
+import { withBase } from '../../lib/paths';
+import { installerUrl, linuxAppImageUrl } from '../../site';
+import HomeShowcase from './HomeShowcase.astro';
+
+const beats = [
+  {
+    className: 'beat-routing',
+    eyebrow: 'Processing engine',
+    lines: ['Your audio,', 'your choice.'],
+    copy: 'Run Whisper 100% offline on your PC, or connect your own cloud provider. API keys stay in your operating system’s credential store, and you never need a Diarvox account.',
+  },
+  {
+    className: 'beat-cleanup',
+    eyebrow: 'LLM cleanup',
+    lines: ['From raw speech to', 'readable text.'],
+    copy: 'Optional cleanup removes filler words and fixes punctuation while keeping your meaning, names, and numbers. Runs via your cloud key or a local AI server.',
+  },
+  {
+    className: 'beat-speakers',
+    eyebrow: 'Speaker labels',
+    lines: ['Add speaker labels', 'on your PC.'],
+    copy: 'Automatically separate who is talking in an audio file, link, or meeting. Update labels anytime without transcribing the audio again.',
+  },
+];
+---
+
+<section class="scroll-track" id="scroll-track" aria-label="Diarvox product story">
+  <div class="stage" id="stage">
+    <canvas
+      id="wave-canvas"
+      aria-hidden="true"
+      data-head-dark={withBase('/cinematic/voice-head-dark.png')}
+      data-head-light={withBase('/cinematic/voice-head-light.png')}
+    ></canvas>
+    <div class="stage-fallback" aria-hidden="true"></div>
+    <div class="stage-vignette" aria-hidden="true"></div>
+
+    <div class="beat beat-hero" id="beat-0">
+      <p class="eyebrow" data-scramble>
+        <span class="scramble-text">TYPE LESS AND SPEAK MORE</span>
+      </p>
+      <h1 class="hero-title" data-scramble-group>
+        <span class="line scramble-text">Let your voice</span>{' '}
+        <span class="line scramble-text">do the typing.</span>
+      </h1>
+      <p class="beat-copy hero-lead">
+        Diarvox Turns your speech into clear, polished text in every app, powered locally offline or with your cloud provider.
+      </p>
+      <div class="hero-actions" role="group" aria-label="Download Diarvox">
+        <a
+          class="btn btn-primary"
+          href={installerUrl}
+          download
+          aria-label="Download Diarvox for Windows (.exe installer)"
+        >
+          <svg class="btn-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <rect x="1" y="1" width="6" height="6" rx="1.1" />
+            <rect x="9" y="1" width="6" height="6" rx="1.1" />
+            <rect x="1" y="9" width="6" height="6" rx="1.1" />
+            <rect x="9" y="9" width="6" height="6" rx="1.1" />
+          </svg>
+          <span>Download for Windows</span>
+        </a>
+        <a
+          class="btn btn-secondary"
+          href={linuxAppImageUrl}
+          download
+          aria-label="Download Diarvox for Linux (.AppImage)"
+        >
+          <svg class="btn-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="1.75" y="2.25" width="12.5" height="8.5" rx="1.5" stroke="currentColor" stroke-width="1.3" />
+            <path d="m4.7 5.15 1.8 1.6-1.8 1.6M8.3 8.35h3M8 10.75v2.25M5.5 13h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Download for Linux</span>
+        </a>
+      </div>
+      <ul class="hero-facts" aria-label="At a glance">
+        <li><span class="fact-check" aria-hidden="true">✓</span> Local or cloud transcription</li>
+        <li><span class="fact-check" aria-hidden="true">✓</span> No Diarvox account</li>
+      </ul>
+    </div>
+
+    {beats.map((beat, index) => (
+      <div class:list={['beat', beat.className]} id={`beat-${index + 1}`}>
+        <p class="eyebrow" data-scramble>
+          <span class="scramble-text">{beat.eyebrow}</span>
+        </p>
+        <h2 class="beat-title" data-scramble-group>
+          {beat.lines.map((line, lineIndex) => (
+            <>
+              {lineIndex > 0 && ' '}
+              <span class="line scramble-text">{line}</span>
+            </>
+          ))}
+        </h2>
+        <p class="beat-copy">{beat.copy}</p>
+      </div>
+    ))}
+
+    <HomeShowcase />
+  </div>
+</section>

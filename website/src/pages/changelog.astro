@@ -1,16 +1,56 @@
 ---
 import { getCollection } from 'astro:content';
-import BaseLayout from '../layouts/BaseLayout.astro';
+import CinematicLayout from '../layouts/CinematicLayout.astro';
 import EntryList from '../components/changelog/EntryList.astro';
+import ExternalArrow from '../components/cinematic/ExternalArrow.astro';
+import { RELEASES_PAGE_URL, sortChangelogEntries } from '../lib/changelog';
+import '../styles/changelog.css';
 
-const entries = await getCollection('changelog');
+const releases = sortChangelogEntries(await getCollection('changelog'));
+const latest = releases[0];
+const releaseCount = String(releases.length).padStart(2, '0');
 ---
-<BaseLayout title="Diarvox Changelog" description="Release notes and product updates for Diarvox voice dictation and audio transcription for Windows.">
-  <div class="page-stack">
-    <header class="page-intro">
-      <h1>Changelog</h1>
-      <p>Product changes by release.</p>
+
+<CinematicLayout
+  title="Changelog — Diarvox"
+  description="Release notes and product updates for Diarvox voice dictation and audio transcription for Windows."
+>
+  <div class="changelog-page">
+    <header class="changelog-hero">
+      <div class="changelog-hero-lead">
+        <p class="changelog-eyebrow">Release archive</p>
+        <h1 class="changelog-title">Changelog</h1>
+        <p class="changelog-lede">
+          Every released version of Diarvox, newest first.
+        </p>
+      </div>
+
+      <aside class="changelog-aside" aria-label="Release overview">
+        <dl class="changelog-facts">
+          <div class="changelog-fact">
+            <dt>Releases</dt>
+            <dd>{releaseCount}</dd>
+          </div>
+          <div class="changelog-fact">
+            <dt>Latest</dt>
+            <dd>{latest ? `v${latest.data.version}` : '—'}</dd>
+          </div>
+        </dl>
+        <a
+          class="changelog-all"
+          href={RELEASES_PAGE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          All releases on GitHub
+          <ExternalArrow />
+          <span class="sr-only"> (opens in new tab)</span>
+        </a>
+      </aside>
     </header>
-    <EntryList entries={entries} />
+
+    <div class="changelog-ledger">
+      <EntryList entries={releases} />
+    </div>
   </div>
-</BaseLayout>
+</CinematicLayout>

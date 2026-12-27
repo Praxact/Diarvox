@@ -1,0 +1,86 @@
+---
+import ExternalArrow from '../cinematic/ExternalArrow.astro';
+import { RELEASES_PAGE_URL } from '../../lib/changelog';
+import { installerUrl, linuxAppImageUrl, linuxDebUrl } from '../../site';
+
+const packages = [
+  {
+    platform: 'Windows',
+    meta: '64-bit installer',
+    title: '.exe installer',
+    description:
+      'Windows 10 or 11 (64-bit). Recommended desktop install with global hotkey support.',
+    href: installerUrl,
+    cta: 'Download .exe',
+    featured: true,
+  },
+  {
+    platform: 'Linux',
+    meta: 'Portable',
+    title: '.AppImage',
+    description:
+      'Ubuntu 22.04+ or Debian 12+ (amd64). Single-file bundle; mark it executable to run.',
+    href: linuxAppImageUrl,
+    cta: 'Download .AppImage',
+    featured: false,
+  },
+  {
+    platform: 'Linux',
+    meta: 'System package',
+    title: '.deb package',
+    description:
+      'Debian, Ubuntu, and derivatives (amd64). Installs a system menu entry through apt or dpkg.',
+    href: linuxDebUrl,
+    cta: 'Download .deb',
+    featured: false,
+  },
+];
+---
+
+<section class="section" id="downloads" aria-labelledby="downloads-title">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">
+        <span>Desktop installers</span>
+      </p>
+      <h2 id="downloads-title">Download Diarvox</h2>
+    </div>
+    <p class="section-lead">
+      Choose the package for your desktop. Every release is published on GitHub with SHA-256
+      checksums.
+    </p>
+  </div>
+
+  <div class="download-grid">
+    {packages.map((pkg) => (
+      <article class:list={['download-card', { 'is-featured': pkg.featured }]}>
+        <div class="download-card-top">
+          <span class="pkg-badge">{pkg.platform}</span>
+          <span class="pkg-size">{pkg.meta}</span>
+        </div>
+        <h3>{pkg.title}</h3>
+        <p>{pkg.description}</p>
+        <a
+          class:list={['btn', 'btn-block', pkg.featured ? 'btn-primary' : 'btn-secondary']}
+          href={pkg.href}
+          download
+        >
+          {pkg.cta}
+        </a>
+      </article>
+    ))}
+  </div>
+
+  <div class="download-notes">
+    <span>
+      <strong>Verify build:</strong>
+      <a href={RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+        View latest release &amp; SHA256SUMS
+        <ExternalArrow />
+        <span class="sr-only"> (opens in new tab)</span>
+      </a>
+    </span>
+    <span>Early-stage unsigned installer — Windows SmartScreen may prompt before running.</span>
+    <span>macOS build not available yet.</span>
+  </div>
+</section>

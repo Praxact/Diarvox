@@ -1,0 +1,29 @@
+---
+import { footerNav } from '../../lib/navigation';
+import { withBase } from '../../lib/paths';
+---
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <img src={withBase('/Diarvox.svg')} alt="" width="24" height="24" />
+      <div>
+        <strong>Diarvox</strong>
+        <p>Open-source voice dictation and audio transcription for Windows and Linux.</p>
+      </div>
+    </div>
+
+    <nav class="footer-links" aria-label="Footer">
+      {footerNav.map((item) => (
+        <a
+          href={item.href}
+          target={item.external ? '_blank' : undefined}
+          rel={item.external ? 'noreferrer' : undefined}
+        >
+          {item.label}
+          {item.external && <span class="sr-only"> (opens in new tab)</span>}
+        </a>
+      ))}
+    </nav>
+  </div>
+</footer>
