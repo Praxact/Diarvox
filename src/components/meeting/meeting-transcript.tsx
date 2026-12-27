@@ -229,7 +229,7 @@ export function MeetingTranscript({
             Transcript
             <InfoTip
               label="Transcript"
-              description="Diarized meetings show You and Speaker 1, 2, 3. Single-label meetings show You and Participant; cloud providers return text-only sections."
+              description="With timestamps, diarized meetings use You and Speaker 1, 2, 3; single-label meetings use You and Participant. Without timestamps, the transcript uses You and Participants sections."
             />
           </CardTitle>
           {result && result.transcript && (

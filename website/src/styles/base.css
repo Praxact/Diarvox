@@ -1,24 +1,83 @@
-/* Shared resets, accessibility helpers, and browser chrome. */
+/* Reset and base typography for the cinematic site. */
 
-/* Shared resets, accessibility helpers, and browser chrome. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
 
 html {
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--font-sans);
   overflow-x: clip;
   scroll-behavior: smooth;
-  scroll-padding-top: 6rem;
+  scroll-padding-top: calc(var(--header-offset) + 12px);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  html::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+    background: transparent;
+  }
+
+  html::-webkit-scrollbar-track,
+  html::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  html::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: var(--ink-faint);
+    background-clip: padding-box;
+  }
+
+  html::-webkit-scrollbar-thumb:hover {
+    background: var(--ink-soft);
+    background-clip: padding-box;
+  }
+
+  html::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ink-faint) transparent;
+  }
 }
 
 body {
-  min-height: 100vh;
-  background-color: var(--background);
-  color: var(--foreground);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
   margin: 0;
-  background-image: radial-gradient(ellipse at 50% -28rem, rgb(var(--tint-rgb) / 5%), transparent 55%);
-  font-feature-settings: "ss01" on, "cv11" on;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-x: clip;
   text-rendering: optimizeLegibility;
+}
+
+main {
+  flex: 1;
+}
+
+img,
+svg,
+canvas {
+  display: block;
+  max-width: 100%;
 }
 
 a {
@@ -26,93 +85,69 @@ a {
   text-decoration: none;
 }
 
-button,
-[role="button"] {
+button {
+  font: inherit;
+  color: inherit;
   cursor: pointer;
 }
 
-button:focus-visible,
-a:focus-visible,
-summary:focus-visible {
-  outline: 2px solid var(--signal);
-  outline-offset: 4px;
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display);
 }
 
 ::selection {
-  color: var(--primary-foreground);
-  background: var(--signal);
+  background: var(--ink);
+  color: var(--paper);
 }
 
-/* Keyboard access */
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
 
 .skip-link {
-  position: absolute;
-  z-index: 30;
-  top: 0.75rem;
-  left: 0.75rem;
-  transform: translateY(-160%);
-  border-radius: 0.5rem;
-  background: var(--signal);
-  padding: 0.75rem 1rem;
-  color: var(--ink);
-  font-size: 0.875rem;
-  font-weight: 650;
-  transition: transform 160ms ease;
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 200;
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .skip-link:focus {
-  transform: translateY(0);
+  top: 16px;
 }
-
-/* Native scrollbar styling */
-
-/* Chromium 121+ ignores ::-webkit-scrollbar when standard scrollbar-* rules
-   are set, bringing back native Windows arrow buttons. Limit standard rules
-   to browsers without ::-webkit-scrollbar support (e.g., Firefox). */
-@supports not selector(::-webkit-scrollbar) {
-  :root {
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-strong) transparent;
-  }
-}
-
-::-webkit-scrollbar {
-  width: 0.55rem;
-  height: 0.55rem;
-}
-
-::-webkit-scrollbar-button {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-::-webkit-scrollbar-track,
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: var(--line-strong);
-  background-clip: padding-box;
-  transition: background 160ms ease;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--quiet);
-  background-clip: padding-box;
-}
-
-/* Shared utility classes */
 
 .sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
   clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

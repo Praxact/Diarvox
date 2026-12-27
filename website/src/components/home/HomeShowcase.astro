@@ -1,0 +1,115 @@
+---
+import { withBase } from '../../lib/paths';
+
+const asset = (file: string) => withBase(`/cinematic/${file}`);
+
+const views = [
+  {
+    id: 'dictation',
+    label: 'Dictation',
+    sublabel: 'Global hotkey overlay',
+    icon: '<rect x="7" y="2.5" width="6" height="10.5" rx="3" stroke="currentColor" stroke-width="1.4" /><path d="M4.5 9a5.5 5.5 0 0 0 11 0M10 14.5v3M7 17.5h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />',
+    image: 'dictation-overlay.png',
+    alt: 'Diarvox floating dictation bar over a note editor while a transcript is being dictated',
+    caption:
+      'Use the global hotkey to dictate: hold to talk for quick notes, or toggle for longer passages. Diarvox pastes at your cursor and, with Restore clipboard on, puts any previous clipboard text back after a confirmed paste.',
+  },
+  {
+    id: 'queue',
+    label: 'Queue',
+    sublabel: 'Files, mic & media links',
+    icon: '<path d="M4 10h1.25M7 6.5v7M10 3.5v13M13 7v6M16 9v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />',
+    image: 'workspace-queue.png',
+    alt: 'Diarvox Workspace transcription queue with completed, in-progress, and queued items',
+    caption:
+      'Drop audio or video files, record from your mic, or paste direct media links. The file and link queues each process one item at a time in the background; both can run while you keep working.',
+  },
+  {
+    id: 'meetings',
+    label: 'Meetings',
+    sublabel: 'No-bot dual channel',
+    icon: '<circle cx="7" cy="7" r="2.2" stroke="currentColor" stroke-width="1.35" /><circle cx="13.6" cy="8" r="1.8" stroke="currentColor" stroke-width="1.35" /><path d="M3.5 15a3.5 3.5 0 0 1 7 0m1.1-2a2.8 2.8 0 0 1 4.9 2" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />',
+    image: 'meeting-transcript.png',
+    alt: 'Diarvox Meeting capture with separate Mic and System channels and a speaker-labelled transcript',
+    caption:
+      'Record your mic and computer audio as separate channels with no bot in the call, then merge them into a speaker-labelled transcript. Captured audio is deleted after transcription by default; turn on Save meeting audio to keep a stereo WAV.',
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    sublabel: 'Local Whisper or Cloud',
+    icon: '<circle cx="10" cy="10" r="2.75" stroke="currentColor" stroke-width="1.35" /><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />',
+    image: 'settings-providers.png',
+    alt: 'Diarvox transcription engine settings comparing Local Whisper and Cloud Provider options',
+    caption:
+      'Switch between local Whisper models and a cloud provider using your own API key, which is stored in your operating system’s credential store. Optional LLM cleanup and on-device speaker labels live here too.',
+  },
+];
+---
+
+<section class="showcase-wrap" id="beat-4" aria-labelledby="showcase-title" inert>
+  <div class="showcase-head">
+    <p class="eyebrow">
+      <span>Inside Diarvox</span>
+    </p>
+    <h2 class="showcase-title" id="showcase-title">
+      One desktop app for dictation.
+    </h2>
+  </div>
+
+  <div class="showcase-perspective">
+    <div class="showcase-card" id="showcase-card">
+      <div class="showcase-chrome">
+        <div class="chrome-dots" aria-hidden="true">
+          <i></i><i></i><i></i>
+        </div>
+        <span class="chrome-title">Diarvox Desktop</span>
+        <span class="chrome-note">Product preview</span>
+      </div>
+
+      <div class="showcase-body">
+        <div class="showcase-sidebar" role="tablist" aria-label="App views">
+          {views.map((view, index) => (
+            <button
+              type="button"
+              class:list={['app-tab', { 'is-active': index === 0 }]}
+              role="tab"
+              id={`tab-${view.id}`}
+              aria-selected={index === 0 ? 'true' : 'false'}
+              aria-controls={`panel-${view.id}`}
+              tabindex={index === 0 ? 0 : -1}
+            >
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" set:html={view.icon} />
+              <span>
+                <strong>{view.label}</strong>
+                <small>{view.sublabel}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div class="showcase-viewport">
+          {views.map((view, index) => (
+            <figure
+              class:list={['app-panel', { 'is-active': index === 0 }]}
+              id={`panel-${view.id}`}
+              role="tabpanel"
+              aria-labelledby={`tab-${view.id}`}
+              hidden={index !== 0}
+            >
+              <img
+                src={asset(view.image)}
+                alt={view.alt}
+                width="1344"
+                height="756"
+                loading="lazy"
+                decoding="async"
+              />
+              <figcaption>{view.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

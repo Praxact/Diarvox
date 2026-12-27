@@ -1,0 +1,24 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import GuideList from './GuideList.astro';
+
+interface Props {
+  entries: CollectionEntry<'docs'>[];
+}
+
+const { entries } = Astro.props;
+---
+
+<section class="section section-guides" id="guides" aria-labelledby="guides-title">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">
+        <span>Before you start</span>
+      </p>
+      <h2 id="guides-title">Setup guides</h2>
+    </div>
+    <p class="section-lead">Find answers about hotkeys, models, and audio transcription.</p>
+  </div>
+
+  <GuideList entries={entries} />
+</section>

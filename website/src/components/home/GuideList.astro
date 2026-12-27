@@ -1,7 +1,7 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { render } from 'astro:content';
-import '../../styles/prose-docs.css';
+import '../../styles/guides.css';
 
 interface Props {
   entries: CollectionEntry<'docs'>[];
@@ -13,11 +13,11 @@ const sorted = [...entries].sort((a, b) => a.data.order - b.data.order);
 const guideDetails: Record<string, { category: string; summary: string }> = {
   requirements: {
     category: 'First steps',
-    summary: 'Windows setup, microphone access, and installation details.',
+    summary: 'Windows and Linux requirements, microphone access, and setup details.',
   },
   'hotkey-basics': {
     category: 'Dictation',
-    summary: 'Hold to talk, toggle mode, and clipboard behavior.',
+    summary: 'Hold to talk, toggle mode, and clipboard restoration.',
   },
   'models-offline': {
     category: 'Models',
@@ -36,12 +36,12 @@ const guideDetails: Record<string, { category: string; summary: string }> = {
     summary: 'Capture both sides of a meeting and create a merged transcript.',
   },
   'speaker-labels': {
-    category: 'Workspace',
-    summary: 'Add speaker labels to recordings on your PC.',
+    category: 'Speakers',
+    summary: 'Use speaker labels in Workspace and Meeting capture.',
   },
   troubleshooting: {
     category: 'Troubleshooting',
-    summary: 'Fix common hotkey, microphone, model, and import issues.',
+    summary: 'Fix common hotkey, microphone, paste, model, and import issues.',
   },
 };
 ---

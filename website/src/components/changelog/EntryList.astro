@@ -1,36 +1,54 @@
 ---
-import type { CollectionEntry } from 'astro:content';
-import { render } from 'astro:content';
-import '../../styles/prose-docs.css';
+import ExternalArrow from '../cinematic/ExternalArrow.astro';
+import {
+  RELEASES_PAGE_URL,
+  demoteReleaseHeadings,
+  formatReleaseDate,
+} from '../../lib/changelog';
+import type { ChangelogEntry } from '../../lib/changelog';
 
 interface Props {
-  entries: CollectionEntry<'changelog'>[];
+  entries: ChangelogEntry[];
 }
 
 const { entries } = Astro.props;
-const sorted = [...entries].sort((a, b) => b.data.version.localeCompare(a.data.version, undefined, { numeric: true }));
 ---
-<div class="changelog-list">
-  {sorted.length === 0 ? (
-    <p class="changelog-empty">
-      No releases have been published yet.{' '}
-      <a href="https://github.com/Praxact/Diarvox/releases" target="_blank" rel="noopener noreferrer">View releases on GitHub</a>.
-    </p>
-  ) : (
-    sorted.map(async (entry) => {
-      const { Content } = await render(entry);
-      return (
-        <article class="changelog-entry">
-          <div class="changelog-meta">
-            <h2>v{entry.data.version}</h2>
-            <time datetime={entry.data.date}>{new Date(`${entry.data.date}T00:00:00`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })}</time>
-            <a class="changelog-link" href={entry.data.url} target="_blank" rel="noopener noreferrer">View on GitHub</a>
-          </div>
-          <div class="prose-docs">
-            <Content />
-          </div>
-        </article>
-      );
-    })
-  )}
-</div>
+
+{entries.length === 0 ? (
+  <div class="changelog-empty">
+    <p>No releases have been published yet.</p>
+    <a class="changelog-all" href={RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
+      View releases on GitHub
+      <ExternalArrow />
+      <span class="sr-only"> (opens in new tab)</span>
+    </a>
+  </div>
+) : (
+  <div class="release-list">
+    {entries.map((entry, index) => (
+      <article class:list={['release', { 'release--latest': index === 0 }]}>
+        <header class="release-meta">
+          <p class="release-kicker">{index === 0 ? 'Latest release' : 'Release'}</p>
+          <h2 class="release-version">v{entry.data.version}</h2>
+          <time class="release-date" datetime={entry.data.date}>
+            {formatReleaseDate(entry.data.date)}
+          </time>
+          <a
+            class="release-link"
+            href={entry.data.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            View on GitHub
+            <ExternalArrow />
+            <span class="sr-only"> (opens in new tab)</span>
+          </a>
+        </header>
+        <div
+          class="release-notes"
+          set:html={demoteReleaseHeadings(entry.rendered?.html ?? '')}
+        />
+      </article>
+    ))}
+  </div>
+)}
