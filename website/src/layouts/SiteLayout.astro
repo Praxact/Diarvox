@@ -4,8 +4,8 @@ import '@fontsource-variable/jetbrains-mono';
 import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/shell.css';
-import SiteHeader from '../components/cinematic/SiteHeader.astro';
-import SiteFooter from '../components/cinematic/SiteFooter.astro';
+import SiteHeader from '../components/shared/SiteHeader.astro';
+import SiteFooter from '../components/shared/SiteFooter.astro';
 import { withBase } from '../lib/paths';
 
 interface Props {
@@ -67,7 +67,7 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <SiteHeader />
-    <main id="main-content" class:list={['cinematic-main', mainClass]} tabindex="-1">
+    <main id="main-content" class:list={['site-main', mainClass]} tabindex="-1">
       <slot />
     </main>
     <SiteFooter />

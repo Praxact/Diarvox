@@ -1,6 +1,6 @@
-/* Shared cinematic chrome: fixed nav pill, global navigation, footer. */
+/* Shared site chrome: fixed nav pill, global navigation, footer. */
 
-.cinematic-main {
+.site-main {
   padding-top: var(--header-offset);
 }
 

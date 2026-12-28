@@ -1,4 +1,4 @@
-// Diarvox cinematic homepage story: scroll-driven ASCII speaking head + app showcase.
+// Diarvox homepage story: scroll-driven ASCII speaking head + app showcase.
 // Beat 1: stippled speaking head emits ASCII voice jets.
 // Beat 2: jets bifurcate into Local (offline) and Cloud streams.
 // Beat 3: LLM cleanup filters raw speech across a scan gate into clean text.
@@ -664,7 +664,7 @@ function setupScramble(container: HTMLElement) {
   };
 }
 
-function initHomeCinematic(): void {
+function initHomeStory(): void {
   const stage = document.getElementById('stage');
   const canvas = document.getElementById('wave-canvas');
   const track = document.getElementById('scroll-track');
@@ -880,4 +880,4 @@ function initHomeCinematic(): void {
   requestAnimationFrame(frame);
 }
 
-initHomeCinematic();
+initHomeStory();

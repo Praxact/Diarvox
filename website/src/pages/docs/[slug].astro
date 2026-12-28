@@ -1,7 +1,7 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { getCollection, render } from 'astro:content';
-import CinematicLayout from '../../layouts/CinematicLayout.astro';
+import SiteLayout from '../../layouts/SiteLayout.astro';
 import { withBase, isCurrentPath } from '../../lib/paths';
 import { guideSlug, sortGuides } from '../../lib/guides';
 import '../../styles/guides.css';
@@ -25,7 +25,7 @@ const { Content } = await render(entry);
 const currentPath = Astro.url.pathname;
 ---
 
-<CinematicLayout
+<SiteLayout
   title={`${entry.data.title} — Diarvox Documentation`}
   description={entry.data.title}
 >
@@ -62,7 +62,7 @@ const currentPath = Astro.url.pathname;
       </div>
     </article>
   </div>
-</CinematicLayout>
+</SiteLayout>
 
 <style>
   .doc-page-layout {

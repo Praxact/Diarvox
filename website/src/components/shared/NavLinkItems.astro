@@ -1,0 +1,15 @@
+---
+import { globalNav } from '../../lib/navigation';
+import { isCurrentPath } from '../../lib/paths';
+
+const currentPath = Astro.url.pathname;
+---
+
+{globalNav.map((item) => (
+  <a
+    href={item.href}
+    aria-current={isCurrentPath(currentPath, item.href) ? 'page' : undefined}
+  >
+    {item.label}
+  </a>
+))}

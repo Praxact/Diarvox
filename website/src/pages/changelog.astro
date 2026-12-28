@@ -1,8 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
-import CinematicLayout from '../layouts/CinematicLayout.astro';
+import SiteLayout from '../layouts/SiteLayout.astro';
 import EntryList from '../components/changelog/EntryList.astro';
-import ExternalArrow from '../components/cinematic/ExternalArrow.astro';
+import ExternalArrow from '../components/shared/ExternalArrow.astro';
 import { RELEASES_PAGE_URL, sortChangelogEntries } from '../lib/changelog';
 import '../styles/changelog.css';
 
@@ -11,7 +11,7 @@ const latest = releases[0];
 const releaseCount = String(releases.length).padStart(2, '0');
 ---
 
-<CinematicLayout
+<SiteLayout
   title="Changelog — Diarvox"
   description="Release notes and product updates for Diarvox voice dictation and audio transcription on Windows and Linux."
 >
@@ -53,4 +53,4 @@ const releaseCount = String(releases.length).padStart(2, '0');
       <EntryList entries={releases} />
     </div>
   </div>
-</CinematicLayout>
+</SiteLayout>

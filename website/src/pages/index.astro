@@ -1,25 +1,25 @@
 ---
-import CinematicLayout from '../layouts/CinematicLayout.astro';
+import SiteLayout from '../layouts/SiteLayout.astro';
 import HomeStory from '../components/home/HomeStory.astro';
 import HomeDownloads from '../components/home/HomeDownloads.astro';
 import HomeFaq from '../components/home/HomeFaq.astro';
 import '../styles/home.css';
 ---
 
-<CinematicLayout
+<SiteLayout
   title="Diarvox"
   description="Use a global hotkey to dictate, transcribe audio files and links, or record meetings without a bot on Windows and Linux. Local or cloud transcription."
-  mainClass="cinematic-main--home"
+  mainClass="site-main--home"
 >
-  <div class="home-cinematic">
+  <div class="home-story-root">
     <HomeStory />
     <div class="below-fold">
       <HomeDownloads />
       <HomeFaq />
     </div>
   </div>
-</CinematicLayout>
+</SiteLayout>
 
 <script>
-  import '../scripts/home-cinematic';
+  import '../scripts/home-story';
 </script>

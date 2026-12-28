@@ -1,9 +1,8 @@
 ---
 import ThemeToggle from './ThemeToggle.astro';
-import { globalNav } from '../../lib/navigation';
-import { isCurrentPath, withBase } from '../../lib/paths';
+import NavLinkItems from './NavLinkItems.astro';
+import { withBase } from '../../lib/paths';
 
-const currentPath = Astro.url.pathname;
 const downloadsHref = withBase('/#downloads');
 ---
 
@@ -15,14 +14,7 @@ const downloadsHref = withBase('/#downloads');
     </a>
 
     <nav class="nav-links" aria-label="Primary">
-      {globalNav.map((item) => (
-        <a
-          href={item.href}
-          aria-current={isCurrentPath(currentPath, item.href) ? 'page' : undefined}
-        >
-          {item.label}
-        </a>
-      ))}
+      <NavLinkItems />
     </nav>
 
     <div class="nav-actions">
@@ -52,14 +44,7 @@ const downloadsHref = withBase('/#downloads');
           </svg>
         </summary>
         <nav class="mobile-menu-panel" aria-label="Primary mobile">
-          {globalNav.map((item) => (
-            <a
-              href={item.href}
-              aria-current={isCurrentPath(currentPath, item.href) ? 'page' : undefined}
-            >
-              {item.label}
-            </a>
-          ))}
+          <NavLinkItems />
         </nav>
       </details>
     </div>
