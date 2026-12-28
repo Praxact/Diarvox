@@ -122,7 +122,7 @@
   transform: translate(2px, -2px);
 }
 
-/* Ledger */
+/* Timeline */
 
 .changelog-ledger {
   margin-top: clamp(40px, 6vw, 72px);
@@ -130,34 +130,35 @@
 }
 
 .release-list {
+  --release-pad-top: clamp(32px, 4.5vw, 54px);
   display: flex;
   flex-direction: column;
 }
 
 .release {
   display: grid;
-  grid-template-columns: minmax(170px, 0.3fr) minmax(0, 1fr);
-  gap: clamp(32px, 6vw, 84px);
-  padding: clamp(32px, 4.6vw, 54px) 0;
-}
-
-.release + .release {
-  border-top: 1px solid var(--line);
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  align-items: start;
+  column-gap: clamp(32px, 5vw, 64px);
+  padding: var(--release-pad-top) 0;
 }
 
 .release:last-child {
-  padding-bottom: clamp(16px, 2.4vw, 28px);
+  padding-bottom: clamp(8px, 2vw, 24px);
 }
 
 .release-meta {
+  position: sticky;
+  top: calc(var(--header-offset) + 16px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 14px;
   min-width: 0;
 }
 
 .release-kicker {
-  margin-bottom: 12px;
+  margin: 0;
 }
 
 .release--latest .release-kicker {
@@ -175,29 +176,36 @@
   vertical-align: 1px;
 }
 
+.release-stamp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
 .release-version {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(2rem, 3.3vw, 2.7rem);
-  font-weight: 700;
-  line-height: 0.95;
-  letter-spacing: -0.045em;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .release-date {
-  margin-top: 13px;
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.07em;
   line-height: 1.5;
   text-transform: uppercase;
   color: var(--ink-soft);
-}
-
-.release-link {
-  margin-top: 22px;
+  white-space: nowrap;
 }
 
 /* Release notes (rendered GitHub markdown) */
@@ -296,13 +304,14 @@
 }
 
 .release-notes ul > li::before {
-  content: '';
+  content: '*';
   position: absolute;
-  top: 0.8em;
-  left: 2px;
-  width: 10px;
-  height: 1px;
-  background: var(--ink-soft);
+  top: 0.30em;
+  left: 0;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 0.9em;
+  color: var(--ink-soft);
 }
 
 .release-notes ol {
@@ -419,41 +428,22 @@
     margin-top: 36px;
   }
 
+  .release-list {
+    --release-pad-top: 30px;
+  }
+
   .release {
     grid-template-columns: 1fr;
     gap: 22px;
     padding: 30px 0 36px;
   }
 
+  .release:last-child {
+    padding-bottom: 0;
+  }
+
   .release-meta {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'kicker kicker'
-      'version link'
-      'date date';
-    align-items: center;
-    gap: 8px 16px;
-  }
-
-  .release-kicker {
-    grid-area: kicker;
-    margin-bottom: 0;
-  }
-
-  .release-version {
-    grid-area: version;
-  }
-
-  .release-date {
-    grid-area: date;
-    margin-top: 0;
-  }
-
-  .release-link {
-    grid-area: link;
-    margin-top: 0;
-    align-self: end;
+    position: static;
   }
 
   .release-notes {

@@ -1,0 +1,180 @@
+---
+import CinematicLayout from '../layouts/CinematicLayout.astro';
+import ExternalArrow from '../components/cinematic/ExternalArrow.astro';
+---
+
+<CinematicLayout
+  title="Privacy Policy — Diarvox"
+  description="Diarvox privacy policy. Local-first voice dictation and transcription, open source under MIT, zero telemetry, and clear controls for cloud providers and audio retention."
+>
+  <div class="privacy-page">
+    <header class="privacy-hero">
+      <p class="privacy-eyebrow">Legal & Trust</p>
+      <h1 class="privacy-title">Privacy Policy</h1>
+      <p class="privacy-subtitle">
+        Last updated: April 3, 2026
+      </p>
+    </header>
+
+    <div class="privacy-content">
+      <section class="privacy-section">
+        <h2>Our Core Commitment</h2>
+        <p>
+          Diarvox is built with a local-first philosophy. Your voice, your transcriptions, and your meeting audio belong to you. We do not operate analytics servers, track user activity, collect telemetry, or harvest personal data.
+        </p>
+      </section>
+
+      <section class="privacy-section">
+        <h2>1. Local Processing by Default</h2>
+        <p>
+          By default, Diarvox runs entirely on your machine:
+        </p>
+        <ul>
+          <li><strong>Dictation and Transcription:</strong> Powered by local Whisper models running locally via CPU or GPU acceleration. Audio captured during dictation is processed locally and discarded immediately after transcription.</li>
+          <li><strong>Speaker Diarization:</strong> On supported platforms (Windows x64 and Linux x86_64), speaker labeling is performed locally using the bundled NeMo Speech sidecar. Audio files do not leave your computer.</li>
+        </ul>
+      </section>
+
+      <section class="privacy-section">
+        <h2>2. Optional Cloud Transcription & AI Cleanup</h2>
+        <p>
+          You can optionally configure Diarvox to use cloud-based transcription providers (such as OpenAI Whisper or Groq) or cloud LLM cleanup providers (such as OpenRouter or OpenAI).
+        </p>
+        <ul>
+          <li><strong>Direct API Communication:</strong> When using a cloud provider, your audio or transcript text is sent directly from your machine to that provider using your own API keys.</li>
+          <li><strong>No Intermediary Servers:</strong> Diarvox does not route cloud requests through our own servers or proxy nodes.</li>
+          <li><strong>Provider Policies:</strong> Any data sent to cloud providers is governed by their respective privacy terms and data retention policies.</li>
+        </ul>
+      </section>
+
+      <section class="privacy-section">
+        <h2>3. Data Storage, History, and Audio Retention</h2>
+        <p>
+          Diarvox stores data locally on your device:
+        </p>
+        <ul>
+          <li><strong>History Ledger:</strong> Completed transcriptions are saved locally in your user application data directory so you can search and review past work. You can clear your history ledger at any time within the app.</li>
+          <li><strong>Audio Retention:</strong> By default, meeting audio and workspace recordings are deleted immediately after transcription. If you explicitly enable <strong>Save meeting audio</strong> or <strong>Save recording</strong>, WAV files are stored locally in Diarvox's data folder and attached to your History entries. Clearing History or pruning old entries deletes these saved audio files.</li>
+        </ul>
+      </section>
+
+      <section class="privacy-section">
+        <h2>4. Secure Credentials & API Keys</h2>
+        <p>
+          Cloud API keys you enter in Settings are stored securely using your operating system's native credential manager (Windows Credential Manager, macOS Keychain, or Linux Secret Service via GNOME Keyring or KWallet). Keys are never transmitted to us or any third party.
+        </p>
+      </section>
+
+      <section class="privacy-section">
+        <h2>5. Zero Telemetry</h2>
+        <p>
+          Diarvox contains no tracking pixels, advertising scripts, crash-reporting daemons, or telemetry collection. We have no visibility into what you dictate, transcribe, or record.
+        </p>
+      </section>
+
+      <section class="privacy-section">
+        <h2>6. Open Source & Verification</h2>
+        <p>
+          Diarvox is open source under the <a href="https://github.com/Praxact/Diarvox/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License <ExternalArrow /></a>. You can inspect the complete source code, review network calls, and verify build pipelines directly on <a href="https://github.com/Praxact/Diarvox" target="_blank" rel="noopener noreferrer">GitHub <ExternalArrow /></a>.
+        </p>
+      </section>
+
+      <section class="privacy-section">
+        <h2>Contact & Security</h2>
+        <p>
+          If you have questions about this privacy policy or wish to report a security vulnerability, please open an issue or security advisory on our <a href="https://github.com/Praxact/Diarvox/issues" target="_blank" rel="noopener noreferrer">GitHub repository <ExternalArrow /></a>.
+        </p>
+      </section>
+    </div>
+  </div>
+</CinematicLayout>
+
+<style>
+  .privacy-page {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 60px 24px 100px;
+  }
+
+  .privacy-hero {
+    margin-bottom: 48px;
+    padding-bottom: 32px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .privacy-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--ink-soft);
+    margin-bottom: 12px;
+  }
+
+  .privacy-title {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    margin-bottom: 12px;
+  }
+
+  .privacy-subtitle {
+    font-size: 14px;
+    color: var(--ink-soft);
+    font-family: var(--font-mono);
+  }
+
+  .privacy-content {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+
+  .privacy-section h2 {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    margin-bottom: 14px;
+  }
+
+  .privacy-section p {
+    font-size: 15.5px;
+    line-height: 1.65;
+    color: var(--ink-soft);
+    margin-bottom: 12px;
+  }
+
+  .privacy-section ul {
+    margin: 12px 0 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .privacy-section li {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+
+  .privacy-section strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .privacy-section a {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+
+  .privacy-section a:hover {
+    color: var(--accent, var(--ink));
+  }
+</style>

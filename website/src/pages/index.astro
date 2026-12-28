@@ -1,12 +1,9 @@
 ---
-import { getCollection } from 'astro:content';
 import CinematicLayout from '../layouts/CinematicLayout.astro';
 import HomeStory from '../components/home/HomeStory.astro';
 import HomeDownloads from '../components/home/HomeDownloads.astro';
-import HomeGuides from '../components/home/HomeGuides.astro';
+import HomeFaq from '../components/home/HomeFaq.astro';
 import '../styles/home.css';
-
-const guides = await getCollection('docs');
 ---
 
 <CinematicLayout
@@ -18,7 +15,7 @@ const guides = await getCollection('docs');
     <HomeStory />
     <div class="below-fold">
       <HomeDownloads />
-      <HomeGuides entries={guides} />
+      <HomeFaq />
     </div>
   </div>
 </CinematicLayout>

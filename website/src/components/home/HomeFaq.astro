@@ -1,0 +1,292 @@
+---
+import { DOCS_LANDING_PATH } from '../../lib/guides';
+import { withBase } from '../../lib/paths';
+
+interface FaqItem {
+  question: string;
+  answer: string;
+  href: string;
+  linkLabel: string;
+}
+
+interface FaqGroup {
+  title: string;
+  items: FaqItem[];
+}
+
+const faqGroups: FaqGroup[] = [
+  {
+    title: 'Cost and privacy',
+    items: [
+      {
+        question: 'Do I need an account, and is Diarvox free?',
+        answer:
+          'No account or subscription is required. Diarvox is open source under the MIT License, and local Whisper transcription runs on your PC with no API charges. If you choose a cloud provider, it bills your own account at its current rates.',
+        href: '/docs/cloud-lockdown',
+        linkLabel: 'Read about keys and cost',
+      },
+      {
+        question: 'Does my audio leave my computer?',
+        answer:
+          'With Local transcription, Whisper runs on your PC and audio is not sent to a speech provider. If you select Groq, OpenAI, or OpenRouter, audio goes to that provider for processing. Optional LLM Cleanup can also send transcript text to its configured provider when enabled.',
+        href: '/docs/cloud-lockdown',
+        linkLabel: 'Compare local and cloud processing',
+      },
+    ],
+  },
+  {
+    title: 'Setup and platforms',
+    items: [
+      {
+        question: 'Which systems does it run on?',
+        answer:
+          'Diarvox runs on Windows 10 or 11 (64-bit) and on Ubuntu 22.04+ or Debian 12+ (amd64) via the AppImage or .deb package. macOS is not available yet.',
+        href: DOCS_LANDING_PATH,
+        linkLabel: 'Check system requirements',
+      },
+      {
+        question: 'Can it work offline?',
+        answer:
+          'Yes, with Local selected and the required model installed. The installer includes the base model, and you can download others from the Models page. Dictation, Workspace transcription, and Meeting capture can work offline; cloud providers need an internet connection.',
+        href: '/docs/models-offline',
+        linkLabel: 'Read about models and offline use',
+      },
+      {
+        question: 'Why does Windows warn about the installer?',
+        answer:
+          'The Windows installer is currently unsigned, so SmartScreen may show "Windows protected your PC" with an unknown publisher. Download it from GitHub Releases, compare its SHA-256 hash with the matching line in SHA256SUMS, and open More info and choose Run anyway only if the hash matches.',
+        href: '/docs/troubleshooting',
+        linkLabel: 'Verify the installer',
+      },
+      {
+        question: 'How do I set up the hotkey and pasting on Linux?',
+        answer:
+          'Add your user to the input group and sign out and back in so the hotkey helper can read /dev/input. Pasting needs wtype on wlroots Wayland, ydotool with a running ydotoold daemon, or xdotool on X11. If no paste tool works, the transcript stays on your clipboard.',
+        href: '/docs/hotkey-basics',
+        linkLabel: 'Read the Linux hotkey and paste setup',
+      },
+    ],
+  },
+  {
+    title: 'Data and cleanup',
+    items: [
+      {
+        question: 'How do I clear my history or remove my data?',
+        answer:
+          'Clear history removes every entry and any saved recording linked to one, but keeps settings, downloaded models, and API keys. The uninstaller does not remove %APPDATA%\\Diarvox on Windows or $XDG_DATA_HOME/Diarvox on Linux; delete that folder yourself. Saved API keys stay in Windows Credential Manager or Linux Secret Service until you remove them in Settings → Models.',
+        href: '/docs/workspace',
+        linkLabel: 'Read about history and local data',
+      },
+    ],
+  },
+];
+---
+
+<section class="section section-faq" id="faq" aria-labelledby="faq-title">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">
+        <span>Before you start</span>
+      </p>
+      <h2 id="faq-title">Common questions</h2>
+    </div>
+    <div class="faq-intro">
+      <p class="section-lead">
+        Answers about cost, privacy, platforms, and setup before you install. Full details are in
+        the documentation.
+      </p>
+      <a class="faq-all" href={withBase(DOCS_LANDING_PATH)}>View all documentation</a>
+    </div>
+  </div>
+
+  <div class="faq-groups">
+    {
+      faqGroups.map((group) => (
+        <div class="faq-group">
+          <h3 class="faq-group-title">
+            <span class="faq-asterisk" aria-hidden="true">*</span>
+            <span>{group.title}</span>
+          </h3>
+          <div class="faq-list">
+            {group.items.map((item) => (
+              <details class="faq-item" name="faq">
+                <summary class="faq-summary">
+                  <h4 class="faq-question">{item.question}</h4>
+                  <svg class="faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path
+                      d="m4 6 4 4 4-4"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </summary>
+                <div class="faq-answer">
+                  <p>{item.answer}</p>
+                  <a class="faq-link" href={withBase(item.href)}>
+                    {item.linkLabel}
+                  </a>
+                </div>
+              </details>
+            ))}
+          </div>
+        </div>
+      ))
+    }
+  </div>
+</section>
+
+<style>
+  .faq-intro {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    max-width: 46ch;
+  }
+
+  .faq-all,
+  .faq-link {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 0.22em;
+    transition: text-decoration-color 0.18s ease;
+  }
+
+  .faq-all:hover,
+  .faq-link:hover {
+    text-decoration-thickness: 2px;
+    text-decoration-color: var(--ink);
+  }
+
+  .faq-all:focus-visible,
+  .faq-link:focus-visible {
+    border-radius: 2px;
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  .faq-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+  }
+
+  .faq-group-title {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+    margin: 0 0 22px;
+    font-family: var(--font-display);
+    font-size: clamp(1.2rem, 1.7vw, 1.4rem);
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+
+  .faq-asterisk {
+    flex: none;
+    line-height: 1;
+    transform: translateY(0.12em);
+  }
+
+  .faq-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .faq-item {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .faq-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 21px 0;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .faq-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq-summary:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -3px;
+  }
+
+  .faq-question {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.05rem, 1.35vw, 1.18rem);
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+
+  .faq-chevron {
+    width: 18px;
+    height: 18px;
+    margin-right: 2px;
+    flex: none;
+    color: var(--ink-soft);
+    transition:
+      transform 0.2s ease,
+      color 0.18s ease;
+  }
+
+  .faq-summary:hover .faq-chevron,
+  .faq-item[open] .faq-chevron {
+    color: var(--ink);
+  }
+
+  .faq-item[open] .faq-chevron {
+    transform: rotate(180deg);
+  }
+
+  .faq-answer {
+    max-width: 72ch;
+    padding: 0 0 22px;
+  }
+
+  .faq-answer p {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--ink-soft);
+  }
+
+  .faq-link {
+    display: inline-block;
+    margin-top: 10px;
+  }
+
+  @media (max-width: 760px) {
+    .faq-groups {
+      gap: 36px;
+    }
+
+    .faq-group-title {
+      margin-bottom: 16px;
+    }
+
+    .faq-summary {
+      gap: 14px;
+      padding: 18px 0;
+    }
+
+    .faq-answer {
+      padding: 0 0 18px;
+    }
+  }
+</style>

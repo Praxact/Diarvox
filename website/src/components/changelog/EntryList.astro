@@ -29,10 +29,12 @@ const { entries } = Astro.props;
       <article class:list={['release', { 'release--latest': index === 0 }]}>
         <header class="release-meta">
           <p class="release-kicker">{index === 0 ? 'Latest release' : 'Release'}</p>
-          <h2 class="release-version">v{entry.data.version}</h2>
-          <time class="release-date" datetime={entry.data.date}>
-            {formatReleaseDate(entry.data.date)}
-          </time>
+          <div class="release-stamp">
+            <h2 class="release-version">v{entry.data.version}</h2>
+            <time class="release-date" datetime={entry.data.date}>
+              {formatReleaseDate(entry.data.date)}
+            </time>
+          </div>
           <a
             class="release-link"
             href={entry.data.url}

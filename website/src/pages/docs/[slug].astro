@@ -1,0 +1,155 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { getCollection, render } from 'astro:content';
+import CinematicLayout from '../../layouts/CinematicLayout.astro';
+import { withBase, isCurrentPath } from '../../lib/paths';
+import { guideSlug, sortGuides } from '../../lib/guides';
+import '../../styles/guides.css';
+
+interface Props {
+  entry: CollectionEntry<'docs'>;
+  entries: CollectionEntry<'docs'>[];
+}
+
+export async function getStaticPaths() {
+  const entries = await getCollection('docs');
+  return entries.map((entry: CollectionEntry<'docs'>) => ({
+    params: { slug: guideSlug(entry) },
+    props: { entry, entries },
+  }));
+}
+
+const { entry, entries } = Astro.props as Props;
+const sorted = sortGuides(entries);
+const { Content } = await render(entry);
+const currentPath = Astro.url.pathname;
+---
+
+<CinematicLayout
+  title={`${entry.data.title} — Diarvox Documentation`}
+  description={entry.data.title}
+>
+  <div class="doc-page-layout">
+    <aside class="doc-sidebar" aria-label="Documentation navigation">
+      <div class="doc-sidebar-inner">
+        <h2 class="doc-sidebar-title">Guides</h2>
+        <nav class="doc-sidebar-nav">
+          {sorted.map((item) => {
+            const itemSlug = guideSlug(item);
+            const href = withBase(`/docs/${itemSlug}`);
+            const active = isCurrentPath(currentPath, href);
+
+            return (
+              <a
+                href={href}
+                class:list={['doc-sidebar-link', { active }]}
+                aria-current={active ? 'page' : undefined}
+              >
+                {item.data.title}
+              </a>
+            );
+          })}
+        </nav>
+      </div>
+    </aside>
+
+    <article class="doc-article">
+      <header class="doc-article-header">
+        <h1 class="doc-article-title">{entry.data.title}</h1>
+      </header>
+      <div class="prose-docs">
+        <Content />
+      </div>
+    </article>
+  </div>
+</CinematicLayout>
+
+<style>
+  .doc-page-layout {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 40px 24px 100px;
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+  }
+
+  @media (max-width: 860px) {
+    .doc-page-layout {
+      grid-template-columns: 1fr;
+      gap: 32px;
+    }
+  }
+
+  .doc-sidebar {
+    position: sticky;
+    top: 32px;
+  }
+
+  .doc-sidebar-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+
+  .doc-sidebar-title {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink);
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 8px;
+  }
+
+  .doc-sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .doc-sidebar-link {
+    font-size: 14px;
+    line-height: 1.4;
+    padding: 8px 10px;
+    border-radius: 6px;
+    color: var(--ink-soft);
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .doc-sidebar-link:hover {
+    background: rgba(var(--ink-rgb), 0.04);
+    color: var(--ink);
+  }
+
+  .doc-sidebar-link.active {
+    background: var(--ink);
+    color: var(--surface);
+    font-weight: 500;
+  }
+
+  .doc-article {
+    min-width: 0;
+  }
+
+  .doc-article-header {
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .doc-article-title {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 3.5vw, 2.75rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: var(--ink);
+  }
+</style>

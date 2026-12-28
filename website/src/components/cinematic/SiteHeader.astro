@@ -67,7 +67,41 @@ const downloadsHref = withBase('/#downloads');
 </header>
 
 <script>
+  const header = document.querySelector<HTMLElement>('.site-header');
   const menu = document.querySelector<HTMLDetailsElement>('[data-mobile-menu]');
+  let lastScrollY = window.scrollY;
+  let ticking = false;
+
+  function updateHeader() {
+    const currentScrollY = window.scrollY;
+
+    if (menu?.open) {
+      ticking = false;
+      return;
+    }
+
+    if (currentScrollY < 80) {
+      header?.classList.remove('is-hidden');
+    } else if (currentScrollY > lastScrollY && currentScrollY > 140) {
+      header?.classList.add('is-hidden');
+    } else if (currentScrollY < lastScrollY) {
+      header?.classList.remove('is-hidden');
+    }
+
+    lastScrollY = currentScrollY;
+    ticking = false;
+  }
+
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!ticking) {
+        window.requestAnimationFrame(updateHeader);
+        ticking = true;
+      }
+    },
+    { passive: true }
+  );
 
   if (menu) {
     const summary = menu.querySelector('summary');
