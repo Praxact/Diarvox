@@ -75,14 +75,14 @@ import ExternalArrow from '../components/cinematic/ExternalArrow.astro';
       <section class="privacy-section">
         <h2>6. Open Source & Verification</h2>
         <p>
-          Diarvox is open source under the <a href="https://github.com/Praxact/Diarvox/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License <ExternalArrow /></a>. You can inspect the complete source code, review network calls, and verify build pipelines directly on <a href="https://github.com/Praxact/Diarvox" target="_blank" rel="noopener noreferrer">GitHub <ExternalArrow /></a>.
+          Diarvox is open source under the <a href="https://github.com/Praxact/Diarvox/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License<ExternalArrow /></a>. You can inspect the complete source code, review network calls, and verify build pipelines directly on <a href="https://github.com/Praxact/Diarvox" target="_blank" rel="noopener noreferrer">GitHub<ExternalArrow /></a>.
         </p>
       </section>
 
       <section class="privacy-section">
         <h2>Contact & Security</h2>
         <p>
-          If you have questions about this privacy policy or wish to report a security vulnerability, please open an issue or security advisory on our <a href="https://github.com/Praxact/Diarvox/issues" target="_blank" rel="noopener noreferrer">GitHub repository <ExternalArrow /></a>.
+          If you have questions about this privacy policy or wish to report a security vulnerability, please open an issue or security advisory on our <a href="https://github.com/Praxact/Diarvox/issues" target="_blank" rel="noopener noreferrer">GitHub repository<ExternalArrow /></a>.
         </p>
       </section>
     </div>
@@ -168,10 +168,20 @@ import ExternalArrow from '../components/cinematic/ExternalArrow.astro';
   }
 
   .privacy-section a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
     color: var(--ink);
     text-decoration: underline;
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
+  }
+
+  .privacy-section a svg {
+    width: 11px;
+    height: 11px;
+    flex: none;
   }
 
   .privacy-section a:hover {
