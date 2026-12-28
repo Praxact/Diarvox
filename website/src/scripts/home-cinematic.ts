@@ -668,6 +668,7 @@ function initHomeCinematic(): void {
   const stage = document.getElementById('stage');
   const canvas = document.getElementById('wave-canvas');
   const track = document.getElementById('scroll-track');
+  const belowFold = document.querySelector<HTMLElement>('.below-fold');
   const showcaseWrap = document.getElementById('beat-4');
   const showcaseCard = document.getElementById('showcase-card');
 
@@ -675,6 +676,7 @@ function initHomeCinematic(): void {
     !(stage instanceof HTMLElement) ||
     !(canvas instanceof HTMLCanvasElement) ||
     !(track instanceof HTMLElement) ||
+    !(belowFold instanceof HTMLElement) ||
     !(showcaseWrap instanceof HTMLElement) ||
     !(showcaseCard instanceof HTMLElement)
   ) {
@@ -782,8 +784,11 @@ function initHomeCinematic(): void {
   };
 
   const updateUI = (s: number, now: number): void => {
-    const trackEnd = track.offsetTop + track.offsetHeight - window.innerHeight;
-    stage.classList.toggle('is-past', window.scrollY > trackEnd + 1);
+    // Let the downloads section scroll over the fixed stage before hiding it.
+    // Hiding at the track boundary exposes an empty viewport while downloads
+    // are still entering from below.
+    const belowFoldTop = belowFold.getBoundingClientRect().top;
+    stage.classList.toggle('is-past', belowFoldTop <= 0);
 
     const heroOpacity = 1 - smoothstep(1.9, 3.35, s);
     const heroY = -smoothstep(1.6, 3.6, s) * 56;
