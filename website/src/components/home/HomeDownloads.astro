@@ -1,12 +1,12 @@
 ---
 import ExternalArrow from '../cinematic/ExternalArrow.astro';
 import { RELEASES_PAGE_URL } from '../../lib/changelog';
-import { RELEASE_TAG, installerUrl, linuxAppImageUrl, linuxDebUrl } from '../../site';
+import { RELEASE_TAG, releaseDate, installerUrl, linuxAppImageUrl, linuxDebUrl, sha256SumsUrl } from '../../site';
 
 const packages = [
   {
     platform: 'Windows',
-    meta: '64-bit installer',
+    meta: '64-bit installer • ~147 MB',
     title: '.exe installer',
     description:
       'Windows 10 or 11 (64-bit). Recommended desktop install with global hotkey support.',
@@ -16,7 +16,7 @@ const packages = [
   },
   {
     platform: 'Linux',
-    meta: 'Portable',
+    meta: 'Portable • ~237 MB',
     title: '.AppImage',
     description:
       'Ubuntu 22.04+ or Debian 12+ (amd64). Single-file bundle; mark it executable to run.',
@@ -26,7 +26,7 @@ const packages = [
   },
   {
     platform: 'Linux',
-    meta: 'System package',
+    meta: 'System package • ~165 MB',
     title: '.deb package',
     description:
       'Debian, Ubuntu, and derivatives (amd64). Installs a system menu entry through apt or dpkg.',
@@ -44,7 +44,7 @@ const packages = [
         <span>Desktop installers</span>
       </p>
       <h2 id="downloads-title">Download Diarvox</h2>
-      <p class="download-version">Current version <strong>{RELEASE_TAG}</strong></p>
+      <p class="download-version">Current version <strong>{RELEASE_TAG}</strong> &bull; Released {releaseDate}</p>
     </div>
     <p class="section-lead">
       Choose the package for your desktop. Every release is published on GitHub with SHA-256
@@ -75,8 +75,14 @@ const packages = [
   <div class="download-notes">
     <span>
       <strong>Verify build:</strong>
+      <a href={sha256SumsUrl} target="_blank" rel="noopener noreferrer">
+        SHA256SUMS
+        <ExternalArrow />
+        <span class="sr-only"> (opens in new tab)</span>
+      </a>
+      &bull;
       <a href={RELEASES_PAGE_URL} target="_blank" rel="noopener noreferrer">
-        View latest release &amp; SHA256SUMS
+        Release notes
         <ExternalArrow />
         <span class="sr-only"> (opens in new tab)</span>
       </a>

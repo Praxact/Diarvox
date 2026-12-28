@@ -8,3 +8,5 @@ const LINUX_DEB = 'Diarvox_0.2.0_amd64.deb';
 export const installerUrl = `${RELEASE_BASE}/${INSTALLER}`;
 export const linuxAppImageUrl = `${RELEASE_BASE}/${LINUX_APPIMAGE}`;
 export const linuxDebUrl = `${RELEASE_BASE}/${LINUX_DEB}`;
+export const sha256SumsUrl = `${RELEASE_BASE}/SHA256SUMS`;
+export const releaseDate = 'April 3, 2026';
