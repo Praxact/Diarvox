@@ -1,5 +1,6 @@
 ---
 import ExternalArrow from '../shared/ExternalArrow.astro';
+import TiltCard from '../shared/TiltCard.astro';
 import { RELEASES_PAGE_URL } from '../../lib/changelog';
 import { RELEASE_TAG, releaseDate, installerUrl, linuxAppImageUrl, linuxDebUrl, sha256SumsUrl } from '../../site';
 
@@ -54,21 +55,23 @@ const packages = [
 
   <div class="download-grid">
     {packages.map((pkg) => (
-      <article class:list={['download-card', { 'is-featured': pkg.featured }]}>
-        <div class="download-card-top">
-          <span class="pkg-badge">{pkg.platform}</span>
-          <span class="pkg-size">{pkg.meta}</span>
-        </div>
-        <h3>{pkg.title}</h3>
-        <p>{pkg.description}</p>
-        <a
-          class:list={['btn', 'btn-block', pkg.featured ? 'btn-primary' : 'btn-secondary']}
-          href={pkg.href}
-          download
-        >
-          {pkg.cta}
-        </a>
-      </article>
+      <TiltCard maxTiltX={3} maxTiltY={4} radius="8px">
+        <article class:list={['download-card', { 'is-featured': pkg.featured }]}>
+          <div class="download-card-top">
+            <span class="pkg-badge">{pkg.platform}</span>
+            <span class="pkg-size">{pkg.meta}</span>
+          </div>
+          <h3>{pkg.title}</h3>
+          <p>{pkg.description}</p>
+          <a
+            class:list={['btn', 'btn-block', pkg.featured ? 'btn-primary' : 'btn-secondary']}
+            href={pkg.href}
+            download
+          >
+            {pkg.cta}
+          </a>
+        </article>
+      </TiltCard>
     ))}
   </div>
 
