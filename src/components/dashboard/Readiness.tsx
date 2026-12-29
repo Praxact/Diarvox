@@ -12,7 +12,7 @@ import { providerLabel } from '@/components/model/llm/options'
 function ReadinessRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-4 py-1.5">
-      <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+      <span className="font-mono text-[11px] font-medium tracking-[0.12em] uppercase text-muted-foreground">
         {label}
       </span>
       <span className="flex items-center gap-2 text-sm">{children}</span>

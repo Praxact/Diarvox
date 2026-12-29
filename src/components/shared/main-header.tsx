@@ -62,7 +62,9 @@ export function MainHeader({
             </BreadcrumbItem>
             <BreadcrumbSeparator className="hidden md:block" />
             <BreadcrumbItem>
-              <BreadcrumbPage>{titleForPath(route)}</BreadcrumbPage>
+              <BreadcrumbPage className="font-mono text-[11px] tracking-[0.12em] uppercase">
+                {titleForPath(route)}
+              </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>

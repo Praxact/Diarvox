@@ -32,7 +32,7 @@ function resultTitle(result: TestDictationResult): string {
 function TranscriptBlock({ label, text }: { label: string; text: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+      <span className="font-mono text-[11px] font-medium tracking-[0.12em] uppercase text-muted-foreground">
         {label}
       </span>
       <span className="text-sm whitespace-pre-wrap">

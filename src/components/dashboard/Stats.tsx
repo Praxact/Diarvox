@@ -36,7 +36,7 @@ function StatTile({
 }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1 rounded-lg border bg-card p-4">
-      <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+      <span className="font-mono text-[11px] font-medium tracking-[0.12em] uppercase text-muted-foreground">
         {label}
       </span>
       <span className="text-2xl font-semibold tabular-nums tracking-tight">{value}</span>
