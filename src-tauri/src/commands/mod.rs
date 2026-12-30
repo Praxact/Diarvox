@@ -12,4 +12,5 @@ pub mod recordings;
 pub mod settings;
 pub mod status;
 pub mod system;
+pub mod update;
 pub mod workspace;

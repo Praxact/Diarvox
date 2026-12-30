@@ -34,6 +34,7 @@ mod daemon;
 mod meeting;
 mod nemotron;
 mod temp_guard;
+mod update;
 mod workspace;
 
 // Tauri shell — spec §3.5 / Step 6
@@ -222,6 +223,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(state)
         .on_menu_event(|app, event| {
             if event.id().as_ref() == "quit" {
@@ -279,7 +281,8 @@ pub fn run() {
             commands::history::clear_history,
             commands::recordings::recording_path,
             commands::system::copy_text,
-            commands::system::quit_app
+            commands::system::quit_app,
+            commands::update::check_for_update
         ])
         .setup(move |app| {
             let handle = app.handle().clone();

@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import defaultLlmPrompt from '../../shared/prompts/cleanup-llm-prompt.txt?raw';
 import {
   DEFAULT_GRADIENT_COLORS,
@@ -827,6 +828,32 @@ export async function listenTranscribeProgress(
   return listen<TranscribeProgress>('workspace:transcribe-progress', (event) => {
     onProgress(event.payload);
   });
+}
+
+/** Result of one update check against the release-published manifest. */
+export interface UpdateCheck {
+  currentVersion: string
+  latestVersion: string
+  updateAvailable: boolean
+  downloadUrl: string | null
+  alternateDownloadUrl: string | null
+  notesUrl: string | null
+  date: string | null
+}
+
+/** Checks the release manifest on the backend. Browser dev reports none. */
+export async function checkForUpdate(): Promise<UpdateCheck | null> {
+  if (!isTauri()) return null
+  return invoke<UpdateCheck>('check_for_update')
+}
+
+/** Opens an https link in the system browser; new tab in browser dev. */
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!isTauri()) {
+    window.open(url, '_blank', 'noopener,noreferrer')
+    return
+  }
+  await openUrl(url)
 }
 
 

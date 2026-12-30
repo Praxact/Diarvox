@@ -5,8 +5,10 @@ import { useEffect, useState } from 'react'
 import General from '@/components/general/Hotkey'
 import Audio from '@/components/general/Audio'
 import System from '@/components/general/System'
-import { getHealth, recalibrateHost, type CalibrationInfo, type DictationSettings } from '@/lib/tauri'
+import About from '@/components/general/About'
+import { getHealth, recalibrateHost, type CalibrationInfo, type DictationSettings, type UpdateCheck } from '@/lib/tauri'
 import type { MicDevice } from '@/hooks/use-mic-devices'
+import type { UpdateCheckStatus } from '@/hooks/use-update-check'
 
 export default function GeneralPage({
   settings,
@@ -14,12 +16,20 @@ export default function GeneralPage({
   micDevices,
   isRefreshingMicDevices,
   onRefreshMicDevices,
+  update,
+  updateStatus,
+  updateError,
+  onCheckUpdate,
 }: {
   settings: DictationSettings
   onUpdate: <K extends keyof DictationSettings>(key: K, value: DictationSettings[K]) => void
   micDevices: MicDevice[]
   isRefreshingMicDevices: boolean
   onRefreshMicDevices: () => void
+  update: UpdateCheck | null
+  updateStatus: UpdateCheckStatus
+  updateError: string | null
+  onCheckUpdate: () => void
 }) {
   // The self-test and the host calibration both run in the background at startup,
   // so these arrive late and can change on their own — poll rather than reading
@@ -94,6 +104,13 @@ export default function GeneralPage({
           onLaunchChange={(v) => onUpdate('launchAtStartup', v)}
           onRestoreChange={(v) => onUpdate('restoreClipboard', v)}
           onComputeChange={(v) => onUpdate('compute', v)}
+        />
+
+        <About
+          update={update}
+          status={updateStatus}
+          error={updateError}
+          onCheck={onCheckUpdate}
         />
       </div>
     </div>

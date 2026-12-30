@@ -591,6 +591,14 @@ jobs:
       contents: write
 
     steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
       - name: Download release artifacts
         uses: actions/download-artifact@v8
         with:
@@ -633,6 +641,17 @@ jobs:
           sha256sum --check SHA256SUMS
           ls -lh
 
+      - name: Generate update manifest
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          TAG: ${{ needs.validate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          node scripts/generate-update-manifest.mjs \
+            --version "${VERSION}" \
+            --tag "${TAG}" \
+            --out release-assets/latest.json
+
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
@@ -647,3 +666,4 @@ jobs:
             Diarvox_${{ needs.validate.outputs.version }}_amd64.AppImage
             Diarvox_${{ needs.validate.outputs.version }}_amd64.deb
             SHA256SUMS
+            latest.json

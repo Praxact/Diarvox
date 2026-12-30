@@ -3,6 +3,7 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { AppSidebar } from '@/components/shared/app-sidebar'
 import { MainHeader } from '@/components/shared/main-header'
 import { UnsavedChangesDialog } from '@/components/shared/unsaved-changes-dialog'
+import { UpdateBanner } from '@/components/shared/update-banner'
 import DashboardPage from '@/pages/dashboard'
 import GeneralPage from '@/pages/general'
 import HistoryPage from '@/pages/history'
@@ -14,6 +15,7 @@ import { DEFAULT_SETTINGS, getSettings, saveSettings } from '@/lib/tauri'
 import type { DictationSettings } from '@/lib/tauri'
 import { useIsMobile } from '@/hooks/use-breakpoint'
 import { useMicDevices } from '@/hooks/use-mic-devices'
+import { useUpdateCheck } from '@/hooks/use-update-check'
 import { ScrollArea } from '@/components/ui/scroll-area'
 
 export default function Root() {
@@ -37,6 +39,15 @@ export default function Root() {
     isRefreshing: isRefreshingMicDevices,
     refresh: refreshMicDevices,
   } = useMicDevices({ enabled: route === '/general' })
+
+  const {
+    result: updateResult,
+    status: updateStatus,
+    error: updateError,
+    dismissedVersion,
+    check: checkUpdate,
+    dismiss: dismissUpdate,
+  } = useUpdateCheck()
 
   // Load persisted settings once (Tauri invoke; browser falls back)
   useEffect(() => {
@@ -192,7 +203,11 @@ export default function Root() {
       onOpenChange={setSidebarOpen}
       className="h-svh overflow-hidden"
     >
-      <AppSidebar activeRoute={route} onNavigate={navigate} />
+      <AppSidebar
+        activeRoute={route}
+        onNavigate={navigate}
+        hasUpdate={Boolean(updateResult?.updateAvailable)}
+      />
       <SidebarInset className="min-h-0 overflow-hidden">
         <MainHeader
           route={route}
@@ -201,6 +216,11 @@ export default function Root() {
           isSaving={isSaving}
           onReset={() => void handleReset()}
           onSave={() => void handleSave()}
+        />
+        <UpdateBanner
+          update={updateResult}
+          dismissedVersion={dismissedVersion}
+          onDismiss={dismissUpdate}
         />
         <ScrollArea key={route} className="min-h-0 flex-1" viewportClassName="h-full w-full overscroll-none">
           <div className="flex w-full min-w-0 flex-col overflow-x-hidden">
@@ -216,6 +236,10 @@ export default function Root() {
                       micDevices={micDevices}
                       isRefreshingMicDevices={isRefreshingMicDevices}
                       onRefreshMicDevices={refreshMicDevices}
+                      update={updateResult}
+                      updateStatus={updateStatus}
+                      updateError={updateError}
+                      onCheckUpdate={checkUpdate}
                     />
                   )
                 case '/visualizer':

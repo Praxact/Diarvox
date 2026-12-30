@@ -69,25 +69,43 @@ function NavMenuItems({
   items,
   activeRoute,
   onNavigate,
+  hasUpdate = false,
 }: {
   items: NavItem[]
   activeRoute: string
   onNavigate: (path: string) => void
+  hasUpdate?: boolean
 }) {
   return (
     <>
-      {items.map((item) => (
-        <SidebarMenuItem key={item.title}>
-          <SidebarMenuButton
-            tooltip={item.title}
-            isActive={activeRoute === item.url}
-            onClick={() => onNavigate(item.url)}
-          >
-            <item.icon />
-            <span>{item.title}</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
+      {items.map((item) => {
+        const showUpdateIndicator = hasUpdate && item.url === "/general"
+        return (
+          <SidebarMenuItem key={item.title}>
+            <SidebarMenuButton
+              tooltip={item.title}
+              isActive={activeRoute === item.url}
+              onClick={() => onNavigate(item.url)}
+            >
+              {showUpdateIndicator ? (
+                <span className="relative">
+                  <item.icon />
+                  <span
+                    className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-primary"
+                    aria-hidden="true"
+                  />
+                </span>
+              ) : (
+                <item.icon />
+              )}
+              <span>{item.title}</span>
+              {showUpdateIndicator && (
+                <span className="sr-only"> (update available)</span>
+              )}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        )
+      })}
     </>
   )
 }
@@ -95,10 +113,12 @@ function NavMenuItems({
 export function AppSidebar({
   activeRoute,
   onNavigate,
+  hasUpdate = false,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   activeRoute: string
   onNavigate: (path: string) => void
+  hasUpdate?: boolean
 }) {
   const { theme, setTheme } = useTheme()
   const isDark =
@@ -135,7 +155,12 @@ export function AppSidebar({
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              <NavMenuItems items={settingsItems} activeRoute={activeRoute} onNavigate={onNavigate} />
+              <NavMenuItems
+                items={settingsItems}
+                activeRoute={activeRoute}
+                onNavigate={onNavigate}
+                hasUpdate={hasUpdate}
+              />
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

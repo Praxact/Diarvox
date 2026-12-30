@@ -25,6 +25,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon", "image-png", "protocol-asset"] }
 # Native file picker for Workspace file import (Phase 2)
 tauri-plugin-dialog = "2"
+# Opens update download and release-notes links in the system browser
+tauri-plugin-opener = "2"
 # Audio decoding (16kHz mono WAV) — kept for debug WAV dump mode
 hound = "3.5"
 # Multi-format decode (mp3/m4a/ogg/mp4/aac/flac) for Workspace file import — pure Rust, no ffmpeg.
